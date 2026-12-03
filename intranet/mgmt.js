@@ -348,7 +348,7 @@ const APPSUB=/^\s*((re|fw|fwd|답장|회신|답신|전달)\s*(\[\d+\])?\s*[:：]
 const skind=r=>r.inbox_id?"답장":/^\s*(\[RIF STUDIO\]|【RIF STUDIO】)/.test(r.subject||"")?"안내 메일":"새 메일";
 const schan=r=>(joinOk?joinOut.has(r.id):APPSUB.test(r.subject||""))?"join":"inq";
 async function loadS(){$("msc").textContent="불러오는 중…";
-  const [a,c,e]=await Promise.all([db.from("mail_outbox").select("id,inbox_id,author_name,author_email,to_email,cc_email,subject,body,created_at,opened_at,open_count").ilike("sender","support@rif-studio.com").is("deleted_at",null).order("created_at",{ascending:false}).limit(500),
+  const [a,c,e]=await Promise.all([db.from("mail_outbox").select("id,inbox_id,author_name,author_email,to_email,cc_email,subject,body,created_at,opened_at").ilike("sender","support@rif-studio.com").is("deleted_at",null).order("created_at",{ascending:false}).limit(500),
     Object.keys(who).length?Promise.resolve({data:null}):db.rpc("staff_directory"),db.rpc("mail_join_ids")]);
   if(a.error){$("msc").textContent="불러오지 못했어요";return}
   if(c.data){who={};c.data.forEach(p=>{who[(p.email||"").toLowerCase()]=p})}
@@ -357,7 +357,7 @@ function drawS(){const q=$("msq").value.trim().toLowerCase(),f=$("mss").value,ch
   const v=sent.filter(r=>{if(ch!=="all"&&schan(r)!==ch)return false;if(f==="unread"&&r.opened_at)return false;if(f==="read"&&!r.opened_at)return false;
     return !q||[r.to_email,r.subject,r.body,r.author_name,label(r.author_email)].join(" ").toLowerCase().includes(q)});
   $("msc").textContent="보낸 메일 "+v.length+"통 · 안 읽음 "+v.filter(r=>!r.opened_at).length;
-  v.forEach(r=>{const rd=r.opened_at?el("span",{className:"mbadge rep",textContent:"읽음"+(r.open_count>1?" "+r.open_count+"회":""),title:"처음 읽은 시각 "+dt(r.opened_at)}):el("span",{className:"mbadge new",textContent:"안 읽음"});
+  v.forEach(r=>{const rd=r.opened_at?el("span",{className:"mbadge rep",textContent:"읽음 · "+dt(r.opened_at).slice(5),title:"처음 읽은 시각 "+dt(r.opened_at)}):el("span",{className:"mbadge new",textContent:"안 읽음"});
     const jc=schan(r)==="join";
     const tr=el("tr",{className:"r"+(openS===r.id?" on":"")},[cell(dt(r.created_at),"dt"),el("td",{className:"ch"},[el("span",{className:"mchan"+(jc?" j":""),textContent:jc?"지원자":"고객 문의"})]),cell(skind(r),"kd"),cell(r.to_email,"to"),cell(r.subject,"sj"),cell(label(r.author_email)||r.author_name||r.author_email,"as"),el("td",{className:"rd"},[rd])]);
     const dtl=el("tr",{className:"d",hidden:openS!==r.id},[el("td",{colSpan:7},[])]);
@@ -365,7 +365,7 @@ function drawS(){const q=$("msq").value.trim().toLowerCase(),f=$("mss").value,ch
     tr.onclick=()=>{dtl.hidden=!dtl.hidden;openS=dtl.hidden?null:r.id;if(!dtl.hidden)fill()};tb.append(tr,dtl)});
   if(!v.length)tb.append(el("tr",{},[el("td",{colSpan:7,className:"mnote",textContent:"보낸 메일이 없어요."})]))}
 function buildS(r,box){
-  box.append(el("p",{className:"mnote",textContent:"보낸 사원: "+(label(r.author_email)||r.author_name||r.author_email)+" · 받는 사람: "+r.to_email+(r.cc_email?" · 참조: "+r.cc_email:"")+" · "+(r.opened_at?"처음 읽음 "+dt(r.opened_at)+(r.open_count>1?" (총 "+r.open_count+"회)":""):"아직 안 읽음")}),
+  box.append(el("p",{className:"mnote",textContent:"보낸 사원: "+(label(r.author_email)||r.author_name||r.author_email)+" · 받는 사람: "+r.to_email+(r.cc_email?" · 참조: "+r.cc_email:"")+" · "+(r.opened_at?"처음 읽음 "+dt(r.opened_at):"아직 안 읽음")}),
     el("div",{className:"mmsg out"},[el("div",{className:"h"},[el("span",{className:"mwho out",textContent:"✉ "+(r.subject||"")})]),el("div",{className:"t",textContent:r.body||""})]));
   const to=String(r.to_email||"").split(",")[0].trim(),sub=/^re:/i.test(r.subject||"")?r.subject:"Re: "+(r.subject||"");
   const ta=el("textarea",{placeholder:to+" 에게 이어서 보낼 내용 (support@ 이름으로, 제목: "+sub+")",maxLength:20000}),send=el("button",{className:"mbtn p",type:"button",textContent:"이어서 보내기"}),note=el("span",{className:"mnote"});

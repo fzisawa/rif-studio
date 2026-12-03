@@ -35,7 +35,7 @@ async function load(){
   const [a,b,c,s,dr,bx,bm,tp]=await Promise.all([
     D.from("inbox_messages").select("id,from_addr,from_name,to_addrs,cc_addrs,subject,preview,received_at,assignee_email,done,attachments,deleted_at").order("received_at",{ascending:false}).limit(400),
     D.from("inbox_reads").select("msg_id").eq("email",me),
-    D.from("mail_outbox").select("id,sender,sender_name,author_name,author_email,to_email,cc_email,subject,body,created_at,opened_at,open_count,deleted_at,attachments,box_id,inbox_id").order("created_at",{ascending:false}).limit(300),
+    D.from("mail_outbox").select("id,sender,sender_name,author_name,author_email,to_email,cc_email,subject,body,created_at,opened_at,deleted_at,attachments,box_id,inbox_id").order("created_at",{ascending:false}).limit(300),
     D.from("mail_stars").select("msg_id"),
     D.from("mail_drafts").select("id,from_as,to_text,cc_text,bcc_text,subject,body_html,inbox_id,updated_at").order("updated_at",{ascending:false}),
     D.from("mail_boxes").select("id,addr,name,from_name,descr,private").order("id"),
@@ -287,7 +287,7 @@ function readOut(p,r){
   const acts=el("div",{className:"acts"}),canDel=X.ceo||lc(r.author_email)===X.me,obody=el("div",{className:"obody otxt",textContent:r.body});
   p.append(el("h2",{className:"eh",textContent:r.subject}),
     el("div",{className:"who"},[el("div",{className:"ci",textContent:ini(r.sender_name||r.sender)}),el("div",{className:"wi"},[el("b",{textContent:(r.sender_name||r.sender)+" <"+r.sender+">"}),el("span",{textContent:"받는 사람: "+r.to_email+(r.cc_email?" · 참조: "+r.cc_email:"")+" · "+ftl(r.created_at)+(r.author_name&&lc(r.sender)!==X.me?" · 작성: "+r.author_name:"")})])]),acts);
-  acts.append(el("span",{className:"rb "+(r.opened_at?"on":"off"),textContent:r.opened_at?"읽음":"안 읽음"}),...(r.opened_at?[el("span",{className:"note",textContent:ftl(r.opened_at)+(r.open_count>1?" · "+r.open_count+"회":"")})]:[]),
+  acts.append(el("span",{className:"rb "+(r.opened_at?"on":"off"),textContent:r.opened_at?"읽음":"안 읽음"}),...(r.opened_at?[el("span",{className:"note",textContent:"처음 읽음 "+ftl(r.opened_at)})]:[]),
     btn("다시 보내기","",()=>openCompose({as:r.box_id?"box:"+r.box_id:"me",to:r.to_email,cc:r.cc_email||"",subject:r.subject,text:r.body})),
     btn("→ 전달","",()=>openCompose({as:r.box_id?"box:"+r.box_id:"me",to:"",subject:/^(fwd?|전달):/i.test(r.subject)?r.subject:"Fwd: "+r.subject,quote:{head:"전달된 메일 · "+ftl(r.created_at)+" · 보낸 사람 "+r.sender+" · 받는 사람 "+r.to_email,text:r.body}})));
   if(canDel){if(r.deleted_at)acts.append(btn("↩ 복원","p",async()=>{const {error}=await db.rpc("outbox_set_deleted",{p_id:r.id,p_del:false});if(error)return alert("복원하지 못했어요");mode="list";await load();render()}),
