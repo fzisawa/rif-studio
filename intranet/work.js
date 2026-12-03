@@ -42,6 +42,8 @@ const css=`#pk .wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;mar
 .wodoc .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .wof{display:grid;gap:10px}.wof label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.wof .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .wof .calc{font-size:13px;color:var(--mut)}
+#pk .dd{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#e8a33a2e;color:#b8741a}#pk .dd.late{background:#d6454522;color:#c0392b}
+#pk .wksum{margin:0 0 10px;font-size:13px;color:var(--mut)}
 .stg{border:2px solid var(--ac);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px}.stgh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.stgh small{color:var(--mut)}
 .stgp{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#e8a33a2e;color:#b8741a}.stgp.on{background:#2fa36b22;color:#1f7a4f}
 .stgb{display:flex;flex-wrap:wrap;gap:6px}.stgn{margin:8px 0 0;font-size:12.5px;color:var(--mut);line-height:1.55}.stgl{margin-top:8px;font-size:12px;color:var(--mut);display:grid;gap:2px}.stgl:empty{display:none}
@@ -84,18 +86,22 @@ function draw(){
 const SIGNED=["accepted","done","stopped"];
 const DEFK=[{stage:"1단계 결과물 전달 후",pct:30},{stage:"2단계 결과물 전달 후",pct:60},{stage:"최종 전달 후",pct:100}];
 const stagesOf=o=>{const k=o.snapshot&&Array.isArray(o.snapshot.kill)?o.snapshot.kill.filter(x=>x&&+x.pct>0).map(x=>({stage:String(x.stage||"단계"),pct:+x.pct})):[];return k.length?k:DEFK};
+/* 마감까지 남은 날 (진행 중이고 최종 전달 전인 배정서만) */
+const dday=o=>o.status==="accepted"&&o.due&&(+o.stage||0)<100?Math.round((new Date(o.due+"T00:00:00")-new Date(new Date().toDateString()))/864e5):null;
 const stageLab=o=>{const n=+o.stage||0;if(!n)return "착수 전 · 0%";const k=stagesOf(o).find(x=>x.pct===n);return (k?k.stage:"단계")+" · "+n+"%"};
 /* 주의 팝업: 되돌릴 수 없는 선택 앞에서 한 번 더 확인해요. check 문장에 체크해야 확인 버튼이 켜져요 */
-function caution({title,rows,warn,check,okText}){return new Promise(res=>{
+function caution({title,rows,warn,check,okText,input}){return new Promise(res=>{
   const mod=el("div",{className:"mod",role:"alertdialog",ariaModal:"true",ariaLabel:title}),box=el("div",{className:"mbox wd",style:"max-width:460px;width:100%"});
   const done=v=>{mod.remove();document.removeEventListener("keydown",key,true);res(v)},key=e=>{if(e.key==="Escape"){e.stopImmediatePropagation();done(false)}};document.addEventListener("keydown",key,true);
   mod.onclick=e=>{if(e.target===mod)done(false)};
   const no=el("button",{type:"button",className:"mbtn",textContent:"닫기"}),go=el("button",{type:"button",className:"mbtn p",textContent:okText||"확인",disabled:!!check});
   let cb=null;if(check){cb=el("input",{type:"checkbox"});cb.onchange=()=>{go.disabled=!cb.checked}}
-  no.onclick=()=>done(false);go.onclick=()=>done(true);
+  const ip=input?el("input",{placeholder:input.placeholder||"",maxLength:300,style:"width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--ln2);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit"}):null;
+  no.onclick=()=>done(false);go.onclick=()=>done({value:ip?ip.value.trim():""});
   box.append(el("h3",{textContent:"⚠ "+title,style:"margin:0 0 10px"}),
     el("dl",{style:"display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 12px;font-size:14px"},(rows||[]).flatMap(([k,v])=>[el("dt",{textContent:k,style:"color:var(--mut)"}),el("dd",{textContent:v,style:"margin:0;font-weight:600;overflow-wrap:anywhere"})])),
     ...(warn||[]).map(w=>el("p",{textContent:w,style:"margin:0 0 8px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad,#d64545) 10%,transparent);color:var(--bad,#d64545);font-size:13px;line-height:1.55"})),
+    ...(ip?[el("label",{style:"display:grid;gap:4px;font-size:13px;color:var(--mut);margin:0 0 10px"},[input.label,ip])]:[]),
     ...(check?[el("label",{style:"display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;cursor:pointer;font-size:14px;line-height:1.5;margin-top:4px"},[cb,el("span",{textContent:check})])]:[]),
     el("div",{style:"display:flex;gap:8px;justify-content:flex-end;margin-top:14px"},[no,go]));
   mod.append(box);document.body.append(mod);(cb||no).focus()})}
@@ -109,16 +115,19 @@ function stageBox(o,boss,mine,close){
       const ok=await caution({title:"진행 단계 선택",okText:"이 단계로 선택",
         rows:[["배정서",o.no+" · "+o.title],["지금 단계",stageLab(o)],["고른 단계",k.stage+" · "+k.pct+"%"],["취소되면 정산",won(Math.round((o.amount||0)*k.pct/100))+" (보수의 "+k.pct+"%)"]],
         warn:["한 번 선택하면 '착수 전(0%)'으로 되돌릴 수 없어요.","선택한 단계는 대표 화면에 바로 반영되고, 손님이 취소하면 이 단계 기준으로 정산해요."+(k.pct<cur?" 지금보다 낮은 단계로 바꾸는 선택이에요.":"")],
+        input:{label:"어디로 전달했는지 · 링크 (선택)",placeholder:"예: 디스코드 DM · 드라이브 링크"},
         check:mine?"이 단계의 결과물을 실제로 전달했고, 0%로 되돌릴 수 없다는 것을 확인했어요.":"이 단계가 맞는지 확인했고, 0%로 되돌릴 수 없다는 것을 알고 있어요."});
       if(!ok)return;bs.forEach(x=>x.disabled=true);
-      const {error}=await db.rpc("wo_stage_set",{p_id:o.id,p_stage:k.pct});
+      const {error}=await db.rpc("wo_stage_set",{p_id:o.id,p_stage:k.pct,p_note:ok.value||null});
       if(error){bs.forEach((x,j)=>x.disabled=K[j].pct===cur);return alert("단계를 바꾸지 못했어요: "+error.message)}
       close();toast("단계를 선택했어요 · "+k.stage+" "+k.pct+"% ✓");load()}});
     w.append(el("div",{className:"stgb"},bs),el("p",{className:"stgn",textContent:"결과물을 전달한 뒤에 골라 주세요. 고르면 대표 화면에 바로 반영되고, 착수 전(0%)으로는 되돌릴 수 없어요."}));
   }else w.append(el("p",{className:"stgn",textContent:o.status==="stopped"?"중도 종료한 배정서예요. 이 단계 기준으로 정산해요 ("+won(Math.round((o.amount||0)*cur/100))+").":"납품을 마친 배정서예요."}));
   const lg=el("div",{className:"stgl"});w.append(lg);
   db.rpc("wo_stage_log",{p_id:o.id}).then(({data})=>{if(!(data||[]).length)return;
-    lg.replaceChildren(el("b",{textContent:"단계 기록"}),...data.map(r=>el("div",{textContent:dt(r.at)+" · "+r.who+(r.by_role==="boss"?" (대표)":"")+" · "+r.from_stage+"% → "+r.to_stage+"% "+(r.label||"")})))});
+    /* 메모 속 링크만 누를 수 있게 하고, 나머지는 글자 그대로 보여 줘요 */
+    const noteEl=t=>String(t).split(/(https?:\/\/[^\s]+)/g).filter(Boolean).map(x=>/^https?:\/\//.test(x)?el("a",{href:x,textContent:x,target:"_blank",rel:"noopener noreferrer"}):document.createTextNode(x));
+    lg.replaceChildren(el("b",{textContent:"단계 기록"}),...data.map(r=>el("div",{},[dt(r.at)+" · "+r.who+(r.by_role==="boss"?" (대표)":"")+" · "+r.from_stage+"% → "+r.to_stage+"% "+(r.label||""),...(r.note?[" · 전달: ",...noteEl(r.note)]:[])])))});
   return w}
 /* ---------- 작업 배정서 ---------- */
 function drawOrders(){
@@ -127,11 +136,13 @@ function drawOrders(){
   const tb=el("tbody");
   orders.forEach(o=>{const [t,c]=ST[o.status]||[o.status,""];
     const tr=el("tr",{className:"r"},[el("td",{className:"dt",textContent:o.no}),el("td",{className:"wd",textContent:o.title}),...(boss?[el("td",{textContent:(o.snapshot&&o.snapshot.assignee)||o.assignee_email})]:[]),
-      el("td",{textContent:won(o.amount)}),el("td",{textContent:o.due||"-"}),el("td",{},[el("span",{className:"stb "+c,textContent:t+(o.pdf_path?" · 📄":"")})]),
+      el("td",{textContent:won(o.amount)}),el("td",{},[o.due||"-",...(()=>{const d=dday(o);return d===null||d>3?[]:[el("span",{className:"dd"+(d<0?" late":""),textContent:d<0?(-d)+"일 지남":d===0?"오늘 마감":"D-"+d})]})()]),el("td",{},[el("span",{className:"stb "+c,textContent:t+(o.pdf_path?" · 📄":"")})]),
       el("td",{},[SIGNED.includes(o.status)?el("span",{className:"stb "+(+o.stage?"on":"wt"),textContent:stageLab(o),title:o.stage_at?dt(o.stage_at)+" 선택":"아직 고르지 않았어요"}):el("span",{className:"dt",textContent:"-"})]),
       el("td",{className:"dt",textContent:dt(o.stage_at||o.accepted_at||o.created_at)})]);
     tr.onclick=()=>openDoc(o);tb.append(tr)});
-  b.replaceChildren(el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["번호","작업",...(boss?["작업자"]:[]),"보수","마감","상태","진행 단계","최근"].map(t=>el("th",{textContent:t})))]),tb])]));
+  const run=orders.filter(o=>o.status==="accepted"),soon=run.filter(o=>{const d=dday(o);return d!==null&&d>=0&&d<=3}).length,late=run.filter(o=>{const d=dday(o);return d!==null&&d<0}).length;
+  b.replaceChildren(...(run.length?[el("p",{className:"wksum",textContent:"진행 중 "+run.length+"건"+(soon?" · 마감 3일 이내 "+soon+"건":"")+(late?" · 마감 지남 "+late+"건":"")+(orders.some(o=>o.status==="offered")?" · 동의 대기 "+orders.filter(o=>o.status==="offered").length+"건":"")})]:[]),
+    el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["번호","작업",...(boss?["작업자"]:[]),"보수","마감","상태","진행 단계","최근"].map(t=>el("th",{textContent:t})))]),tb])]));
 }
 function modal(){const mod=el("div",{className:"mod",role:"dialog"}),box=el("div",{className:"mbox wd",style:"max-width:640px;width:100%;max-height:92vh;overflow:auto"});
   const close=()=>{mod.remove();document.removeEventListener("keydown",esc)},esc=e=>{if(e.key==="Escape")close()};document.addEventListener("keydown",esc);
@@ -301,7 +312,9 @@ async function openDoc(o){
 function printDoc(o){const w=open("","_blank");if(!w)return alert("팝업이 막혀 있어요.");
   w.document.write(`<!doctype html><meta charset="utf-8"><base href="${E(location.href)}"><title>${E(o.no)} 작업 배정서</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"><style>@page{size:A4;margin:12mm}body{margin:0}${DOCCSS}.wo2 tr,.wo2 li{break-inside:avoid}</style>${docHTML(o,stamp)}<script>onload=()=>setTimeout(()=>print(),400)<\/script>`);w.document.close()}
 
-async function offerForm(){
+async function offerForm(pre){
+  pre=pre&&pre.part&&pre.order?pre:null;                 /* 버튼으로 열면 클릭 이벤트가 들어오므로 걸러요 */
+  if(!pk)return alert("단가표를 불러오지 못했어요. '작업·단가' 탭을 한 번 열고 다시 해 주세요.");
   if(!dir.length){const {data}=await db.rpc("staff_directory");dir=(data||[]).filter(r=>r.email);}
   const st=await getStamp();
   const {box,close}=modal(),f=el("div",{className:"wof"});box.style.maxWidth="760px";
@@ -356,10 +369,11 @@ async function offerForm(){
     if(sp.length){if(!P)return alert("패키지 배분을 쓰려면 판매가를 넣어 주세요.");sp.push({role:"회사 (수수료)",who:"RIF STUDIO",pct:F,mine:false});const t=sp.reduce((s,r)=>s+r.pct,0);if(Math.abs(t-100)>=0.01)return alert("패키지 배분 합계가 100%가 아니에요 (지금 "+t+"%).")}
     const sig=pad.png();if(!sig)return alert("대표님 서명을 그려 주세요.");
     if(!confirm(who.selectedOptions[0].textContent+"\n"+ti.value+"\n보수 "+won(A)+(P?" / 판매가 "+won(P):"")+"\n\n서명하고 결재를 올릴까요? 올린 뒤에는 내용을 바꿀 수 없어요."))return;go.disabled=true;
-    const {error}=await db.rpc("wo_offer2",{p:{title:ti.value.trim(),scope:sc.value,assignee:who.value,amount:A,price:P,fee_pct:F,lab:lab.value,due:du.value||null,revisions:Math.round(Number(rv.value)||0),
+    const {data:made,error}=await db.rpc("wo_offer2",{p:{title:ti.value.trim(),scope:sc.value,assignee:who.value,amount:A,price:P,fee_pct:F,lab:lab.value,due:du.value||null,revisions:Math.round(Number(rv.value)||0),
       plan_code:ln.value?ln.value.split("|")[0]:null,memo:mm.value,pay_method:pm.value,deliver:dv.value,source:{type:srcT.value,extra:srcT.value==="제공"?Math.round(Number(srcX.value)||0):0},
       usage:{type:useT.value,extra:Math.round(Number(useX.value)||0)},credit:cr.value,private:pv.checked,split:sp,kill:kill.map(k=>({stage:k.stage,pct:k.pct})),checks:CHECKS,boss_sig:sig,stamp:stOn.checked&&!!stamp}});
-    go.disabled=false;if(error)return alert("결재를 올리지 못했어요: "+error.message);if(pad.keep())db.rpc("sig_set",{p_sig:sig});close();toast("결재를 올렸어요 · 파트너에게 배정서가 갔어요 ✓");load()};
+    go.disabled=false;if(error)return alert("결재를 올리지 못했어요: "+error.message);if(pad.keep())db.rpc("sig_set",{p_sig:sig});close();toast("결재를 올렸어요 · 파트너에게 배정서가 갔어요 ✓");load();
+    if(pre&&pre.onDone&&made)try{await pre.onDone(made)}catch(e){console.error(e)}};
   const L=(t,c)=>el("label",{},[t,c]);
   f.append(el("fieldset",{},[el("legend",{textContent:"1. 작업 정보"}),el("div",{className:"row2"},[L("공방",lab),L("패키지 항목에서 불러오기",ln)]),L("파트너",who),L("작업 이름",ti),L("작업 내용 · 범위",sc)]),
     el("fieldset",{},[el("legend",{textContent:"2. 보수"}),el("div",{className:"row3"},[L("판매가 (원)",pr),L("회사 수수료 (%, 13 이하)",fee),L("파트너 보수 (부가세 포함)",am)]),L("지급 방식",pm),calc,
@@ -369,6 +383,18 @@ async function offerForm(){
     el("fieldset",{},[el("legend",{textContent:"5. 취소 정산 (킬피)"}),kl]),
     el("fieldset",{},[el("legend",{textContent:"특약 · 메모"}),mm]),
     el("fieldset",{},[el("legend",{textContent:"✍ 대표 결재 서명"}),pad.box,el("div",{className:"sigtools"},[el("label",{className:"sigkeep"},[stOn," 회사 직인 함께 찍기"]),stBtn,stUp,...(st?[el("img",{src:st,alt:"",style:"height:40px"})]:[el("span",{className:"note",textContent:"직인을 한 번 등록하면 다음부터 자동으로 찍혀요"})])])]),go);
+  /* 주문의 파트에서 열었을 때: 단가표 줄 · 공방 · 파트너 · 작업 이름을 미리 채워요 (모두 고칠 수 있어요) */
+  if(pre){const F=pre.part.field,B=+pre.part.base||0,LABOF={"믹싱":"소리공방","일러":"붓끝공방","일러스트":"붓끝공방","영상":"장면공방"};
+    const cand=[...ln.options].filter(o=>{if(!o.value)return false;const [c,i]=o.value.split("|"),p=plans.find(x=>x.code===c),l=p&&p.lines[+i];return l&&l.field===F&&(+l.amount||0)===B});
+    const opt=cand.find(o=>{const p=plans.find(x=>x.code===o.value.split("|")[0]);return p&&+p.price===+pre.order.total})||(cand.length===1?cand[0]:null);
+    let hint="";
+    if(opt){ln.value=opt.value;ln.onchange();const [c,i]=opt.value.split("|");hint=String(plans.find(x=>x.code===c).lines[+i].who||"")}else am.value=B||"";
+    if(LABOF[F]){lab.value=LABOF[F];lab.onchange()}
+    ti.value=(opt?plans.find(x=>x.code===opt.value.split("|")[0]).name+" · ":"")+F+" (주문 "+pre.order.no+")";
+    /* 손님이 고른 담당(옵션) → 없으면 단가표의 담당 이름으로 파트너를 골라 둬요 */
+    const key=Object.keys(pre.opts||{}).find(k=>k.includes(F)||(F==="일러"&&k.includes("일러스트"))),guess=String((key&&pre.opts[key])||(hint.includes("/")?"":hint)).toLowerCase().trim();
+    if(guess&&!who.value){const r=dir.find(r=>[r.nickname,r.name,r.name_en].some(n=>n&&(guess===String(n).toLowerCase()||guess.startsWith(String(n).toLowerCase()+" "))));if(r)who.value=r.email.toLowerCase()}
+    box.querySelector("p.note").textContent="주문 "+pre.order.no+"의 '"+F+"' 파트 배정서예요. 미리 채운 내용을 확인하고 서명해 결재를 올리면, 그 파트에 자동으로 연결돼요. 결재를 올린 뒤에는 내용을 바꿀 수 없어요."}
   upc();
 }
 
@@ -446,5 +472,5 @@ function start(){if(started)return;started=true;
   /* 로그인되면 받은 배정서 숫자(배지)를 먼저 채워요 */
   const t=setInterval(async()=>{if(!me())return;clearInterval(t);const {data}=await db.rpc("wo_list");if(data){orders=data;badge()}goLive()},1500)}
 start();
-return {load};
+return {load,offer:async pre=>{if(!pk)await load();return offerForm(pre)}};
 })();

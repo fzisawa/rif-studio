@@ -12,10 +12,10 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const ym=d=>String(d||"").slice(0,7);
 const me=()=>((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();
 const toast=t=>{try{RIFAPP.toast(t)}catch(_){}};
-const CAT_OUT=["외주비(프리랜서)","장비·소프트웨어","광고·홍보","임차료(사무실)","통신비","수수료(결제·플랫폼)","소모품","교통·출장","식대·접대","세금·공과금","기타 지출"];
+const CAT_OUT=["외주비(프리랜서)","스토어 환불","장비·소프트웨어","광고·홍보","임차료(사무실)","통신비","수수료(결제·플랫폼)","소모품","교통·출장","식대·접대","세금·공과금","기타 지출"];
 const CAT_IN=["스토어 매출","용역 매출(외주 의뢰)","유튜브·플랫폼 수익","기타 수입"];
 const EVID=["세금계산서","카드","현금영수증","계좌이체","간이영수증","없음"];
-let mgmt=null,view="sum",month=today().slice(0,7),PO=[],LG=[],DIR=[],busy=false;
+let mgmt=null,view="sum",month=today().slice(0,7),PO=[],LG=[],DIR=[],busy=false;let SO=[],SP=[];
 const css=`#perp .ebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}#perp .ebar .sp{flex:1}
 #perp .mon{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:16px}#perp .mon button{border:1px solid var(--ln2);background:var(--bg);color:var(--fg);width:32px;height:32px;cursor:pointer;font:inherit}
 #perp .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 18px}
@@ -50,7 +50,10 @@ async function load(){const box=$("perp");if(!box||busy)return;busy=true;sty();
     if(mgmt===null){const {data}=await db.rpc("is_mgmt");mgmt=data===true}
     if(!DIR.length){const {data}=await db.rpc("staff_directory");DIR=(data||[]).filter(r=>r.email)}
     const [a,b]=await Promise.all([db.from("erp_payouts").select("*").order("created_at",{ascending:false}),mgmt?db.from("erp_ledger").select("*").order("d",{ascending:false}).order("id",{ascending:false}):Promise.resolve({data:[]})]);
-    if(a.error)throw a.error;if(b.error)throw b.error;PO=a.data||[];LG=b.data||[];draw()}
+    if(a.error)throw a.error;if(b.error)throw b.error;PO=a.data||[];LG=b.data||[];
+    /* 경영지원 · 대표: 스토어 주문과 입금 기록도 같이 읽어요 (받을 돈 · 장부에 안 적힌 입금을 보여 주려고) */
+    if(mgmt){const [c,d]=await Promise.all([db.from("store_orders").select("id,no,name,total,deposit,paid_amount,status"),db.from("store_payments").select("id,order_id,method,status,krw_amount,created_at").in("status",["paid","refund"])]);SO=c.data||[];SP=d.data||[]}
+    draw()}
   catch(e){box.replaceChildren(el("p",{className:"note err",textContent:"정산 정보를 불러오지 못했어요: "+(e.message||e)}))}
   busy=false}
 
@@ -65,6 +68,8 @@ function summary(){const L=LG.filter(r=>ym(r.d)===month),sIn=L.filter(r=>r.kind=
   const live=PO.filter(p=>!p.cancelled),due=live.filter(p=>!p.paid_on&&ym(p.due_on)===month),late=live.filter(p=>!p.paid_on&&p.due_on&&p.due_on<today());
   const paidPrev=live.filter(p=>p.paid_on&&ym(p.paid_on)===shift(month,-1)),taxPrev=paidPrev.reduce((s,p)=>s+p.tax,0);
   const waitCust=live.filter(p=>!p.customer_paid_on);
+  const dueOf=o=>Math.max(0,o.status==="deposit"?(o.deposit||0)-(o.paid_amount||0):o.status==="shipped"?(o.total||0)-(o.paid_amount||0):0),dueNow=SO.filter(o=>dueOf(o)>0),
+    later=SO.filter(o=>o.status==="working").reduce((s,o)=>s+Math.max(0,(o.total||0)-(o.paid_amount||0)),0);
   const card=(cls,t,v,s)=>el("div",{className:"card "+cls},[el("small",{textContent:t}),el("b",{textContent:v}),...(s?[el("i",{textContent:s})]:[])]);
   const w=el("div",{},[el("div",{className:"cards"},[
     card("in","들어온 돈",won(sIn),L.filter(r=>r.kind==="in").length+"건"),
@@ -72,7 +77,9 @@ function summary(){const L=LG.filter(r=>ym(r.d)===month),sIn=L.filter(r=>r.kind=
     card("","남은 돈 (들어온 돈 − 나간 돈)",won(sIn-sOut),"세금 계산 전 금액이에요"),
     card("warn","이번 달 10일까지 지급할 돈",won(due.reduce((s,p)=>s+p.net,0)),due.length+"건 · 실지급액 기준"+(late.length?" · 날짜 지난 미지급 "+late.length+"건":"")),
     card("warn","이번 달 10일까지 신고할 원천세",won(taxPrev),"지난달("+Number(shift(month,-1).slice(5))+"월)에 지급한 "+paidPrev.length+"건의 3.3% · 홈택스 원천세 신고"),
-    card("","고객 입금 기다리는 작업",waitCust.length+"건",won(waitCust.reduce((s,p)=>s+p.gross,0))+" (작업비 합계)")])]);
+    card("","고객 입금 기다리는 작업",waitCust.length+"건",won(waitCust.reduce((s,p)=>s+p.gross,0))+" (작업비 합계)"),
+    card("in","손님에게 지금 받을 돈",won(dueNow.reduce((s,o)=>s+dueOf(o),0)),dueNow.length+"건 (착수금 · 납품 뒤 잔금)"+(later?" · 제작 중 주문의 잔금 "+won(later)+"은 납품 뒤":"")),
+    ...(unposted().length?[card("warn","장부에 안 적힌 스토어 입금 · 환불",unposted().length+"건","'장부' 탭 › '스토어 입금 · 환불 가져오기'를 눌러 주세요")]:[])])]);
   const up=live.filter(p=>!p.paid_on).sort((a,b)=>String(a.due_on||"9").localeCompare(String(b.due_on||"9"))).slice(0,8);
   w.append(el("h3",{textContent:"다가오는 지급"}),up.length?poTable(up,false):el("p",{className:"note",textContent:"지급할 작업이 없어요. '프리랜서 지급'에서 추가하거나 작업 배정서에서 가져올 수 있어요."}));
   return w}
@@ -129,7 +136,7 @@ async function importWO(){const {data,error}=await db.rpc("wo_list");if(error)re
 /* ── 장부 ── */
 function ledger(){const w=el("div"),L=LG.filter(r=>ym(r.d)===month);
   const add=el("button",{type:"button",className:"btn",textContent:"+ 한 줄 적기"});add.onclick=()=>lgForm();
-  const imp=el("button",{type:"button",className:"btn ghost",textContent:"스토어 주문 가져오기"});imp.onclick=importStore;
+  const imp=el("button",{type:"button",className:"btn ghost",textContent:"스토어 입금 · 환불 가져오기"});imp.onclick=importStore;
   const csvM=el("button",{type:"button",className:"btn ghost",textContent:"이 달 내려받기 (엑셀)"});csvM.onclick=()=>csv(L,"RIF_장부_"+month);
   const csvY=el("button",{type:"button",className:"btn ghost",textContent:month.slice(0,4)+"년 전체 내려받기"});csvY.onclick=()=>csv(LG.filter(r=>String(r.d).startsWith(month.slice(0,4))),"RIF_장부_"+month.slice(0,4));
   const tb=el("tbody");
@@ -155,12 +162,17 @@ function lgForm(r){r=r||{kind:"out",d:today()};const f=el("div",{className:"ef"}
     if(error)return alert("저장하지 못했어요: "+error.message);month=ym(d.value);toast("장부에 적었어요 ✓");load()};
   f.append(lab("날짜",d),lab("구분",k),lab("항목",c),lab("금액 (원)",a),lab("거래처",p),lab("증빙",ev),lab("메모",m,"wide"),el("div",{className:"row"},[cx,save]));
   const host=$("erpform");if(host){host.replaceChildren(f);f.scrollIntoView({block:"nearest"});a.focus()}}
-async function importStore(){const {data,error}=await db.from("store_orders").select("id,no,name,total,status,paid_at,pay_method").not("paid_at","is",null);
-  if(error)return alert("주문을 불러오지 못했어요: "+error.message);
-  const have=new Set(LG.filter(r=>r.ref_type==="store_order").map(r=>r.ref_id)),rows=(data||[]).filter(o=>o.status!=="cancel"&&!have.has(o.id)&&o.total>0);
-  if(!rows.length)return alert("가져올 주문이 없어요.\n결제가 확인된 주문만 가져와요. (이미 가져온 건 빼고)");
-  if(!confirm("결제 확인된 스토어 주문 "+rows.length+"건을 장부 수입으로 적을까요?"))return;
-  const ins=rows.map(o=>({d:String(o.paid_at).slice(0,10),kind:"in",cat:"스토어 매출",amount:o.total,party:o.name||"",evidence:o.pay_method==="paypal"?"카드":"계좌이체",memo:"주문 "+(o.no||""),ref_type:"store_order",ref_id:o.id}));
+/* 장부에 아직 안 적힌 스토어 입금 · 환불 (예전에 주문 단위로 적은 주문은 겹치지 않게 건너뛰어요) */
+function unposted(){const have=new Set(LG.filter(r=>r.ref_type==="store_payment").map(r=>String(r.ref_id))),old=new Set(LG.filter(r=>r.ref_type==="store_order").map(r=>r.ref_id));
+  return SP.filter(p=>(p.krw_amount||0)>0&&!have.has(String(p.id))&&!old.has(p.order_id))}
+/* 스토어에서 실제로 들어온 돈(착수금 · 잔금)과 나간 돈(환불)을 한 건씩 장부에 적어요 — 받은 날 기준 */
+async function importStore(){const rows=unposted();
+  if(!rows.length)return alert("가져올 입금 · 환불이 없어요.\n스토어 주문에서 '결제 확인 기록'이나 '환불 기록'을 하면 여기로 가져올 수 있어요. (이미 가져온 건 빼고)");
+  const ord=id=>SO.find(o=>o.id===id)||{},day=s=>new Date(s).toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});
+  const sIn=rows.filter(p=>p.status!=="refund"),sOut=rows.filter(p=>p.status==="refund");
+  if(!confirm("스토어 입금 "+sIn.length+"건("+won(sIn.reduce((s,p)=>s+p.krw_amount,0))+")"+(sOut.length?"과 환불 "+sOut.length+"건("+won(sOut.reduce((s,p)=>s+p.krw_amount,0))+")":"")+"을 장부에 적을까요?\n받은 날 · 환불한 날 기준으로 한 건씩 적어요."))return;
+  const ins=rows.map(p=>{const o=ord(p.order_id),rf=p.status==="refund";return {d:day(p.created_at),kind:rf?"out":"in",cat:rf?"스토어 환불":"스토어 매출",amount:p.krw_amount,party:o.name||"",
+    evidence:p.method==="paypal"?"카드":"계좌이체",memo:"주문 "+(o.no||"")+(rf?" · 환불":""),ref_type:"store_payment",ref_id:String(p.id)}});
   const {error:e2}=await db.from("erp_ledger").insert(ins);if(e2)return alert("가져오지 못했어요: "+e2.message);toast(rows.length+"건을 적었어요 ✓");load()}
 function csv(rows,fn){if(!rows.length)return alert("내려받을 내용이 없어요.");
   const q=v=>{const s=String(v==null?"":v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
