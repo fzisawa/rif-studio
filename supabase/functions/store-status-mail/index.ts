@@ -1,5 +1,5 @@
 // RIF STUDIO 스토어: 주문 단계별 자동 메일
-// - DB 트리거가 store_mail_queue 에 한 줄을 넣고(주문 접수 · 착수금 요청 · 착수금 확인 · 납품/발송 · 결제 완료 · 취소 · 착수금 재안내),
+// - DB 트리거가 store_mail_queue 에 한 줄을 넣고(주문 접수 · 착수금 요청 · 착수금 확인 · 납품/발송 · 결제 완료(창작자 크레딧 포함) · 취소 · 착수금 재안내),
 //   pg_net 으로 이 함수를 { id } 와 함께 불러요. 함수는 큐에 있고 아직 안 보낸 것만 한 번 보내요.
 // - 손님 메일은 이메일을 적은 주문만 보내요. 대표 알림(remind_staff)은 이메일이 없어도 회사 주소로 보내요.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -20,13 +20,13 @@ type Txt = {
 const C = {
   ko: { no: "주문번호", items: "주문 상품", ship: "배송비", total: "총 금액", deposit: "착수금 (50%)", paid: "결제 완료 금액", due: "이번 결제 금액", balance: "잔금",
     payT: "결제 방법", bankNone: "입금 계좌는 담당자가 별도로 안내해 드립니다.", pp: "해외 고객은 주문 조회 화면에서 PayPal로 결제하실 수 있습니다.", look: "주문 조회하기", lookNote: "주문 조회에서 주문자 이름과 이메일을 입력하시면 진행 상황을 언제든 확인하실 수 있습니다.",
-    cancelBtn: "주문 취소", terms: "이용 안내 · 취소 · 환불 규정", q: "문의 사항은 이 메일에 회신해 주시기 바랍니다.", bye: "감사합니다.\nRIF STUDIO 드림" },
+    cancelBtn: "주문 취소", credT: "창작자 크레딧", credN: "영상 설명란 · 게시물 등에 아래 크레딧을 그대로 복사해 표기해 주시기 바랍니다.", terms: "이용 안내 · 취소 · 환불 규정", q: "문의 사항은 이 메일에 회신해 주시기 바랍니다.", bye: "감사합니다.\nRIF STUDIO 드림" },
   ja: { no: "注文番号", items: "ご注文商品", ship: "送料", total: "合計金額", deposit: "着手金（50%）", paid: "お支払い済み金額", due: "今回のお支払い金額", balance: "残金",
     payT: "お支払い方法", bankNone: "お振込先は担当者より別途ご案内いたします。", pp: "海外のお客様は、注文照会画面からPayPalにてお支払いいただけます。", look: "注文照会を開く", lookNote: "注文照会にてご注文者のお名前とメールアドレスをご入力いただくと、進行状況をいつでもご確認いただけます。",
-    cancelBtn: "ご注文をキャンセル", terms: "ご利用案内・キャンセル・返金規定", q: "ご不明な点は、本メールにご返信ください。", bye: "今後ともよろしくお願い申し上げます。\nRIF STUDIO" },
+    cancelBtn: "ご注文をキャンセル", credT: "クリエイタークレジット", credN: "動画の概要欄・投稿などに、以下のクレジットをそのままコピーしてご記載ください。", terms: "ご利用案内・キャンセル・返金規定", q: "ご不明な点は、本メールにご返信ください。", bye: "今後ともよろしくお願い申し上げます。\nRIF STUDIO" },
   en: { no: "Order number", items: "Items", ship: "Shipping", total: "Total", deposit: "Deposit (50%)", paid: "Paid to date", due: "Amount due now", balance: "Balance",
     payT: "How to pay", bankNone: "Our bank details will be provided separately by our team.", pp: "Customers outside Korea can pay by PayPal from the Order lookup page.", look: "Open Order lookup", lookNote: "You can check the status of your order at any time under Order lookup using your name and email.",
-    cancelBtn: "Cancel order", terms: "Terms, Cancellations & Refunds", q: "If you have any questions, please reply to this email.", bye: "Kind regards,\nRIF STUDIO" },
+    cancelBtn: "Cancel order", credT: "Creator credits", credN: "Please copy the credits below as they are into your video description or post.", terms: "Terms, Cancellations & Refunds", q: "If you have any questions, please reply to this email.", bye: "Kind regards,\nRIF STUDIO" },
 };
 
 // deno-lint-ignore no-explicit-any
@@ -46,7 +46,7 @@ function content(kind: string, L: L, o: any, custom: boolean): Txt | null {
           body: "결과물을 확인하신 뒤 잔금을 결제해 주시면 원본 파일을 전달해 드립니다. 납품일로부터 7일 이내에 결제해 주시기 바랍니다.", rows: [[c.total, total], [c.paid, paid], [c.due, bal]], pay: true }
         : { subj: "상품이 발송되었습니다 · 결제 안내", hi: (n) => `${n} 님, 안녕하세요. RIF STUDIO입니다.`, lead: "주문하신 상품을 발송했습니다.", body: "아래 금액을 결제해 주시기 바랍니다.", rows: [[c.due, bal]], pay: true },
       paid: { subj: "결제가 완료되었습니다", hi: (n) => `${n} 님, 안녕하세요. RIF STUDIO입니다.`, lead: "결제가 확인되었습니다. 이용해 주셔서 진심으로 감사합니다.",
-        body: custom ? "원본 파일을 곧 전달해 드립니다. 결과물을 공개하실 때 창작자 크레딧 표기를 부탁드립니다." : "다음에도 좋은 상품으로 찾아뵙겠습니다.", rows: [[c.paid, paid || total]] },
+        body: custom ? "원본 파일을 곧 전달해 드립니다. 결과물을 공개하실 때 아래 창작자 크레딧을 표기해 주시기 바랍니다." : "다음에도 좋은 상품으로 찾아뵙겠습니다.", rows: [[c.paid, paid || total]] },
       remind: { subj: "착수금 결제 재안내", hi: (n) => `${n} 님, 안녕하세요. RIF STUDIO입니다.`, lead: "착수금 결제를 안내해 드린 지 3일이 지났으나 아직 입금이 확인되지 않아 다시 안내해 드립니다.",
         body: "결제가 확인되는 대로 제작을 시작합니다. 이미 결제하셨다면 이 메일은 무시해 주시기 바랍니다. 주문을 진행하지 않으시려면 아래 '주문 취소' 버튼을 눌러 주십시오. 작업 착수 전이므로 취소 수수료는 없습니다.", rows: [[c.total, total], [c.deposit, dep], [c.due, Math.max(0, dep - paid)]], pay: true, cancel: paid === 0, terms: true },
       cancel: { subj: "주문이 취소되었습니다", hi: (n) => `${n} 님, 안녕하세요. RIF STUDIO입니다.`, lead: "아래 주문이 취소되었습니다.",
@@ -64,7 +64,7 @@ function content(kind: string, L: L, o: any, custom: boolean): Txt | null {
           body: "ご確認のうえ残金をお支払いいただき次第、原本ファイルをお渡しいたします。納品日から7日以内にお支払いくださいますようお願いいたします。", rows: [[c.total, total], [c.paid, paid], [c.due, bal]], pay: true }
         : { subj: "商品発送のご案内・お支払いについて", hi: (n) => `${n}様`, lead: "ご注文の商品を発送いたしました。", body: "以下の金額をお支払いくださいますようお願いいたします。", rows: [[c.due, bal]], pay: true },
       paid: { subj: "お支払いが完了いたしました", hi: (n) => `${n}様`, lead: "お支払いを確認いたしました。ご利用いただき、誠にありがとうございます。",
-        body: custom ? "原本ファイルを追ってお渡しいたします。成果物を公開される際は、制作者のクレジット表記をお願いいたします。" : "またのご利用を心よりお待ちしております。", rows: [[c.paid, paid || total]] },
+        body: custom ? "原本ファイルを追ってお渡しいたします。成果物を公開される際は、以下のクリエイタークレジットのご記載をお願いいたします。" : "またのご利用を心よりお待ちしております。", rows: [[c.paid, paid || total]] },
       remind: { subj: "着手金お支払いのご案内（再送）", hi: (n) => `${n}様`, lead: "着手金のお支払いをご案内してから3日が経過いたしましたが、まだご入金が確認できておりませんので、改めてご案内いたします。",
         body: "お支払いを確認次第、制作を開始いたします。すでにお支払い済みの場合は、本メールは破棄してください。ご注文を取り消される場合は、下の「ご注文をキャンセル」ボタンを押してください。制作着手前のため、キャンセル料はかかりません。", rows: [[c.total, total], [c.deposit, dep], [c.due, Math.max(0, dep - paid)]], pay: true, cancel: paid === 0, terms: true },
       cancel: { subj: "ご注文キャンセルのお知らせ", hi: (n) => `${n}様`, lead: "以下のご注文はキャンセルとなりました。",
@@ -82,7 +82,7 @@ function content(kind: string, L: L, o: any, custom: boolean): Txt | null {
           body: "Once you have reviewed it and paid the balance, we will release the original files. Please complete payment within 7 days of delivery.", rows: [[c.total, total], [c.paid, paid], [c.due, bal]], pay: true }
         : { subj: "Your order has shipped — payment details", hi: (n) => `Dear ${n},`, lead: "Your order has been shipped.", body: "Please complete payment of the amount below.", rows: [[c.due, bal]], pay: true },
       paid: { subj: "Payment received", hi: (n) => `Dear ${n},`, lead: "We have received your payment. Thank you for your business.",
-        body: custom ? "Your original files will be delivered shortly. When publishing the work, please credit the creator." : "We look forward to serving you again.", rows: [[c.paid, paid || total]] },
+        body: custom ? "Your original files will be delivered shortly. When publishing the work, please include the creator credits below." : "We look forward to serving you again.", rows: [[c.paid, paid || total]] },
       remind: { subj: "Reminder: deposit payment", hi: (n) => `Dear ${n},`, lead: "It has been three days since we requested your deposit, and we have not yet received payment.",
         body: "Production will begin as soon as payment is received. If you have already paid, please disregard this email. If you no longer wish to proceed, please use the Cancel order button below. As work has not yet begun, no cancellation fee applies.", rows: [[c.total, total], [c.deposit, dep], [c.due, Math.max(0, dep - paid)]], pay: true, cancel: paid === 0, terms: true },
       cancel: { subj: "Order cancelled", hi: (n) => `Dear ${n},`, lead: "The order below has been cancelled.",
@@ -132,6 +132,29 @@ Deno.serve(async (req) => {
     const T = content(q.kind, L, o, custom);
     if (!T) return await fail("unknown kind", 400);
     const c = C[L];
+    // 결제 완료(맞춤 제작): 주문한 상품 · 고른 담당으로 창작자 크레딧을 만들어 붙여요
+    let cred: string[] = [];
+    if (q.kind === "paid" && custom) {
+      const ids = [...new Set(items.map((i) => (i as { id?: string }).id).filter(Boolean))] as string[];
+      const { data: ps } = ids.length ? await sb.from("store_products").select("id,pack").in("id", ids) : { data: [] };
+      const ROLE: Record<string, string> = { song: "Music", mix: "Mix", art: "Illust", video: "Movie", direct: "Direction" };
+      const ORDER = ["song", "mix", "art", "video", "direct"];
+      const by: Record<string, string[]> = {};
+      // deno-lint-ignore no-explicit-any
+      for (const it of items as any[]) {
+        const pk = (ps || []).find((x: { id: string }) => x.id === it.id)?.pack;
+        // deno-lint-ignore no-explicit-any
+        for (const part of (pk?.parts || []) as any[]) {
+          if (!ROLE[part.key]) continue;
+          // deno-lint-ignore no-explicit-any
+          let who = (part.who || []) as any[];
+          if (part.opt) { const ch = it.opts?.[part.opt]; who = who.filter((w) => (w.val || w.name) === ch || w.name === ch || w.en === ch); }
+          for (const w of who) { const n = L === "ko" ? w.name : (w.en || w.name); (by[part.key] = by[part.key] || []); if (n && !by[part.key].includes(n)) by[part.key].push(n); }
+        }
+      }
+      cred = ORDER.filter((k) => by[k]?.length).map((k) => `${ROLE[k]} : ${by[k].join(" / ")}`);
+      if (cred.length) cred.push("Produced by RIF STUDIO");
+    }
     const { data: st } = await sb.from("store_settings").select("pay_guide").eq("id", 1).maybeSingle();
     const guide = String(st?.pay_guide || "").trim();
     const key = Deno.env.get("RESEND_API_KEY");
@@ -148,14 +171,14 @@ Deno.serve(async (req) => {
 <div style="margin:14px 0;padding:12px 18px;border-radius:12px;background:${SOFT};text-align:center"><div style="font-size:12px;color:${MUT}">${c.no}</div><div style="font-size:24px;font-weight:800;letter-spacing:3px;color:${AC}">${esc(o.no)}</div></div>
 <div style="font-size:13px;color:${MUT};margin-top:16px">${c.items}</div>
 <table style="width:100%;border-collapse:collapse;font-size:14px">${itemRows}${shipRow}${amt}</table>
-${T.body ? `<p style="margin:16px 0 0">${esc(T.body)}</p>` : ""}${payBox}
+${T.body ? `<p style="margin:16px 0 0">${esc(T.body)}</p>` : ""}${payBox}${cred.length ? `<div style="margin:16px 0;padding:14px 16px;border-radius:12px;background:${SOFT};border:1px solid ${LINE}"><div style="font-weight:700;color:${AC};margin-bottom:4px">${esc(c.credT)}</div><div style="font-size:12px;color:${MUT};margin-bottom:8px">${esc(c.credN)}</div><div style="font-family:Menlo,Consolas,monospace;font-size:14px;line-height:1.8;background:#fff;border:1px dashed ${LINE};border-radius:8px;padding:10px 14px">${cred.map(esc).join("<br>")}</div></div>` : ""}
 <p style="margin:18px 0"><a href="${STORE}" style="display:inline-block;padding:10px 22px;border-radius:99px;background:${AC};color:#fff;text-decoration:none;font-weight:700">${c.look}</a>${T.cancel && o.cancel_token ? ` <a href="${STORE}?cancel=${o.cancel_token}" style="display:inline-block;margin-left:8px;padding:9px 20px;border-radius:99px;border:1px solid ${LINE};color:#1d1b26;text-decoration:none;font-weight:700">${c.cancelBtn}</a>` : ""}</p>
 <p style="font-size:13px;color:${MUT};margin:0">${esc(c.lookNote)}${T.terms ? `<br><a href="${TERMS}" style="color:${AC}">${esc(c.terms)}</a>` : ""}</p>
 <p style="margin-top:18px">${esc(c.q)}<br>${esc(c.bye).replace(/\n/g, "<br>")}</p>
 <div style="border-top:1px solid ${LINE};margin-top:22px;padding-top:12px;line-height:1.5;font-size:11px;color:${MUT}"><b style="color:#1d1b26;letter-spacing:2px">RIF STUDIO</b> · PANGYO • TOKYO • NEW YORK<br>리후 스튜디오(RIF STUDIO) · 사업자등록번호 698-32-01786<br>(13529) 경기도 성남시 분당구 판교역로 136, B1030호 가21호 · store@rif-studio.com</div></div>`;
     const text = [T.hi(o.name), T.lead, "", `${c.no}: ${o.no}`, ...items.map((i) => `- ${i.name}${optTx(i) ? " (" + optTx(i) + ")" : ""} × ${i.qty}  ${won(i.unit * i.qty)}`),
       ...(o.ship ? [`${c.ship}: ${won(o.ship)}`] : []), ...(T.rows || []).map(([k, v]) => `${k}: ${won(v)}`), "", T.body || "",
-      ...(T.pay ? ["", c.payT, guide || c.bankNone, c.pp] : []), "", `${c.look}: ${STORE}`, ...(T.cancel && o.cancel_token ? [`${c.cancelBtn}: ${STORE}?cancel=${o.cancel_token}`] : []), c.lookNote, ...(T.terms ? [`${c.terms}: ${TERMS}`] : []), "", c.q, c.bye,
+      ...(T.pay ? ["", c.payT, guide || c.bankNone, c.pp] : []), ...(cred.length ? ["", `[${c.credT}]`, c.credN, ...cred] : []), "", `${c.look}: ${STORE}`, ...(T.cancel && o.cancel_token ? [`${c.cancelBtn}: ${STORE}?cancel=${o.cancel_token}`] : []), c.lookNote, ...(T.terms ? [`${c.terms}: ${TERMS}`] : []), "", c.q, c.bye,
       "", "RIF STUDIO · 698-32-01786"].join("\n");
     const subj = `[RIF STUDIO] ${T.subj} · ${c.no} ${o.no}`;
     const res = await fetch("https://api.resend.com/emails", {
