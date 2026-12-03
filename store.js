@@ -27,6 +27,42 @@ Object.assign(T.en,{prev:"Preview: only staff accounts can see this. Customers s
   steps:[["Place your order","No payment yet. Just leave your name and contact details."],["Directing","RIF gets in touch and settles the song and direction with you."],["Production","We make the mix, illustration and video."],["Delivery and payment","Pay once you have the finished work. From outside Korea, pay with PayPal."]]});
 const lng=()=>{try{const v=localStorage.getItem("rif-lang");if(v==="ja"||v==="en")return v}catch(_){}return "ko"};
 let L=lng(),t=T[L];
+/* 주문 전 확인 · 취소(킬피) · AI · 이용 범위 요약 — 전체 규정은 /terms/ */
+const POL={
+ko:{mustT:"주문 전 꼭 확인해 주세요",all:"→ 이용 안내 · 취소 · 환불 규정 전체 보기",st:{mix:["데모 · 가이드","편곡 · 믹스 1차본"],illust:["러프","선화"],video:["구성안(콘티)","1차 편집본"]},
+  pay:"결과물을 받은 뒤 결제해요. 결제를 마친 때부터 결과물을 쓸 수 있어요.",
+  cancel:(a,b)=>"취소: 작업 시작 전에는 무료예요. 시작한 뒤에는 "+a+" 전달 후 30%, "+b+" 전달 후 60%, 최종 전달 후 100%의 취소 수수료가 있어요.",
+  cancelP:"취소: 작업 시작 전에는 무료예요. 시작한 뒤에는 파트(믹싱 · 일러스트 · 영상)마다 1단계 결과물 전달 후 30%, 2단계 후 60%, 최종 전달 후 100%의 취소 수수료를 따로 계산해 더해요.",
+  rev:"상품에 정한 수정 횟수 안에서는 무료예요. 범위를 벗어나는 요청은 추가 금액이 있어요.",
+  ai:"사람이 직접 만들어요. 결과물은 AI 학습 · 생성형 AI 입력에 쓸 수 없어요.",
+  use:"유튜브 · 방송 · SNS 등 고객 활동의 상업적 이용이 포함돼요. 판매용 굿즈 · 저작권 양도는 별도 옵션이에요.",
+  lim:"런칭 한정 수량 상품이에요. 취소하면 수량은 다시 판매돼요.",
+  g1:"받은 날부터 7일 안에 교환 · 반품할 수 있어요. 단순 변심은 왕복 배송비를 부담해 주세요.",g2:"불량 · 오배송은 배송비 없이 교환 · 환불해 드려요.",
+  agreeC:"맞춤 제작 상품은 작업을 시작한 뒤 진행 단계별 취소 수수료가 있고(청약철회 제한), 결과물을 AI 학습에 쓰지 않는 데 동의해요. (필수)",read:"규정 보기"},
+ja:{mustT:"ご注文前にご確認ください",all:"→ ご利用案内・キャンセル・返金規定（全文）",st:{mix:["デモ・ガイド","編曲・ミックス初稿"],illust:["ラフ","線画"],video:["構成案（絵コンテ）","初回編集版"]},
+  pay:"納品後のお支払いです。お支払い完了時から成果物をご利用いただけます。",
+  cancel:(a,b)=>"キャンセル：制作開始前は無料です。開始後は、"+a+"の納品後30%、"+b+"の納品後60%、最終納品後100%のキャンセル料がかかります。",
+  cancelP:"キャンセル：制作開始前は無料です。開始後は、パート（ミックス・イラスト・映像）ごとに第1段階の納品後30%、第2段階の後60%、最終納品後100%のキャンセル料を計算して合算します。",
+  rev:"商品ごとの修正回数までは無料です。範囲を超えるご依頼は追加料金がかかります。",
+  ai:"人の手で制作しています。成果物をAIの学習・生成AIへの入力に使用することはできません。",
+  use:"YouTube・放送・SNSなど、お客様の活動での商用利用を含みます。販売用グッズ・著作権譲渡は別オプションです。",
+  lim:"ローンチ限定数量の商品です。キャンセル分は再販売されます。",
+  g1:"受け取りから7日以内に交換・返品できます。お客様都合の場合、往復送料をご負担ください。",g2:"不良品・誤配送は送料無料で交換・返金します。",
+  agreeC:"オーダーメイド商品は制作開始後に段階ごとのキャンセル料がかかること（申込みの撤回の制限）、成果物をAIの学習に使用しないことに同意します。（必須）",read:"規定を見る"},
+en:{mustT:"Before you order",all:"→ Full terms, cancellations & refunds",st:{mix:["demo / guide","first arrangement / mix"],illust:["rough sketch","line art"],video:["storyboard","first edit"]},
+  pay:"You pay after delivery. You can use the work once payment is complete.",
+  cancel:(a,b)=>"Cancellation: free before work starts. After that, the fee is 30% once the "+a+" is delivered, 60% after the "+b+", and 100% after final delivery.",
+  cancelP:"Cancellation: free before work starts. After that, each part (mixing, illustration, video) is charged 30% after its first stage, 60% after its second, and 100% after final delivery, added together.",
+  rev:"Revisions are free up to the number included. Requests outside the scope cost extra.",
+  ai:"Made by people. The work may not be used to train AI or as input to generative AI.",
+  use:"Includes commercial use in your own activities (YouTube, broadcasts, social media). Merchandise for sale and copyright transfer are separate options.",
+  lim:"Limited launch quantity. Cancelled slots go back on sale.",
+  g1:"You can exchange or return within 7 days of delivery. For a change of mind, please cover shipping both ways.",g2:"Defective or wrong items are exchanged or refunded with free shipping.",
+  agreeC:"I agree that custom work has stage-based cancellation fees once production starts (withdrawal is limited), and that I won't use the work to train AI. (Required)",read:"Read terms"}};
+const polOf=p=>{const q=POL[L]||POL.ko,pk=p.pack||{};if(p.kind==="goods")return [q.g1,q.g2];
+  const st=q.st[p.kind]||(p.kind==="plan"&&/original/i.test(p.name_en||p.name||"")?q.st.mix:null);
+  return [q.pay,st?q.cancel(st[0],st[1]):q.cancelP,q.rev,q.ai,q.use,...(pk.limit?[q.lim]:[])]};
+
 const won=n=>"₩"+Number(n||0).toLocaleString("ko-KR");
 const nm=p=>(L==="ja"&&p.name_ja)||(L==="en"&&p.name_en)||p.name;
 const dt=p=>(L==="ja"&&p.detail_ja)||(L==="en"&&p.detail_en)||p.detail||"";
@@ -57,7 +93,7 @@ const sx=()=>SX[L]||SX.ko;
 const saleNote=p=>{if(memberDeal(p))return el("small",{className:"ssale",textContent:ax().mprice(won(p.sale_price))});if(!saleOn(p))return null;const lb=p.sale_label?(typeof p.sale_label==="string"?p.sale_label:(p.sale_label[L]||p.sale_label.ko||"")):"",parts=[];if(p.sale_members)parts.push(ax().monly);if(lb)parts.push(lb);
   if(p.sale_until){const d=new Date(p.sale_until),n=Math.floor((d-Date.now())/864e5);parts.push(sx().until(d.toLocaleDateString(L==="ko"?"ko-KR":L==="ja"?"ja-JP":"en-US",{month:"numeric",day:"numeric"})),sx().left(n))}
   return parts.length?el("small",{className:"ssale",textContent:parts.join(" · ")}):null};
-document.head.append(Object.assign(document.createElement("style"),{textContent:".ssale{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac);font-size:12px;font-weight:700;letter-spacing:0}.spr .ssale{flex-basis:100%;width:max-content}.scp{display:flex;gap:8px;align-items:center}.scp input{flex:1;min-width:0;text-transform:uppercase}.scp .btn{white-space:nowrap}.srow.off span,.srow.off b{color:var(--ac)}.sacct .stabs{display:flex;gap:6px;margin:14px 0}.sacct .stabs button{flex:1;padding:9px 6px;border:1px solid #7776;border-radius:99px;background:none;color:var(--fg);font:inherit;font-size:13px;cursor:pointer}.sacct .stabs button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}.sptbox{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--ac) 12%,transparent)}.sptbox b{font-size:22px;font-variant-numeric:tabular-nums}.sptl{list-style:none;margin:0;padding:0}.sptl li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #7773;font-size:14px}.sptl small{display:block;color:var(--mut);font-size:12px}.sptl b.m{color:var(--mut)}.slinks{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:13px}.slinks button{background:none;border:0;color:var(--mut);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px}.sagree2{display:flex!important;flex-direction:row!important;gap:8px;align-items:flex-start;font-size:13px}.sagree2 input{width:auto!important;margin-top:3px}.spriv{font-size:12px;color:var(--mut);white-space:pre-line}.soauth{display:flex;flex-direction:column;gap:8px}.sor{text-align:center;color:var(--mut);font-size:12px}.saddrb{display:flex;flex-direction:column;gap:8px}.saddrb input{width:100%;padding:11px 14px;border:1px solid #7776;border-radius:12px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px}.saddrb .scp input{flex:1}"}));
+document.head.append(Object.assign(document.createElement("style"),{textContent:".pkmust{margin:0 0 8px;padding-left:20px;line-height:1.7;font-size:14px}.pkmust li{margin:3px 0}.ssale{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--ac) 16%,transparent);color:var(--ac);font-size:12px;font-weight:700;letter-spacing:0}.spr .ssale{flex-basis:100%;width:max-content}.scp{display:flex;gap:8px;align-items:center}.scp input{flex:1;min-width:0;text-transform:uppercase}.scp .btn{white-space:nowrap}.srow.off span,.srow.off b{color:var(--ac)}.sacct .stabs{display:flex;gap:6px;margin:14px 0}.sacct .stabs button{flex:1;padding:9px 6px;border:1px solid #7776;border-radius:99px;background:none;color:var(--fg);font:inherit;font-size:13px;cursor:pointer}.sacct .stabs button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:#fff}.sptbox{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--ac) 12%,transparent)}.sptbox b{font-size:22px;font-variant-numeric:tabular-nums}.sptl{list-style:none;margin:0;padding:0}.sptl li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #7773;font-size:14px}.sptl small{display:block;color:var(--mut);font-size:12px}.sptl b.m{color:var(--mut)}.slinks{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:13px}.slinks button{background:none;border:0;color:var(--mut);font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:4px}.sagree2{display:flex!important;flex-direction:row!important;gap:8px;align-items:flex-start;font-size:13px}.sagree2 input{width:auto!important;margin-top:3px}.spriv{font-size:12px;color:var(--mut);white-space:pre-line}.soauth{display:flex;flex-direction:column;gap:8px}.sor{text-align:center;color:var(--mut);font-size:12px}.saddrb{display:flex;flex-direction:column;gap:8px}.saddrb input{width:100%;padding:11px 14px;border:1px solid #7776;border-radius:12px;background:var(--bg);color:var(--fg);font:inherit;font-size:14px}.saddrb .scp input{flex:1}"}));
 const lines=s=>String(s||"").split("\n").flatMap((x,i)=>i?[el("br"),document.createTextNode(x)]:[document.createTextNode(x)]);
 const KEY="rif-cart";
 const getCart=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(v)?v:[]}catch(_){return []}};
@@ -218,6 +254,7 @@ function drawPack(p){const pk=p.pack,U=buyUI(p),off=isOff(p),picks=[];panel.clas
   const buy=el("div",{className:"pkbuy"},[price,...(m?[m]:[]),...(U.canOrder?[...U.sels.map(s=>el("label",{className:"pksel"},[el("span",{textContent:s.getAttribute("aria-label")}),s])),...(U.lim>1?[U.qty]:[]),...(U.lim>1||hasAdd?[U.tot]:[])]:[]),U.acts,
     ...(U.canOrder?[el("p",{className:"pklater",textContent:t.payLater})]:[]),...(!U.so&&!U.live&&p.buy_mode==="order"?[el("p",{className:"note",textContent:t.closed})]:[]),el("a",{className:"pkask",href:"../contact/",textContent:t.askPre})]);
   const main=el("div",{className:"pkmain"},[...(one?[]:[sec(t.inc,inc)]),...(menu?[menu]:[]),...(refs?[refs]:[]),...(team.length?[sec(one?t.folioT:t.team,...(picks.length?[el("p",{className:"pknote",textContent:t.teamNote})]:[]),...team)]:[]),sec(t.flow,flow),
+    sec((POL[L]||POL.ko).mustT,el("ul",{className:"pkmust"},polOf(p).map(x=>el("li",{textContent:x}))),el("a",{className:"pkask",href:"/terms/",target:"_blank",rel:"noopener",textContent:(POL[L]||POL.ko).all})),
     ...(dt(p)?[sec(t.detail,el("p",{className:"pktxt"},lines(dt(p))))]:[]),...(S.policy?[el("details",{className:"pkpol"},[el("summary",{textContent:t.policy}),el("p",{},lines(S.policy))])]:[])]);
   /* 휴대폰: 아래에 붙어 있는 주문 띠 */
   const go=el("button",{type:"button",className:"btn",textContent:U.so?t.soldout:t.order,disabled:!U.buy||!U.live});go.onclick=()=>U.buy&&U.buy();
@@ -250,6 +287,7 @@ function drawCheck(){
     ...(m.goods?[f("szip",t.zip,"text",1,"postal-code"),f("saddr",t.addr,"text",1,"street-address")]:[]),
     el("label",{},[el("span",{textContent:t.memo}),el("textarea",{id:"smemo",rows:2,maxLength:500})]),
     el("label",{className:"sagree"},[el("input",{type:"checkbox",id:"sagr",required:true}),el("span",{textContent:t.agree})]),
+    ...(its.some(x=>x.p.kind!=="goods")?[el("label",{className:"sagree"},[el("input",{type:"checkbox",id:"sagr2",required:true}),el("span",{},[(POL[L]||POL.ko).agreeC," ",el("a",{href:"/terms/",target:"_blank",rel:"noopener",textContent:(POL[L]||POL.ko).read})])])]:[]),
     el("div",{className:"scp"},[el("input",{id:"scode",maxLength:24,placeholder:sx().cp,autocomplete:"off",ariaLabel:sx().cp}),el("button",{type:"button",className:"btn ghost",id:"scgo",textContent:sx().cpGo})]),
     el("p",{className:"note",id:"scmsg",hidden:true}),
     el("div",{className:"srow off",id:"scrow",hidden:true},[el("span",{textContent:sx().cpOff}),el("b",{id:"scamt"})]),
