@@ -34,7 +34,7 @@ function pane(){
 async function load(){
   if(!started){started=true;["sos","sor","sop"].forEach(i=>$(i).onchange=draw);$("soq").oninput=draw;$("sorf").onclick=load}
   $("soc").textContent="불러오는 중…";
-  const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at").order("created_at",{ascending:false}).limit(500),
+  const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at").order("created_at",{ascending:false}).limit(500),
     db.from("store_payments").select("id,order_id,method,provider,status,amount,currency,krw_amount,ref,memo,created_by,created_at").order("created_at")]);
   if(a.error){$("soc").textContent="주문을 불러오지 못했어요 (권한: 대표 · 경영지원부)";return}
   orders=a.data||[];pays={};(b.data||[]).forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));draw()}
@@ -43,7 +43,7 @@ const payOf=o=>{const P=(pays[o.id]||[]).filter(p=>p.status!=="failed");return P
 function draw(){
   const fs=$("sos").value,fr=$("sor").value,fp=$("sop").value,q=$("soq").value.trim().toLowerCase(),tb=$("sob");
   const V=orders.filter(o=>(!fs||o.status===fs)&&(!fr||regKey(o.country)===fr)&&(!fp||(fp==="none"?!payOf(o):(payOf(o)||{}).method===fp))&&
-    (!q||[o.no,o.name,o.email,itemsTx(o)].join(" ").toLowerCase().includes(q)));
+    (!q||[o.no,o.name,o.email,o.discord,itemsTx(o)].join(" ").toLowerCase().includes(q)));
   $("soc").textContent="주문 "+V.length+"건"+(V.length!==orders.length?" / 전체 "+orders.length+"건":"");
   /* 요약: 지역별 주문 수 · 결제 수단별 받은 금액(원화 환산) */
   const live=orders.filter(o=>o.status!=="cancel"),cnt=k=>live.filter(o=>regKey(o.country)===k).length;
@@ -57,7 +57,7 @@ function draw(){
     const st=el("select",{className:"ost",title:"상태 바꾸기"},Object.entries(ST).map(([k,[t]])=>el("option",{value:k,textContent:t})));st.value=o.status;st.onclick=e=>e.stopPropagation();
     st.onchange=async()=>{const prev=o.status;const {error}=await db.rpc("store_set_status",{p_id:o.id,p_status:st.value});if(error){st.value=prev;return alert("바꾸지 못했어요: "+error.message)}o.status=st.value;draw()};
     const tr=el("tr",{className:"r"+(open===o.id?" on":"")},[el("td",{className:"en",textContent:o.no}),el("td",{className:"sm",textContent:new Date(o.created_at).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"})}),
-      el("td",{textContent:o.name}),el("td",{className:"rg",textContent:fl+" "+rn}),el("td",{className:"wd",textContent:itemsTx(o),title:itemsTx(o)}),el("td",{textContent:won(o.total)}),
+      el("td",{textContent:o.name,title:[o.email,o.discord?"Discord "+o.discord:""].filter(Boolean).join(" · ")}),el("td",{className:"rg",textContent:fl+" "+rn}),el("td",{className:"wd",textContent:itemsTx(o),title:itemsTx(o)}),el("td",{textContent:won(o.total)}),
       el("td",{},[p?el("span",{className:"pmb",textContent:(PM[p.method]||p.method)+(p.currency!=="KRW"?" · "+p.currency+" "+Number(p.amount).toFixed(2):""),title:p.ref||""}):el("span",{className:"pmb no",textContent:"미결제"})]),el("td",{},[st])]);
     tr.onclick=()=>{open=open===o.id?null:o.id;draw()};tb.append(tr);
     if(open===o.id)tb.append(detail(o))})}
@@ -84,7 +84,7 @@ function detail(o){
     const {error}=await db.rpc("store_request_deposit",{p_id:o.id,p_total:T,p_deposit:D});rq.disabled=false;if(error)return alert("요청하지 못했어요: "+error.message);try{window.RIFAPP&&RIFAPP.toast("착수금을 요청했어요 ✓")}catch(_){}load()};
   const depForm=el("div",{className:"pyf"},[el("span",{className:"note",textContent:"합계"}),tot,el("span",{className:"note",textContent:"착수금"}),dep,rq]);[tot,dep].forEach(x=>x.onclick=e=>e.stopPropagation());
   const box=el("div",{className:"sdg"},[
-    el("div",{},[el("h4",{textContent:"주문자 · 배송"}),dl([["이름",o.name],["이메일",o.email],["전화",o.phone],["우편번호",o.zip],["주소",o.addr],["요청 사항",o.memo]])]),
+    el("div",{},[el("h4",{textContent:"주문자 · 배송"}),dl([["이름",o.name],["이메일",o.email],["디스코드",o.discord],["전화",o.phone],["우편번호",o.zip],["주소",o.addr],["요청 사항",o.memo]])]),
     el("div",{},[el("h4",{textContent:"주문 정보"}),dl([["지역",fl+" "+rn+(o.country?" ("+o.country+")":"")],["화면 언어",{ko:"한국어",ja:"日本語",en:"English"}[o.lang]||""],["상품 금액",won(o.subtotal)],["배송비",o.ship?won(o.ship):"없음"],["합계",won(o.total)],["착수금",o.deposit?won(o.deposit)+(o.deposit_paid_at?" (확인 "+new Date(o.deposit_paid_at).toLocaleDateString("ko-KR")+")":""):""],["받은 금액",o.paid_amount?won(o.paid_amount):""],["지금 받을 금액",dueOf(o)?won(dueOf(o)):""],["관리 메모",o.admin_memo]])]),
     el("div",{},[el("h4",{textContent:"결제 기록"}),list,...(["new","deposit"].includes(o.status)&&(o.items||[]).length?[el("h4",{textContent:"착수금 요청 (맞춤 제작)",style:"margin-top:10px"}),depForm]:[]),...(["new","deposit","shipped"].includes(o.status)?[el("h4",{textContent:"입금 확인",style:"margin-top:10px"}),form]:[])])]);
   box.onclick=e=>e.stopPropagation();
