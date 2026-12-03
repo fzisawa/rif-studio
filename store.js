@@ -120,10 +120,10 @@ const lb=el("div",{className:"pklb",hidden:true});document.body.append(lb);lb.on
 const zoom=u=>{lb.replaceChildren(el("img",{src:u,alt:""}));lb.hidden=false};
 let tt=0;const say=m=>{toast.textContent=m;toast.hidden=false;clearTimeout(tt);tt=setTimeout(()=>toast.hidden=true,2200)};
 let lastFocus=null;
-function open(kind,...a){lastFocus=document.activeElement;panel.className="spanel "+kind;panel.replaceChildren();sheet.hidden=false;document.documentElement.classList.add("snoscroll");
+function open(kind,...a){if(kind!=="check"&&kind!=="done")DIRECT=null;lastFocus=document.activeElement;panel.className="spanel "+kind;panel.replaceChildren();sheet.hidden=false;document.documentElement.classList.add("snoscroll");
   ({detail:drawDetail,cart:drawCart,check:drawCheck,done:drawDone,look:drawLook,acct:drawAcct,cancel:drawCancel})[kind](...a);
   const f=panel.querySelector("button,select,input");if(f)f.focus({preventScroll:true})}
-function close(){sheet.hidden=true;panel.replaceChildren();/* 재생 중인 영상 · 음원도 같이 멈춰요 */document.documentElement.classList.remove("snoscroll");if(/[?&]p=/.test(location.search))history.replaceState(null,"",location.pathname+location.hash);if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true})}
+function close(){DIRECT=null;sheet.hidden=true;panel.replaceChildren();/* 재생 중인 영상 · 음원도 같이 멈춰요 */document.documentElement.classList.remove("snoscroll");if(/[?&]p=/.test(location.search))history.replaceState(null,"",location.pathname+location.hash);if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true})}
 sheet.onclick=e=>{if(e.target===sheet)close()};document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!lb.hidden)lb.click();else if(!sheet.hidden)close()});
 const xBtn=()=>{const b=el("button",{type:"button",className:"sx",textContent:"×",ariaLabel:"close"});b.onclick=close;return b};
 const priceEl=p=>{const u=unit(p),off=saleOn(p),sn=saleNote(p);return el("div",{className:"spr"},[...(off?[el("em",{textContent:Math.round((1-p.sale_price/p.price)*100)+"%"}),el("s",{textContent:won(p.price)})]:[]),el("b",{textContent:won(u)+((p.options||[]).some(o=>o.add&&Object.values(o.add).some(Number))?" ~":"")}),...(sn?[sn]:[])])};
@@ -163,7 +163,7 @@ function buyUI(p){
   else{const a=el("button",{type:"button",className:"btn ghost",textContent:t.add}),b=el("button",{type:"button",className:"btn",textContent:t.buy});
     a.disabled=b.disabled=!live;
     const put=()=>{const o=opts();if(!o)return false;const c=getCart(),k=p.id+"|"+JSON.stringify(o),hit=c.find(x=>x.k===k);if(hit)hit.qty=Math.min(lim,hit.qty+q);else c.push({k,id:p.id,opts:o,qty:q});setCart(c);return true};
-    buy=()=>{if(put())open("cart")};a.onclick=()=>{if(put())say(t.added)};b.onclick=buy;acts.append(a,b)}
+    buy=()=>{const o=opts();if(!o)return;DIRECT={k:"direct",id:p.id,opts:o,qty:q};open("check")};a.onclick=()=>{if(put())say(t.added)};b.onclick=buy;acts.append(a,b)}
   return {sels,so,lim,acts,live,buy,canOrder:!so&&p.buy_mode==="order",
     qty:el("div",{className:"sqty"},[el("span",{textContent:t.qty}),el("div",{className:"sstep"},[minus,qv,plus])]),tot:el("div",{className:"srow"},[el("span",{textContent:t.total}),sum])}}
 
@@ -267,7 +267,10 @@ function drawPack(p){const pk=p.pack,U=buyUI(p),off=isOff(p),picks=[];panel.clas
   panel.append(xBtn(),el("div",{className:"pkg"},[head,el("aside",{className:"pkside"},[buy]),main]),...(U.canOrder?[bar]:[]))}
 
 /* 장바구니 */
-const itemsOf=()=>getCart().map(c=>({c,p:P.find(p=>p.id===c.id)})).filter(x=>x.p&&x.p.status==="sale"&&x.p.buy_mode==="order");
+/* 바로 구매: 장바구니를 거치지 않고 그 상품 하나만 주문서로 (장바구니에 담긴 것은 그대로 둬요) */
+let DIRECT=null;
+const orderable=p=>p&&(p.status==="sale"||(PREV&&p.status==="draft"))&&p.buy_mode==="order";
+const itemsOf=()=>(DIRECT?[DIRECT]:getCart()).map(c=>({c,p:P.find(p=>p.id===c.id)})).filter(x=>orderable(x.p));
 const money=its=>{const sub=its.reduce((a,x)=>a+(unit(x.p)+oAdd(x.p,x.c.opts))*x.c.qty,0),goods=its.some(x=>x.p.kind==="goods"),ship=goods?(S.free_over!=null&&sub>=S.free_over?0:S.ship_fee||0):0;return {sub,ship,total:sub+ship,goods}};
 function drawCart(){
   const its=itemsOf();setCart(its.map(x=>x.c));
@@ -329,7 +332,7 @@ function drawCheck(){
     const cc=await myCC().catch(()=>"");const {data,error}=await (PREV?db:fdb).rpc("store_order",{p:{cc,lang:L,name:g("sname"),email:g("semail"),phone:g("sphone"),zip:g("szip"),addr:g("saddr"),discord:g("sdisc"),memo:g("smemo"),items:its.map(x=>({id:x.p.id,qty:x.c.qty,opts:x.c.opts})),...(coupon?{coupon}:{}),...(pu>0?{points:pu}:{})}});
     b.disabled=false;
     if(error){const m2=String(error.message||""),k=Object.keys(t.e).find(k=>m2.includes(k));er.textContent=t.err+(/coupon/.test(m2)?cpErr(m2):/profile required/.test(m2)?ax().fillNote:/points|login required/.test(m2)?ax().ptErr:k?t.e[k]+(m2.includes(":")&&/stock|sale|option/.test(k)?" ("+m2.split(":").slice(1).join(":").trim()+")":""):m2);er.hidden=false;if(/stock|sale/.test(m2))load();return}
-    setCart([]);lookName=g("sname");if(ME)refreshMe();/* 주문 확인 메일은 서버(DB 트리거 → store-status-mail)가 자동으로 보내요 */open("done",data,g("semail"))}}
+    if(DIRECT)DIRECT=null;else setCart([]);lookName=g("sname");if(ME)refreshMe();/* 주문 확인 메일은 서버(DB 트리거 → store-status-mail)가 자동으로 보내요 */open("done",data,g("semail"))}}
 
 /* 완료 · 조회 */
 /* PayPal 결제 — 금액은 서버(paypal-pay)가 주문에서 다시 계산하고, 결제 확인도 서버가 PayPal 에 직접 물어봐요 */
