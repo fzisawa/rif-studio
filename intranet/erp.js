@@ -1,0 +1,184 @@
+/* 인트라넷 › 정산 (ERP 1단계)
+   - 경영지원 · 대표: 이번 달 한눈에 / 프리랜서 지급 / 장부(입출금) / 엑셀용 내려받기
+   - 그 밖의 직원: 내 정산(나에게 줄 돈 · 받은 돈)만 보여요
+   - 원천세(3.3%)와 지급 예정일(고객 입금 다음 달 10일)은 서버(트리거)가 계산해요. 화면 숫자는 미리보기예요.
+   - 지급 완료로 바꾸면 장부에 '외주비(프리랜서)' 지출이 자동으로 한 줄 생겨요 (되돌리면 지워져요).
+   - 권한은 서버(RLS)에서도 똑같이 막아요: 장부는 경영지원 · 대표만, 지급 내역은 본인 것만 */
+window.RIFERP=(()=>{
+const $=id=>document.getElementById(id);
+const won=n=>(Number(n)||0).toLocaleString("ko-KR")+"원";
+const wh=a=>{const t=Math.floor(a*0.03);return t+Math.floor(t*0.1)};
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const ym=d=>String(d||"").slice(0,7);
+const me=()=>((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();
+const toast=t=>{try{RIFAPP.toast(t)}catch(_){}};
+const CAT_OUT=["외주비(프리랜서)","장비·소프트웨어","광고·홍보","임차료(사무실)","통신비","수수료(결제·플랫폼)","소모품","교통·출장","식대·접대","세금·공과금","기타 지출"];
+const CAT_IN=["스토어 매출","용역 매출(외주 의뢰)","유튜브·플랫폼 수익","기타 수입"];
+const EVID=["세금계산서","카드","현금영수증","계좌이체","간이영수증","없음"];
+let mgmt=null,view="sum",month=today().slice(0,7),PO=[],LG=[],DIR=[],busy=false;
+const css=`#perp .ebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}#perp .ebar .sp{flex:1}
+#perp .mon{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:16px}#perp .mon button{border:1px solid var(--ln2);background:var(--bg);color:var(--fg);width:32px;height:32px;cursor:pointer;font:inherit}
+#perp .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 18px}
+#perp .card{border:1px solid var(--ln);border-top:2px solid var(--fg);padding:14px 16px;background:var(--bg)}
+#perp .card small{display:block;color:var(--mut);font-size:12px;margin-bottom:4px}#perp .card b{font-size:22px;letter-spacing:-.01em}
+#perp .card i{display:block;font-style:normal;color:var(--mut);font-size:12px;margin-top:4px;line-height:1.5}
+#perp .card.in b{color:var(--ok)}#perp .card.out b{color:var(--fg)}#perp .card.warn{border-top-color:var(--ac)}
+#perp .ehint{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.6;padding:10px 14px;border:1px dashed var(--ln2)}
+#perp td.n{text-align:right;font-variant-numeric:tabular-nums;max-width:none}#perp td.ac{white-space:normal;max-width:none;min-width:150px}#perp td.ac .act{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}#perp td.ac .btn{margin:0!important}#perp td.wd{max-width:220px}
+#perp .st{display:inline-block;padding:1px 9px;font-size:12px;font-weight:700;background:var(--hv);white-space:nowrap}
+#perp .st.wait{background:#e8a33a2e;color:#b8741a}#perp .st.due{background:var(--soft);color:var(--ac)}#perp .st.done{background:#2fa36b22;color:#1f7a4f}#perp .st.x{color:var(--mut)}
+#perp .ef{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;border:1px solid var(--ln);padding:14px;margin:0 0 16px;background:var(--hv)}
+#perp .ef label{display:grid;gap:5px;font-size:12px;color:var(--mut);min-width:0}#perp .ef .wide{grid-column:1/-1}
+#perp .ef .lock{padding:9px 12px;border:1px dashed var(--ln2);background:var(--bg);color:var(--fg);font-size:14px;font-variant-numeric:tabular-nums}
+#perp .ef .row{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#perp .kin{color:var(--ok);font-weight:700}#perp .kout{font-weight:700}
+#perp tfoot td{font-weight:700;border-top:2px solid var(--ln2)}
+#perp .msum{display:none;font-weight:700;margin:8px 0 0}
+@media(max-width:760px){#perp tfoot{display:none}#perp .msum{display:block}#perp .hm{display:none}#perp .card b{font-size:19px}}`;
+function sty(){if($("erpcss"))return;const s=document.createElement("style");s.id="erpcss";s.textContent=css;document.head.append(s)}
+const name=(e,fb)=>{const r=DIR.find(x=>x.email.toLowerCase()===String(e).toLowerCase());return r?(r.nickname||r.name):(fb||e)};
+const stOf=p=>p.cancelled?["취소","x"]:p.paid_on?["지급 완료","done"]:p.customer_paid_on?["지급 예정","due"]:["고객 입금 대기","wait"];
+const td=(t,c)=>el("td",{className:c||"",textContent:t==null?"":String(t)});
+const inp=(type,v,ph)=>{const i=el("input",{type});if(v!=null)i.value=v;if(ph)i.placeholder=ph;return i};
+const sel=(opts,v)=>{const s=el("select");opts.forEach(o=>s.append(el("option",{value:Array.isArray(o)?o[0]:o,textContent:Array.isArray(o)?o[1]:o})));if(v!=null)s.value=v;return s};
+const lab=(t,c,cls)=>el("label",{className:cls||""},[document.createTextNode(t),c]);
+const shift=(m,k)=>{const [y,mm]=m.split("-").map(Number),d=new Date(y,mm-1+k,1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
+const mname=m=>{const [y,mm]=m.split("-");return y+"년 "+Number(mm)+"월"};
+
+async function load(){const box=$("perp");if(!box||busy)return;busy=true;sty();
+  try{
+    if(mgmt===null){const {data}=await db.rpc("is_mgmt");mgmt=data===true}
+    if(!DIR.length){const {data}=await db.rpc("staff_directory");DIR=(data||[]).filter(r=>r.email)}
+    const [a,b]=await Promise.all([db.from("erp_payouts").select("*").order("created_at",{ascending:false}),mgmt?db.from("erp_ledger").select("*").order("d",{ascending:false}).order("id",{ascending:false}):Promise.resolve({data:[]})]);
+    if(a.error)throw a.error;if(b.error)throw b.error;PO=a.data||[];LG=b.data||[];draw()}
+  catch(e){box.replaceChildren(el("p",{className:"note err",textContent:"정산 정보를 불러오지 못했어요: "+(e.message||e)}))}
+  busy=false}
+
+function draw(){const box=$("perp");
+  if(!mgmt)return box.replaceChildren(el("h2",{textContent:"내 정산"}),mine());
+  const tabs=el("div",{className:"sub"},[["sum","이번 달 한눈에"],["po","프리랜서 지급"],["lg","장부 (입출금)"]].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.setAttribute("aria-pressed",String(view===k));b.onclick=()=>{view=k;draw()};return b}));
+  const mon=el("span",{className:"mon"},[el("button",{type:"button",textContent:"◀",ariaLabel:"지난달",onclick:()=>{month=shift(month,-1);draw()}}),el("span",{textContent:mname(month)}),el("button",{type:"button",textContent:"▶",ariaLabel:"다음 달",onclick:()=>{month=shift(month,1);draw()}})]);
+  box.replaceChildren(el("h2",{textContent:"정산"}),tabs,...(view==="po"?[]:[el("div",{className:"ebar"},[mon])]),view==="sum"?summary():view==="po"?payouts():ledger())}
+
+/* ── 이번 달 한눈에 ── */
+function summary(){const L=LG.filter(r=>ym(r.d)===month),sIn=L.filter(r=>r.kind==="in").reduce((s,r)=>s+r.amount,0),sOut=L.filter(r=>r.kind==="out").reduce((s,r)=>s+r.amount,0);
+  const live=PO.filter(p=>!p.cancelled),due=live.filter(p=>!p.paid_on&&ym(p.due_on)===month),late=live.filter(p=>!p.paid_on&&p.due_on&&p.due_on<today());
+  const paidPrev=live.filter(p=>p.paid_on&&ym(p.paid_on)===shift(month,-1)),taxPrev=paidPrev.reduce((s,p)=>s+p.tax,0);
+  const waitCust=live.filter(p=>!p.customer_paid_on);
+  const card=(cls,t,v,s)=>el("div",{className:"card "+cls},[el("small",{textContent:t}),el("b",{textContent:v}),...(s?[el("i",{textContent:s})]:[])]);
+  const w=el("div",{},[el("div",{className:"cards"},[
+    card("in","들어온 돈",won(sIn),L.filter(r=>r.kind==="in").length+"건"),
+    card("out","나간 돈",won(sOut),L.filter(r=>r.kind==="out").length+"건"),
+    card("","남은 돈 (들어온 돈 − 나간 돈)",won(sIn-sOut),"세금 계산 전 금액이에요"),
+    card("warn","이번 달 10일까지 지급할 돈",won(due.reduce((s,p)=>s+p.net,0)),due.length+"건 · 실지급액 기준"+(late.length?" · 날짜 지난 미지급 "+late.length+"건":"")),
+    card("warn","이번 달 10일까지 신고할 원천세",won(taxPrev),"지난달("+Number(shift(month,-1).slice(5))+"월)에 지급한 "+paidPrev.length+"건의 3.3% · 홈택스 원천세 신고"),
+    card("","고객 입금 기다리는 작업",waitCust.length+"건",won(waitCust.reduce((s,p)=>s+p.gross,0))+" (작업비 합계)")])]);
+  const up=live.filter(p=>!p.paid_on).sort((a,b)=>String(a.due_on||"9").localeCompare(String(b.due_on||"9"))).slice(0,8);
+  w.append(el("h3",{textContent:"다가오는 지급"}),up.length?poTable(up,false):el("p",{className:"note",textContent:"지급할 작업이 없어요. '프리랜서 지급'에서 추가하거나 작업 배정서에서 가져올 수 있어요."}));
+  return w}
+
+/* ── 프리랜서 지급 ── */
+function poTable(rows,act){const tb=el("tbody");
+  rows.forEach(p=>{const [st,c]=stOf(p),tr=el("tr");
+    tr.append(td(name(p.worker_email,p.worker_name)),el("td",{className:"wd",textContent:p.title,title:p.title+(p.memo?"\n"+p.memo:"")}),td(won(p.gross),"n hm"),td(won(p.tax),"n hm"),td(won(p.net),"n"),td(p.customer_paid_on||"-","hm"),td(p.paid_on||p.due_on||"-"),el("td",{},[el("span",{className:"st "+c,textContent:st})]));
+    if(act){const a=el("div",{className:"act"});
+      if(!p.cancelled&&!p.customer_paid_on)a.append(btn("고객 입금 확인",()=>setDate(p,"customer_paid_on","고객이 돈을 낸 날짜를 적어 주세요 (예: "+today()+")\n지급 예정일은 그다음 달 10일로 정해져요.")));
+      if(!p.cancelled&&p.customer_paid_on&&!p.paid_on)a.append(btn("지급 완료",()=>setDate(p,"paid_on",name(p.worker_email,p.worker_name)+"님께 "+won(p.net)+"을 보낸 날짜를 적어 주세요\n장부에 외주비 지출이 자동으로 기록돼요.")));
+      if(p.paid_on)a.append(btn("지급 취소",async()=>{if(!confirm("지급 완료를 되돌릴까요?\n장부에 자동으로 적힌 지출 줄도 함께 지워져요."))return;await upd(p,{paid_on:null})}));
+      a.append(btn("수정",()=>poForm(p)));
+      if(!p.paid_on)a.append(btn("삭제",async()=>{if(!confirm("'"+p.title+"' 지급 건을 삭제할까요? 되돌릴 수 없어요."))return;const {error}=await db.from("erp_payouts").delete().eq("id",p.id);if(error)return alert("삭제하지 못했어요: "+error.message);toast("삭제했어요");load()},"danger"));
+      tr.append(el("td",{className:"ac"},[a]))}
+    tb.append(tr)});
+  const th=["작업자","작업","작업비","원천세 3.3%","실지급","고객 입금일","지급(예정)일","상태",...(act?[""]:[])].map((t,i)=>el("th",{className:[2,3,5].includes(i)?"hm":"",textContent:t}));
+  const tot=rows.filter(p=>!p.cancelled);
+  return el("div",{},[el("div",{className:"tbw"},[el("table",{className:"jt"},[el("thead",{},[el("tr",{},th)]),tb,el("tfoot",{},[el("tr",{},[td("합계"),td(tot.length+"건"),td(won(tot.reduce((s,p)=>s+p.gross,0)),"n hm"),td(won(tot.reduce((s,p)=>s+p.tax,0)),"n hm"),td(won(tot.reduce((s,p)=>s+p.net,0)),"n"),td("","hm"),td(""),td(""),...(act?[td("")]:[])])])])]),el("p",{className:"msum",textContent:"합계 "+tot.length+"건 · 실지급 "+won(tot.reduce((s,p)=>s+p.net,0))+" (원천세 "+won(tot.reduce((s,p)=>s+p.tax,0))+")"})])}
+const btn=(t,f,c)=>{const b=el("button",{type:"button",className:"btn small"+(c?" "+c:""),textContent:t});b.onclick=f;b.style.marginRight="4px";return b};
+async function upd(p,patch){const {error}=await db.from("erp_payouts").update(patch).eq("id",p.id);if(error)return alert("저장하지 못했어요: "+error.message);toast("저장했어요 ✓");load()}
+async function setDate(p,k,q){const v=(prompt(q,today())||"").trim();if(!v)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||isNaN(new Date(v)))return alert("날짜는 2026-12-03 처럼 적어 주세요.");await upd(p,{[k]:v})}
+let formHost=null;
+function poForm(p){p=p||{};const f=el("div",{className:"ef"});
+  const who=sel([["","작업자 고르기"],...DIR.map(r=>[r.email.toLowerCase(),(r.nickname||r.name)+" · "+r.email])],p.worker_email||"");
+  if(p.worker_email&&!DIR.some(r=>r.email.toLowerCase()===p.worker_email))who.append(el("option",{value:p.worker_email,textContent:p.worker_email}));
+  if(p.worker_email)who.value=p.worker_email;
+  const t=inp("text",p.title||"","예: 12월 커버곡 믹싱"),g=inp("number",p.gross!=null?p.gross:"","작업비 (원)"),cp=inp("date",p.customer_paid_on||""),pd=inp("date",p.paid_on||""),m=inp("text",p.memo||"","메모 (선택)");
+  g.min=0;g.step=1000;g.inputMode="numeric";
+  const lk=el("div",{className:"lock"}),calc=()=>{const a=Math.max(0,Math.floor(Number(g.value)||0));lk.textContent="원천세 "+won(wh(a))+" · 실지급 "+won(a-wh(a))};g.oninput=calc;calc();
+  const save=el("button",{type:"button",className:"btn",textContent:p.id?"저장":"지급 건 추가"}),cx=el("button",{type:"button",className:"btn ghost",textContent:"닫기"});
+  cx.onclick=()=>{f.remove();formHost=null};
+  save.onclick=async()=>{const a=Math.floor(Number(g.value));if(!who.value)return alert("작업자를 골라 주세요.");if(!t.value.trim())return alert("작업 이름을 적어 주세요.");if(!(a>0))return alert("작업비를 적어 주세요.");
+    if(pd.value&&!cp.value)return alert("지급 완료일을 넣으려면 고객 입금일도 넣어 주세요.");
+    const r=DIR.find(x=>x.email.toLowerCase()===who.value),row={worker_email:who.value,worker_name:r?(r.nickname||r.name):"",title:t.value.trim(),gross:a,customer_paid_on:cp.value||null,paid_on:pd.value||null,memo:m.value.trim()};
+    save.disabled=true;const q=p.id?db.from("erp_payouts").update(row).eq("id",p.id):db.from("erp_payouts").insert(row);const {error}=await q;save.disabled=false;
+    if(error)return alert("저장하지 못했어요: "+error.message);toast(p.id?"저장했어요 ✓":"지급 건을 추가했어요 ✓");formHost=null;load()};
+  f.append(lab("작업자",who),lab("작업",t,"wide"),lab("작업비 (세전, 원)",g),lab("자동 계산 (바꿀 수 없어요)",lk),lab("고객 입금일 (선택)",cp),lab("지급 완료일 (선택)",pd),lab("메모",m,"wide"),el("div",{className:"row"},[cx,save]));
+  const host=$("erpform");if(host){host.replaceChildren(f);formHost=f;f.scrollIntoView({block:"nearest"});who.focus()}}
+function payouts(){const w=el("div");
+  const add=el("button",{type:"button",className:"btn",textContent:"+ 지급 건 추가"});add.onclick=()=>poForm();
+  const imp=el("button",{type:"button",className:"btn ghost",textContent:"작업 배정서에서 가져오기"});imp.onclick=importWO;
+  const flt=sel([["open","지급 안 한 것"],["all","전체"],["done","지급 완료"]],w.dataset.f||"open");
+  const list=el("div");const show=()=>{const v=flt.value,rows=PO.filter(p=>v==="all"?true:v==="done"?!!p.paid_on:!p.paid_on&&!p.cancelled);list.replaceChildren(rows.length?poTable(rows,true):el("p",{className:"note",textContent:"해당하는 지급 건이 없어요."}))};flt.onchange=show;show();
+  w.append(el("p",{className:"ehint",textContent:"작업비(세전)만 적으면 원천세 3.3%와 실지급액은 자동으로 계산돼요. 고객이 돈을 내면 '고객 입금 확인'을 누르세요. 지급일은 그다음 달 10일로 정해져요. 돈을 보낸 뒤 '지급 완료'를 누르면 장부에 외주비 지출이 자동으로 기록돼요. 작업자는 인트라넷 '정산' 탭에서 자기 것만 볼 수 있어요."}),
+    el("div",{className:"ebar"},[add,imp,el("span",{className:"sp"}),flt]),el("div",{id:"erpform"}),list);return w}
+async function importWO(){const {data,error}=await db.rpc("wo_list");if(error)return alert("배정서를 불러오지 못했어요: "+error.message);
+  const have=new Set(PO.map(p=>p.work_order_id).filter(Boolean)),rows=(data||[]).filter(o=>(o.status==="accepted"||o.status==="done")&&!have.has(o.id));
+  if(!rows.length)return alert("가져올 배정서가 없어요.\n작업자가 '동의'한 배정서만 가져올 수 있어요. (이미 가져온 건 빼고)");
+  if(!confirm("동의한 작업 배정서 "+rows.length+"건을 지급 목록에 추가할까요?\n"+rows.slice(0,8).map(o=>"· "+name(o.assignee_email)+" — "+o.title+" "+won(o.amount)).join("\n")))return;
+  const ins=rows.map(o=>({worker_email:o.assignee_email,worker_name:name(o.assignee_email),title:(o.no?o.no+" ":"")+o.title,gross:o.amount||0,work_order_id:o.id}));
+  const {error:e2}=await db.from("erp_payouts").insert(ins);if(e2)return alert("가져오지 못했어요: "+e2.message);toast(rows.length+"건을 가져왔어요 ✓");load()}
+
+/* ── 장부 ── */
+function ledger(){const w=el("div"),L=LG.filter(r=>ym(r.d)===month);
+  const add=el("button",{type:"button",className:"btn",textContent:"+ 한 줄 적기"});add.onclick=()=>lgForm();
+  const imp=el("button",{type:"button",className:"btn ghost",textContent:"스토어 주문 가져오기"});imp.onclick=importStore;
+  const csvM=el("button",{type:"button",className:"btn ghost",textContent:"이 달 내려받기 (엑셀)"});csvM.onclick=()=>csv(L,"RIF_장부_"+month);
+  const csvY=el("button",{type:"button",className:"btn ghost",textContent:month.slice(0,4)+"년 전체 내려받기"});csvY.onclick=()=>csv(LG.filter(r=>String(r.d).startsWith(month.slice(0,4))),"RIF_장부_"+month.slice(0,4));
+  const tb=el("tbody");
+  L.forEach(r=>{const tr=el("tr");tr.append(td(r.d),el("td",{className:r.kind==="in"?"kin":"kout",textContent:r.kind==="in"?"수입":"지출"}),td(r.cat),el("td",{className:"hm",textContent:r.party}),td(won(r.amount),"n"),el("td",{className:"hm",textContent:r.evidence}),el("td",{className:"wd hm",textContent:r.memo,title:r.memo}));
+    const a=el("div",{className:"act"});
+    if(r.ref_type==="payout")a.append(el("span",{className:"note",textContent:"지급에서 자동"}));
+    else{a.append(btn("수정",()=>lgForm(r)),btn("삭제",async()=>{if(!confirm(r.d+" "+r.cat+" "+won(r.amount)+" 줄을 삭제할까요? 되돌릴 수 없어요."))return;const {error}=await db.from("erp_ledger").delete().eq("id",r.id);if(error)return alert("삭제하지 못했어요: "+error.message);toast("삭제했어요");load()},"danger"))}
+    tr.append(el("td",{className:"ac"},[a]));tb.append(tr)});
+  const sIn=L.filter(r=>r.kind==="in").reduce((s,r)=>s+r.amount,0),sOut=L.filter(r=>r.kind==="out").reduce((s,r)=>s+r.amount,0);
+  w.append(el("p",{className:"ehint",textContent:"들어오고 나간 돈을 한 줄씩 적어요. 증빙(세금계산서 · 카드 · 현금영수증 등)을 같이 적어 두면 세무사님께 넘길 때 편해요. '내려받기'는 엑셀에서 바로 열리는 파일(CSV)이에요. 프리랜서 지급은 '지급 완료'를 누르면 여기에 자동으로 적혀요."}),
+    el("div",{className:"ebar"},[add,imp,el("span",{className:"sp"}),csvM,csvY]),el("div",{id:"erpform"}),
+    L.length?el("div",{},[el("div",{className:"tbw"},[el("table",{className:"jt"},[el("thead",{},[el("tr",{},["날짜","구분","항목","거래처","금액","증빙","메모",""].map((t,i)=>el("th",{className:[3,5,6].includes(i)?"hm":"",textContent:t})))]),tb,
+      el("tfoot",{},[el("tr",{},[td("합계"),td(""),td("수입 "+won(sIn)),td("","hm"),td("지출 "+won(sOut),"n"),td("","hm"),td("남은 돈 "+won(sIn-sOut),"hm"),td("")])])])]),el("p",{className:"msum",textContent:"수입 "+won(sIn)+" · 지출 "+won(sOut)+" · 남은 돈 "+won(sIn-sOut)})]):el("p",{className:"note",textContent:mname(month)+"에는 적힌 내용이 없어요. '+ 한 줄 적기'로 시작해 보세요."}));
+  return w}
+function lgForm(r){r=r||{kind:"out",d:today()};const f=el("div",{className:"ef"});
+  const d=inp("date",r.d),k=sel([["out","지출 (나간 돈)"],["in","수입 (들어온 돈)"]],r.kind),c=el("select"),a=inp("number",r.amount!=null?r.amount:"","금액 (원)"),p=inp("text",r.party||"","거래처 · 받는 곳"),ev=sel(EVID,r.evidence||"계좌이체"),m=inp("text",r.memo||"","메모 (선택)");
+  a.min=0;a.inputMode="numeric";
+  const fill=()=>{const list=k.value==="in"?CAT_IN:CAT_OUT,cur=r.cat&&list.includes(r.cat)?r.cat:c.value;c.replaceChildren(...list.map(x=>el("option",{value:x,textContent:x})));if(list.includes(cur))c.value=cur;else if(r.cat&&r.kind===k.value){c.append(el("option",{value:r.cat,textContent:r.cat}));c.value=r.cat}};k.onchange=fill;fill();
+  const save=el("button",{type:"button",className:"btn",textContent:r.id?"저장":"적기"}),cx=el("button",{type:"button",className:"btn ghost",textContent:"닫기"});cx.onclick=()=>f.remove();
+  save.onclick=async()=>{const n=Math.floor(Number(a.value));if(!d.value)return alert("날짜를 넣어 주세요.");if(!(n>0))return alert("금액을 적어 주세요.");
+    const row={d:d.value,kind:k.value,cat:c.value,amount:n,party:p.value.trim(),evidence:ev.value,memo:m.value.trim()};save.disabled=true;
+    const {error}=r.id?await db.from("erp_ledger").update(row).eq("id",r.id):await db.from("erp_ledger").insert(row);save.disabled=false;
+    if(error)return alert("저장하지 못했어요: "+error.message);month=ym(d.value);toast("장부에 적었어요 ✓");load()};
+  f.append(lab("날짜",d),lab("구분",k),lab("항목",c),lab("금액 (원)",a),lab("거래처",p),lab("증빙",ev),lab("메모",m,"wide"),el("div",{className:"row"},[cx,save]));
+  const host=$("erpform");if(host){host.replaceChildren(f);f.scrollIntoView({block:"nearest"});a.focus()}}
+async function importStore(){const {data,error}=await db.from("store_orders").select("id,no,name,total,status,paid_at,pay_method").not("paid_at","is",null);
+  if(error)return alert("주문을 불러오지 못했어요: "+error.message);
+  const have=new Set(LG.filter(r=>r.ref_type==="store_order").map(r=>r.ref_id)),rows=(data||[]).filter(o=>o.status!=="cancel"&&!have.has(o.id)&&o.total>0);
+  if(!rows.length)return alert("가져올 주문이 없어요.\n결제가 확인된 주문만 가져와요. (이미 가져온 건 빼고)");
+  if(!confirm("결제 확인된 스토어 주문 "+rows.length+"건을 장부 수입으로 적을까요?"))return;
+  const ins=rows.map(o=>({d:String(o.paid_at).slice(0,10),kind:"in",cat:"스토어 매출",amount:o.total,party:o.name||"",evidence:o.pay_method==="paypal"?"카드":"계좌이체",memo:"주문 "+(o.no||""),ref_type:"store_order",ref_id:o.id}));
+  const {error:e2}=await db.from("erp_ledger").insert(ins);if(e2)return alert("가져오지 못했어요: "+e2.message);toast(rows.length+"건을 적었어요 ✓");load()}
+function csv(rows,fn){if(!rows.length)return alert("내려받을 내용이 없어요.");
+  const q=v=>{const s=String(v==null?"":v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const head=["날짜","구분","항목","거래처","수입","지출","증빙","메모"],body=[...rows].sort((a,b)=>String(a.d).localeCompare(String(b.d))).map(r=>[r.d,r.kind==="in"?"수입":"지출",r.cat,r.party,r.kind==="in"?r.amount:"",r.kind==="out"?r.amount:"",r.evidence,r.memo]);
+  const sIn=rows.filter(r=>r.kind==="in").reduce((s,r)=>s+r.amount,0),sOut=rows.filter(r=>r.kind==="out").reduce((s,r)=>s+r.amount,0);
+  const txt="﻿"+[head,...body,[],["합계","","","",sIn,sOut,"",""]].map(r=>r.map(q).join(",")).join("\r\n");
+  const u=URL.createObjectURL(new Blob([txt],{type:"text/csv;charset=utf-8"})),a=el("a",{href:u,download:fn+".csv"});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+
+/* ── 내 정산 (작업자) ── */
+function mine(){const rows=PO.filter(p=>p.worker_email===me()&&!p.cancelled),y=today().slice(0,4),yr=rows.filter(p=>p.paid_on&&p.paid_on.startsWith(y));
+  const card=(t,v,s)=>el("div",{className:"card"},[el("small",{textContent:t}),el("b",{textContent:v}),...(s?[el("i",{textContent:s})]:[])]);
+  const soon=rows.filter(p=>!p.paid_on);
+  const tb=el("tbody");rows.forEach(p=>{const [st,c]=stOf(p);tb.append(el("tr",{},[el("td",{className:"wd",textContent:p.title}),td(won(p.gross),"n hm"),td(won(p.tax),"n hm"),td(won(p.net),"n"),td(p.paid_on||p.due_on||"-"),el("td",{},[el("span",{className:"st "+c,textContent:st})])]))});
+  return el("div",{},[el("p",{className:"ehint",textContent:"회사가 나에게 줄 돈과 이미 받은 돈이에요. 실지급액은 작업비에서 원천세 3.3%(소득세 3% + 지방소득세 0.3%)를 뺀 금액이에요. 지급일은 고객이 돈을 낸 다음 달 10일이에요. 숫자가 다르면 경영지원팀에 말씀해 주세요."}),
+    el("div",{className:"cards"},[card("받을 돈",won(soon.reduce((s,p)=>s+p.net,0)),soon.length+"건 · 실지급액"),card(y+"년에 받은 돈",won(yr.reduce((s,p)=>s+p.net,0)),"원천세 "+won(yr.reduce((s,p)=>s+p.tax,0))+" 뗀 금액")]),
+    rows.length?el("div",{className:"tbw"},[el("table",{className:"jt"},[el("thead",{},[el("tr",{},["작업","작업비","원천세","실지급","지급(예정)일","상태"].map((t,i)=>el("th",{className:[1,2].includes(i)?"hm":"",textContent:t})))]),tb])]):el("p",{className:"note",textContent:"아직 정산할 작업이 없어요."})])}
+
+function start(){const tb=document.querySelector('#tabs button[data-t="m"]');if(tb)tb.addEventListener("click",load)}
+start();
+return {load,reset(){mgmt=null;PO=[];LG=[];DIR=[];view="sum"}};
+})();

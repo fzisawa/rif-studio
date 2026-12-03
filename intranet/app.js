@@ -11,7 +11,7 @@ let mySig={html:"",text:""};
 async function render(){
   const {data}=await db.auth.getSession(),s=data.session;
   $("login").hidden=!!s;$("sg").hidden=!!s;$("app").hidden=!s;
-  if(!s){me="";stopLive();RIFMAIL.reset();return}
+  if(!s){me="";stopLive();RIFMAIL.reset();try{window.RIFERP&&RIFERP.reset()}catch(_){}return}
   me=(s.user.email||"").toLowerCase();uid=s.user.id;ceo=me===CEO;$("who").textContent=s.user.email;
   const {data:st}=await db.from("mail_staff").select("email,name,send_as,aliases,signature,signature_html").maybeSingle();
   $("box").hidden=!st;$("nomail").hidden=!!st;if(!st)return;
@@ -347,7 +347,7 @@ $("cf2").onsubmit=e=>{e.preventDefault();sendChat()};
 $("ci").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendChat()}};
 
 /* 탭 */
-const P={b:"pb",t:"pt",k:"pk",i:"pi",c:"pc",q:"pbd",e:"pe",s:"ps"};
+const P={b:"pb",t:"pt",k:"pk",m:"perp",i:"pi",c:"pc",q:"pbd",e:"pe",s:"ps"};
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));
   Object.entries(P).forEach(([k,id])=>$(id).hidden=k!==b.dataset.t);if(b.dataset.t==="c")openChat();});
