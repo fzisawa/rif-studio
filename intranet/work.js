@@ -129,7 +129,8 @@ function docHTML(o,st){const s=o.snapshot||{},v2=s.v===2;
   const row=(k,v)=>`<tr><th>${E(k)}</th><td>${v}</td></tr>`,tx=v=>E(v||"-").replace(/\n/g,"<br>");
   const usage=s.usage&&s.usage.type?E(s.usage.type)+(s.usage.extra?" (추가 대금 "+E(won(s.usage.extra))+")":""):"기본 (영상 · 방송 · SNS · 홍보)";
   const src=s.source&&s.source.type==="제공"?"제공 (추가 대금 "+E(won(s.source.extra||0))+")":"제공하지 않음 (파트너 소유)";
-  const split=(s.split||[]).length?`<h3>패키지 배분</h3><table class="g"><tr><th>역할</th><th>담당</th><th>비율</th><th>금액</th></tr>${s.split.map(r=>`<tr><td>${E(r.role)}</td><td>${E(r.who)}</td><td>${E(r.pct)}%</td><td>${E(won(s.price?Math.round(s.price*r.pct/100):null))}</td></tr>`).join("")}<tr class="sum"><td>합계</td><td></td><td>100%</td><td>${E(won(s.price))}</td></tr></table>`:"";
+  const mineRows=(s.split||[]).filter(r=>r&&r.mine===true);
+  const split=mineRows.length?`<h3>패키지 배분 <small>(이 파트너 몫만 표시 · 다른 파트너의 배분은 보이지 않아요)</small></h3><table class="g"><tr><th>역할</th><th>담당</th><th>비율</th><th>금액</th></tr>${mineRows.map(r=>`<tr><td>${E(r.role)}</td><td>${E(r.who)}</td><td>${E(r.pct)}%</td><td>${E(won(s.price?Math.round(s.price*r.pct/100):null))}</td></tr>`).join("")}<tr class="sum"><td>패키지 전체</td><td></td><td>100%</td><td>${E(won(s.price))}</td></tr></table>`:"";
   const kill=(s.kill||[]).length?`<h3>5. 취소 정산 (킬피)</h3><table class="g"><tr>${s.kill.map(k=>`<th>${E(k.stage)}</th>`).join("")}</tr><tr>${s.kill.map(k=>`<td>${E(k.pct)}%</td>`).join("")}</tr></table>`:"";
   const acc=o.status==="accepted"||o.status==="done";
   const checks=(s.checks||[]).map((c,i)=>`<li><span class="ck">${acc&&o.accept_checks&&o.accept_checks[i]===true?"☑":"☐"}</span>${E(c)}</li>`).join("");
@@ -168,9 +169,9 @@ const DOCCSS=`.wo2{font-family:Pretendard Variable,Pretendard,"Noto Sans KR",san
 .sigcv{display:block;touch-action:none;cursor:crosshair}.sighint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;pointer-events:none;font-size:14px}
 .sigtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sigkeep,.wof label.sigkeep{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--fg)}
 .wof fieldset{border:1px solid var(--ln);border-radius:12px;padding:10px 12px;display:grid;gap:10px;margin:0;min-width:0}.wof input,.wof select,.wof textarea{min-width:0;max-width:100%;box-sizing:border-box}.wof label{min-width:0}.sign .sigbox,.wof .sigbox{min-width:0}.wof legend{font-weight:700;font-size:13px;padding:0 6px;color:var(--fg)}
-.wof .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.wof .spl{display:grid;grid-template-columns:1.2fr 1.2fr 80px 1fr 36px;gap:6px;align-items:center;font-size:13px}
+.wof .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.wof .spl{display:grid;grid-template-columns:58px 1.2fr 1.2fr 80px 1fr 36px;gap:6px;align-items:center;font-size:13px}
 .wof .spl input{min-width:0}.wof .ok{color:#1f7a4f;font-weight:700}.wof .bad{color:#c0392b;font-weight:700}.wof .kl{display:flex;flex-wrap:wrap;gap:8px}.wof .kl label{display:flex;gap:4px;align-items:center}.wof .kl input{width:64px}
-@media(max-width:640px){.wof .row3{grid-template-columns:1fr 1fr}.wof .spl{grid-template-columns:1fr 1fr 64px;}.wof .spl .am{grid-column:1/3}}`;
+@media(max-width:640px){.wof .row3{grid-template-columns:1fr 1fr}.wof .spl{grid-template-columns:58px 1fr 1fr 64px;}.wof .spl .am{grid-column:2/4}}`;
 
 function docBody(o){return [el("div",{className:"wodoc2",innerHTML:docHTML(o,stamp)})]}
 
@@ -265,13 +266,14 @@ async function offerForm(){
   let split=[];const spl=el("div",{style:"display:grid;gap:6px"}),splSum=el("div",{className:"calc"}),useSplit=el("input",{type:"checkbox"});
   const drawSplit=()=>{const P=Math.round(Number(pr.value)||0),F=Number(fee.value)||0;
     spl.replaceChildren(...split.map((r,i)=>{const ro=el("input",{value:r.role,placeholder:"역할"}),wo=el("input",{value:r.who,placeholder:"담당"}),pc=num({step:0.5,value:r.pct}),x=el("button",{type:"button",className:"mbtn",textContent:"✕"});
+      const mi=el("input",{type:"radio",name:"splmine",checked:!!r.mine,title:"이 배정서를 받는 파트너의 줄"});mi.onchange=()=>{split.forEach(z=>z.mine=false);r.mine=true};
       ro.oninput=()=>{r.role=ro.value};wo.oninput=()=>{r.who=wo.value};pc.oninput=()=>{r.pct=Number(pc.value)||0;sum()};x.onclick=()=>{split.splice(i,1);drawSplit()};
-      const a=el("span",{className:"am",textContent:P?won(Math.round(P*r.pct/100)):"-"});r._a=a;return el("div",{className:"spl"},[ro,wo,pc,a,x])}),
-      el("div",{className:"spl"},[el("b",{textContent:"회사 (수수료)"}),el("span",{textContent:"RIF STUDIO"}),el("span",{textContent:F+"%"}),el("span",{className:"am",textContent:P?won(Math.round(P*F/100)):"-"}),el("span")]));sum()};
+      const a=el("span",{className:"am",textContent:P?won(Math.round(P*r.pct/100)):"-"});r._a=a;return el("div",{className:"spl"},[el("label",{className:"sigkeep",title:"이 배정서를 받는 파트너"},[mi,"본인"]),ro,wo,pc,a,x])}),
+      el("div",{className:"spl"},[el("span"),el("b",{textContent:"회사 (수수료)"}),el("span",{textContent:"RIF STUDIO"}),el("span",{textContent:F+"%"}),el("span",{className:"am",textContent:P?won(Math.round(P*F/100)):"-"}),el("span")]));sum()};
   const sum=()=>{const P=Math.round(Number(pr.value)||0),F=Number(fee.value)||0,t=split.reduce((s,r)=>s+(Number(r.pct)||0),0)+F;split.forEach(r=>{if(r._a)r._a.textContent=P?won(Math.round(P*r.pct/100)):"-"});
     splSum.replaceChildren(el("span",{className:Math.abs(t-100)<0.01?"ok":"bad",textContent:"합계 "+(Math.round(t*100)/100)+"% "+(Math.abs(t-100)<0.01?"✓":"— 100%가 되어야 결재를 올릴 수 있어요")}))};
-  const addS=el("button",{type:"button",className:"mbtn",textContent:"＋ 배분 줄"});addS.onclick=()=>{split.push({role:"",who:"",pct:0});drawSplit()};
-  const splBox=el("div",{hidden:true,style:"display:grid;gap:6px"},[spl,el("div",{className:"sigtools"},[addS,splSum])]);useSplit.onchange=()=>{splBox.hidden=!useSplit.checked;drawSplit()};
+  const addS=el("button",{type:"button",className:"mbtn",textContent:"＋ 배분 줄"});addS.onclick=()=>{split.push({role:"",who:"",pct:0,mine:false});drawSplit()};
+  const splBox=el("div",{hidden:true,style:"display:grid;gap:6px"},[el("p",{className:"note",style:"margin:0",textContent:"'본인'으로 고른 줄만 파트너에게 보여요. 다른 파트너의 이름 · 비율 · 금액은 배정서와 PDF 어디에도 나오지 않아요."}),spl,el("div",{className:"sigtools"},[addS,splSum])]);useSplit.onchange=()=>{splBox.hidden=!useSplit.checked;drawSplit()};
   /* 킬피 */
   let kill=killOf(lab.value);const kl=el("div",{className:"kl"});
   const drawKill=()=>kl.replaceChildren(...kill.map(k=>{const i=num({value:k.pct,max:100});i.disabled=k.stage==="착수 전"||k.stage==="최종 전달 후";i.oninput=()=>{k.pct=Math.min(100,Math.max(0,Number(i.value)||0))};return el("label",{},[k.stage+" ",i,"%"])}));drawKill();
@@ -281,7 +283,7 @@ async function offerForm(){
     if(A&&pm.value.startsWith("3.3"))t.push("3.3% 원천징수 "+won(wh(A))+" → 실지급 "+won(A-wh(A)));if(P&&!useSplit.checked&&!A)t.push("수수료 "+F+"% 기준 파트너 몫은 "+won(Math.round(P*(1-F/100))));
     calc.textContent=t.join(" · ");if(useSplit.checked)drawSplit()};[pr,fee,am].forEach(x=>x.oninput=upc);pm.onchange=upc;
   ln.onchange=()=>{if(!ln.value)return;const [c,i]=ln.value.split("|"),p=plans.find(x=>x.code===c),l=p.lines[+i];ti.value=p.name+" 패키지 · "+l.field+" — "+l.item;am.value=l.amount;if(l.assignee_email)who.value=l.assignee_email.toLowerCase();
-    if(p.price){pr.value=p.price;fee.value=Math.min(13,p.fee_pct==null?13:Number(p.fee_pct));const F=Number(fee.value);split=p.lines.map(x=>({role:x.field,who:x.who,pct:Math.round((x.amount||0)/p.price*10000)/100}));
+    if(p.price){pr.value=p.price;fee.value=Math.min(13,p.fee_pct==null?13:Number(p.fee_pct));const F=Number(fee.value);split=p.lines.map((x,j)=>({role:x.field,who:x.who,pct:Math.round((x.amount||0)/p.price*10000)/100,mine:j===+i}));
       if(split.length){const o=split.slice(0,-1).reduce((s,r)=>s+r.pct,0);split[split.length-1].pct=Math.round((100-F-o)*100)/100}useSplit.checked=p.lines.length>1;splBox.hidden=!useSplit.checked;drawSplit()}upc()};
   /* 직인 */
   const stOn=el("input",{type:"checkbox",checked:!!st,disabled:!st});
@@ -293,8 +295,9 @@ async function offerForm(){
   go.onclick=async()=>{const A=Math.round(Number(am.value)||0),P=pr.value===""?null:Math.round(Number(pr.value)),F=Number(fee.value);
     if(!who.value)return alert("파트너를 골라 주세요.");if(!ti.value.trim())return alert("작업 이름을 적어 주세요.");if(A<=0)return alert("파트너 보수를 넣어 주세요.");
     if(!(F>=0&&F<=13))return alert("회사 수수료는 0~13% 사이여야 해요.");if(P!=null&&A>P)return alert("보수가 판매가보다 클 수 없어요.");
-    const sp=useSplit.checked?split.filter(r=>r.role||r.who||r.pct).map(r=>({role:r.role.trim(),who:r.who.trim(),pct:Number(r.pct)||0})):[];
-    if(sp.length){if(!P)return alert("패키지 배분을 쓰려면 판매가를 넣어 주세요.");sp.push({role:"회사 (수수료)",who:"RIF STUDIO",pct:F});const t=sp.reduce((s,r)=>s+r.pct,0);if(Math.abs(t-100)>=0.01)return alert("패키지 배분 합계가 100%가 아니에요 (지금 "+t+"%).")}
+    const sp=useSplit.checked?split.filter(r=>r.role||r.who||r.pct).map(r=>({role:r.role.trim(),who:r.who.trim(),pct:Number(r.pct)||0,mine:!!r.mine})):[];
+    if(sp.length&&sp.filter(r=>r.mine).length!==1)return alert("패키지 배분에서 이 배정서를 받는 파트너의 줄에 '본인'을 하나 골라 주세요.\n파트너에게는 그 줄만 보여요.");
+    if(sp.length){if(!P)return alert("패키지 배분을 쓰려면 판매가를 넣어 주세요.");sp.push({role:"회사 (수수료)",who:"RIF STUDIO",pct:F,mine:false});const t=sp.reduce((s,r)=>s+r.pct,0);if(Math.abs(t-100)>=0.01)return alert("패키지 배분 합계가 100%가 아니에요 (지금 "+t+"%).")}
     const sig=pad.png();if(!sig)return alert("대표님 서명을 그려 주세요.");
     if(!confirm(who.selectedOptions[0].textContent+"\n"+ti.value+"\n보수 "+won(A)+(P?" / 판매가 "+won(P):"")+"\n\n서명하고 결재를 올릴까요? 올린 뒤에는 내용을 바꿀 수 없어요."))return;go.disabled=true;
     const {error}=await db.rpc("wo_offer2",{p:{title:ti.value.trim(),scope:sc.value,assignee:who.value,amount:A,price:P,fee_pct:F,lab:lab.value,due:du.value||null,revisions:Math.round(Number(rv.value)||0),
