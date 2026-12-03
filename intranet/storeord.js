@@ -5,11 +5,16 @@
 window.RIFSTORE=(()=>{
 const $=id=>document.getElementById(id);
 let orders=[],pays={},mails={},open=null,started=false;
-const MK={order:"주문 접수",deposit:"착수금 요청",working:"착수금 확인",shipped:"납품 · 발송",paid:"결제 완료",cancel:"취소"};
+const MK={order:"주문 접수",deposit:"착수금 요청",working:"착수금 확인",shipped:"납품 · 발송",paid:"결제 완료",cancel:"취소",remind:"착수금 재안내 (3일 경과)",remind_staff:"대표 알림 (3일 경과)"};
 const won=n=>"₩"+Number(n||0).toLocaleString("ko-KR");
 const ST={new:["접수 · 상담 중","wt"],deposit:["착수금 결제 대기","wt"],working:["착수금 확인 · 제작 중","on"],shipped:["납품·발송 · 잔금 대기","wt"],paid:["결제 완료","on"],done:["완료","x"],cancel:["취소","x"]};
 /* 지금 받아야 할 금액 — 서버 store_due 와 같은 규칙 (착수금 단계: 착수금-받은 돈, 납품·발송 단계: 합계-받은 돈) */
 const dueOf=o=>Math.max(0,o.status==="deposit"?(o.deposit||0)-(o.paid_amount||0):o.status==="shipped"||o.status==="new"?(o.total||0)-(o.paid_amount||0):0);
+/* 착수금 요청 후 지난 날 수 (착수금 대기 주문만) — 3일이 지나면 손님 재안내 메일 · 대표 알림이 자동으로 나가요 */
+const waitDays=o=>o.status==="deposit"&&o.deposit_requested_at?Math.floor((Date.now()-new Date(o.deposit_requested_at))/864e5):-1;
+/* 착수금 대기 건수를 업무 탭 · 스토어 주문 소메뉴에 숫자로 보여줘요 */
+function badge(n){[document.querySelector('#tabs button[data-t="t"] .bd'),document.querySelector('#msub button[data-k="o"] .bd')].forEach(b=>{if(!b)return;b.textContent=n>0?String(n):"";b.hidden=!(n>0);b.title=n>0?"착수금 대기 "+n+"건":""})}
+async function count(){try{const {count:n,error}=await db.from("store_orders").select("id",{count:"exact",head:true}).eq("status","deposit");if(!error)badge(n||0)}catch(_){}}
 /* 결제 수단: 지금은 계좌 · PayPal, 카드 PG를 붙이면 card / easy(간편결제)로 같은 표에 들어와요 */
 const PM={bank:"🏦 계좌 입금",paypal:"🅿 PayPal",card:"💳 카드",easy:"📱 간편결제",other:"기타"};
 const REG=cc=>!cc?["❔","확인 불가","x"]:cc==="KR"?["🇰🇷","한국","kr"]:cc==="JP"?["🇯🇵","일본","jp"]:["🌐","해외 · "+cc,"ov"];
@@ -19,6 +24,7 @@ const css=`.sod .sumr{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.sod .
 .sod tr.r{cursor:pointer}.sod tr.d td{background:var(--hv);white-space:normal}.sod .sdg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;padding:6px 2px}
 .sod .sdg h4{margin:0 0 6px;font-size:13px;color:var(--mut)}.sod .sdg dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px}.sod .sdg dt{color:var(--mut)}.sod .sdg dd{margin:0;overflow-wrap:anywhere}
 .sod .pyl{margin:0;padding:0;list-style:none;font-size:13px}.sod .pyl li{padding:6px 0;border-bottom:1px dashed var(--ln)}.sod .pyf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.sod .pyf input,.sod .pyf select{min-width:0;width:auto;flex:1 1 110px}
+.sod .od{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--bad,#d64545) 14%,transparent);color:var(--bad,#d64545);white-space:nowrap}.sod .sumr span.hot{border-color:var(--ac);color:var(--ac)}
 .sod select.ost{font-size:12px;padding:4px 6px}.sod td.en,.sod td.sm{white-space:nowrap}.sod .pyf input,.sod .pyf select{padding:6px 10px;font-size:13px}`;
 function pane(){
   if(!$("sodcss"))document.head.append(el("style",{id:"sodcss",textContent:css}));
@@ -35,7 +41,7 @@ function pane(){
 async function load(){
   if(!started){started=true;["sos","sor","sop"].forEach(i=>$(i).onchange=draw);$("soq").oninput=draw;$("sorf").onclick=load}
   $("soc").textContent="불러오는 중…";
-  const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at").order("created_at",{ascending:false}).limit(500),
+  const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at,deposit_requested_at").order("created_at",{ascending:false}).limit(500),
     db.from("store_payments").select("id,order_id,method,provider,status,amount,currency,krw_amount,ref,memo,created_by,created_at").order("created_at")]);
   const mq=await db.from("store_mail_queue").select("id,order_id,kind,created_at,sent_at,error").order("id");mails={};(mq.data||[]).forEach(m=>(mails[m.order_id]=mails[m.order_id]||[]).push(m));
   if(a.error){$("soc").textContent="주문을 불러오지 못했어요 (권한: 대표 · 경영지원부)";return}
@@ -50,9 +56,10 @@ function draw(){
   /* 요약: 지역별 주문 수 · 결제 수단별 받은 금액(원화 환산) */
   const live=orders.filter(o=>o.status!=="cancel"),cnt=k=>live.filter(o=>regKey(o.country)===k).length;
   const byM={};orders.forEach(o=>(pays[o.id]||[]).filter(p=>p.status==="paid").forEach(p=>{byM[p.method]=(byM[p.method]||0)+(p.krw_amount||0)}));
-  $("sosum").replaceChildren(...[["상담 중",live.filter(o=>o.status==="new").length+"건"],["착수금 대기",live.filter(o=>o.status==="deposit").length+"건"],["제작 중",live.filter(o=>o.status==="working").length+"건"],["잔금 · 결제 대기",live.filter(o=>o.status==="shipped").length+"건"],
+  $("sosum").replaceChildren(...[["상담 중",live.filter(o=>o.status==="new").length+"건"],["착수금 대기",live.filter(o=>o.status==="deposit").length+"건"+(live.some(o=>waitDays(o)>=3)?" (3일 경과 "+live.filter(o=>waitDays(o)>=3).length+")":""),"hot"],["제작 중",live.filter(o=>o.status==="working").length+"건"],["잔금 · 결제 대기",live.filter(o=>o.status==="shipped").length+"건"],
     ["🇰🇷 한국",cnt("kr")+"건"],["🇯🇵 일본",cnt("jp")+"건"],["🌐 해외",cnt("ov")+"건"],
-    ...Object.entries(byM).map(([m,v])=>[(PM[m]||m)+" 받은 금액",won(v)])].map(([k,v])=>el("span",{},[document.createTextNode(k),el("b",{textContent:v})])));
+    ...Object.entries(byM).map(([m,v])=>[(PM[m]||m)+" 받은 금액",won(v)])].map(([k,v,c])=>el("span",{className:c||""},[document.createTextNode(k),el("b",{textContent:v})])));
+  badge(live.filter(o=>o.status==="deposit").length);
   tb.replaceChildren();
   if(!V.length){tb.append(el("tr",{},[el("td",{colSpan:8,className:"note",textContent:orders.length?"조건에 맞는 주문이 없어요.":"아직 주문이 없어요."})]));return}
   V.forEach(o=>{const [fl,rn]=REG(o.country),p=payOf(o);
@@ -60,7 +67,7 @@ function draw(){
     st.onchange=async()=>{const prev=o.status;const {error}=await db.rpc("store_set_status",{p_id:o.id,p_status:st.value});if(error){st.value=prev;return alert("바꾸지 못했어요: "+error.message)}o.status=st.value;draw()};
     const tr=el("tr",{className:"r"+(open===o.id?" on":"")},[el("td",{className:"en",textContent:o.no}),el("td",{className:"sm",textContent:new Date(o.created_at).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"})}),
       el("td",{textContent:o.name,title:[o.email,o.discord?"Discord "+o.discord:""].filter(Boolean).join(" · ")}),el("td",{className:"rg",textContent:fl+" "+rn}),el("td",{className:"wd",textContent:itemsTx(o),title:itemsTx(o)}),el("td",{textContent:won(o.total)}),
-      el("td",{},[p?el("span",{className:"pmb",textContent:(PM[p.method]||p.method)+(p.currency!=="KRW"?" · "+p.currency+" "+Number(p.amount).toFixed(2):""),title:p.ref||""}):el("span",{className:"pmb no",textContent:"미결제"})]),el("td",{},[st])]);
+      el("td",{},[p?el("span",{className:"pmb",textContent:(PM[p.method]||p.method)+(p.currency!=="KRW"?" · "+p.currency+" "+Number(p.amount).toFixed(2):""),title:p.ref||""}):el("span",{className:"pmb no",textContent:"미결제"})]),el("td",{},[st,...(waitDays(o)>=0?[el("span",{className:"od",style:waitDays(o)>=3?"":"background:var(--hv);color:var(--mut)",textContent:waitDays(o)>=3?"⏰ "+waitDays(o)+"일 경과":"요청 "+waitDays(o)+"일째",title:"착수금 요청 후 3일이 지나도 입금이 없으면 손님 재안내 메일(취소 버튼 포함)과 대표 알림이 자동으로 나가요"})]:[])])]);
     tr.onclick=()=>{open=open===o.id?null:o.id;draw()};tb.append(tr);
     if(open===o.id)tb.append(detail(o))})}
 /* 자동 메일: 상태가 바뀌면 서버가 손님 이메일로 보내요. 실패하면 여기서 다시 보내요. 이메일 없이 디스코드만 적은 주문은 직접 연락해 주세요 */
@@ -99,5 +106,5 @@ function detail(o){
     el("div",{},[el("h4",{textContent:"결제 기록"}),list,...(["new","deposit"].includes(o.status)&&(o.items||[]).length?[el("h4",{textContent:"착수금 요청 (맞춤 제작)",style:"margin-top:10px"}),depForm]:[]),...(["new","deposit","shipped"].includes(o.status)?[el("h4",{textContent:"입금 확인",style:"margin-top:10px"}),form]:[])])]);
   box.onclick=e=>e.stopPropagation();
   return el("tr",{className:"d"},[el("td",{colSpan:8},[box])])}
-return {pane,load};
+return {pane,load,count};
 })();

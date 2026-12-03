@@ -447,13 +447,14 @@ function build(){
     if(k==="a"||k==="q"){qchan=k==="a"?"join":"inq";$("mqnote").textContent=QT[qchan].note;openQ=null;drawQ();loadQ()}
     if(k==="s")loadS()};
   showSub=show;
-  defs.forEach(([k,t],i)=>{const b=el("button",{type:"button"},[t]);b.dataset.k=k;if(k==="a"||k==="q")b.append(el("span",{className:"bd",hidden:true}));
+  defs.forEach(([k,t],i)=>{const b=el("button",{type:"button"},[t]);b.dataset.k=k;if(k==="a"||k==="q"||k==="o")b.append(el("span",{className:"bd",hidden:true}));
     b.setAttribute("aria-pressed",i===0?"true":"false");b.onclick=()=>show(k);bar.append(b)});
   pt.prepend(bar);pt.append(pj,pq,ps,po);
   const host=$("pbd");
   if(host){pbq.hidden=false;host.append(pbq);const tb=document.querySelector('#tabs button[data-t="q"]');if(tb){tb.hidden=false;tb.addEventListener("click",loadB)}loadB()}
   $("mjq").oninput=drawJ;$("mju").onchange=drawJ;$("mjs").onchange=drawJ;if(boss)$("mjlk").onclick=openUnlock;if(isCeo())joinToggle();$("mqq").oninput=drawQ;$("mqs").onchange=()=>{qfilter=$("mqs").value;drawQ()};$("mqr").onclick=loadQ;$("mqn").onclick=composeQ;$("msq").oninput=drawS;$("mss").onchange=drawS;$("msh").onchange=drawS;$("msr").onclick=loadS;$("mbq").oninput=drawB;$("mbr").onclick=loadB;
   loadQ(); /* 소메뉴의 새 메일 숫자를 먼저 채워 둬요 */
+  if(window.RIFSTORE&&RIFSTORE.count){RIFSTORE.count();setInterval(()=>{if(!document.hidden)RIFSTORE.count()},300000)} /* 착수금 대기 숫자 (5분마다) */
 }
 
 /* 잠긴 지원서 — 대표 채용·거절로 잠긴 지원서를 대표 비밀번호로 확인하고 풀어요 (대표에게만 보여요)
