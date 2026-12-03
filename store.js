@@ -326,7 +326,7 @@ function drawCheck(){
     const cc=await myCC().catch(()=>"");const {data,error}=await fdb.rpc("store_order",{p:{cc,lang:L,name:g("sname"),email:g("semail"),phone:g("sphone"),zip:g("szip"),addr:g("saddr"),discord:g("sdisc"),memo:g("smemo"),items:its.map(x=>({id:x.p.id,qty:x.c.qty,opts:x.c.opts})),...(coupon?{coupon}:{}),...(pu>0?{points:pu}:{})}});
     b.disabled=false;
     if(error){const m2=String(error.message||""),k=Object.keys(t.e).find(k=>m2.includes(k));er.textContent=t.err+(/coupon/.test(m2)?cpErr(m2):/profile required/.test(m2)?ax().fillNote:/points|login required/.test(m2)?ax().ptErr:k?t.e[k]+(m2.includes(":")&&/stock|sale|option/.test(k)?" ("+m2.split(":").slice(1).join(":").trim()+")":""):m2);er.hidden=false;if(/stock|sale/.test(m2))load();return}
-    setCart([]);lookName=g("sname");if(ME)refreshMe();/* 주문 확인 메일 (주문번호 안내) */if(g("semail"))db.functions.invoke("store-order-mail",{body:{no:data.no,email:g("semail"),lang:L}}).catch(()=>{});open("done",data,g("semail"))}}
+    setCart([]);lookName=g("sname");if(ME)refreshMe();/* 주문 확인 메일은 서버(DB 트리거 → store-status-mail)가 자동으로 보내요 */open("done",data,g("semail"))}}
 
 /* 완료 · 조회 */
 /* PayPal 결제 — 금액은 서버(paypal-pay)가 주문에서 다시 계산하고, 결제 확인도 서버가 PayPal 에 직접 물어봐요 */

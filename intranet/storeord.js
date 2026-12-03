@@ -4,7 +4,8 @@
    - 상태 바꾸기 · 입금 확인은 서버 함수(store_set_status · store_add_payment)로만 해요. */
 window.RIFSTORE=(()=>{
 const $=id=>document.getElementById(id);
-let orders=[],pays={},open=null,started=false;
+let orders=[],pays={},mails={},open=null,started=false;
+const MK={order:"주문 접수",deposit:"착수금 요청",working:"착수금 확인",shipped:"납품 · 발송",paid:"결제 완료",cancel:"취소"};
 const won=n=>"₩"+Number(n||0).toLocaleString("ko-KR");
 const ST={new:["접수 · 상담 중","wt"],deposit:["착수금 결제 대기","wt"],working:["착수금 확인 · 제작 중","on"],shipped:["납품·발송 · 잔금 대기","wt"],paid:["결제 완료","on"],done:["완료","x"],cancel:["취소","x"]};
 /* 지금 받아야 할 금액 — 서버 store_due 와 같은 규칙 (착수금 단계: 착수금-받은 돈, 납품·발송 단계: 합계-받은 돈) */
@@ -36,6 +37,7 @@ async function load(){
   $("soc").textContent="불러오는 중…";
   const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at").order("created_at",{ascending:false}).limit(500),
     db.from("store_payments").select("id,order_id,method,provider,status,amount,currency,krw_amount,ref,memo,created_by,created_at").order("created_at")]);
+  const mq=await db.from("store_mail_queue").select("id,order_id,kind,created_at,sent_at,error").order("id");mails={};(mq.data||[]).forEach(m=>(mails[m.order_id]=mails[m.order_id]||[]).push(m));
   if(a.error){$("soc").textContent="주문을 불러오지 못했어요 (권한: 대표 · 경영지원부)";return}
   orders=a.data||[];pays={};(b.data||[]).forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));draw()}
 const itemsTx=o=>(o.items||[]).map(i=>i.name+(Object.keys(i.opts||{}).length?"("+Object.values(i.opts).join("/")+")":"")+" ×"+i.qty).join(", ");
@@ -61,6 +63,13 @@ function draw(){
       el("td",{},[p?el("span",{className:"pmb",textContent:(PM[p.method]||p.method)+(p.currency!=="KRW"?" · "+p.currency+" "+Number(p.amount).toFixed(2):""),title:p.ref||""}):el("span",{className:"pmb no",textContent:"미결제"})]),el("td",{},[st])]);
     tr.onclick=()=>{open=open===o.id?null:o.id;draw()};tb.append(tr);
     if(open===o.id)tb.append(detail(o))})}
+/* 자동 메일: 상태가 바뀌면 서버가 손님 이메일로 보내요. 실패하면 여기서 다시 보내요. 이메일 없이 디스코드만 적은 주문은 직접 연락해 주세요 */
+function mailBox(o){
+  if(!o.email)return el("p",{className:"note",textContent:"📵 이메일 없음 — 디스코드"+(o.discord?" ("+o.discord+")":"")+"로 직접 연락해 주세요. 자동 메일은 가지 않아요."});
+  const M=mails[o.id]||[];if(!M.length)return el("p",{className:"note",textContent:"아직 보낸 메일이 없어요."});
+  return el("ul",{className:"pyl"},M.map(m=>{const li=el("li",{textContent:(m.sent_at?"✓ ":"✕ ")+(MK[m.kind]||m.kind)+" · "+new Date(m.sent_at||m.created_at).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"})+(m.sent_at?"":" · 보내지 못함"+(m.error?" ("+m.error+")":""))});
+    if(!m.sent_at){const b=el("button",{type:"button",className:"mbtn",textContent:"다시 보내기",style:"margin-left:6px"});b.onclick=async e=>{e.stopPropagation();b.disabled=true;const {error}=await db.rpc("store_mail_retry",{p_id:m.id});if(error){b.disabled=false;return alert("다시 보내지 못했어요: "+error.message)}setTimeout(load,2500)};li.append(b)}
+    return li}))}
 function detail(o){
   const dl=rows=>el("dl",{},rows.filter(r=>r[1]).flatMap(([k,v])=>[el("dt",{textContent:k}),el("dd",{textContent:v})]));
   const [fl,rn]=REG(o.country);
@@ -86,6 +95,7 @@ function detail(o){
   const box=el("div",{className:"sdg"},[
     el("div",{},[el("h4",{textContent:"주문자 · 배송"}),dl([["이름",o.name],["이메일",o.email],["디스코드",o.discord],["전화",o.phone],["우편번호",o.zip],["주소",o.addr],["요청 사항",o.memo]])]),
     el("div",{},[el("h4",{textContent:"주문 정보"}),dl([["지역",fl+" "+rn+(o.country?" ("+o.country+")":"")],["화면 언어",{ko:"한국어",ja:"日本語",en:"English"}[o.lang]||""],["상품 금액",won(o.subtotal)],["배송비",o.ship?won(o.ship):"없음"],["합계",won(o.total)],["착수금",o.deposit?won(o.deposit)+(o.deposit_paid_at?" (확인 "+new Date(o.deposit_paid_at).toLocaleDateString("ko-KR")+")":""):""],["받은 금액",o.paid_amount?won(o.paid_amount):""],["지금 받을 금액",dueOf(o)?won(dueOf(o)):""],["관리 메모",o.admin_memo]])]),
+    el("div",{},[el("h4",{textContent:"손님에게 간 자동 메일"}),mailBox(o)]),
     el("div",{},[el("h4",{textContent:"결제 기록"}),list,...(["new","deposit"].includes(o.status)&&(o.items||[]).length?[el("h4",{textContent:"착수금 요청 (맞춤 제작)",style:"margin-top:10px"}),depForm]:[]),...(["new","deposit","shipped"].includes(o.status)?[el("h4",{textContent:"입금 확인",style:"margin-top:10px"}),form]:[])])]);
   box.onclick=e=>e.stopPropagation();
   return el("tr",{className:"d"},[el("td",{colSpan:8},[box])])}
