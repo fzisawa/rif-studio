@@ -13,7 +13,7 @@
   const trow=it=>{const du=el("span",{className:"du",textContent:"–:––"}),li=el("li",{},[el("button",{className:"pl",type:"button",textContent:"▶",ariaLabel:(window.T?window.T("a.play","재생"):"재생")}),el("div",{className:"ti"},[el("b",{textContent:it.caption||"Untitled"}),el("i",{className:"bar"},[el("u")])]),du]);
     li.dataset.src=it.url;
     const m=new Audio();m.preload="metadata";m.onloadedmetadata=()=>{if(isFinite(m.duration)){li.dataset.dur=fmt(m.duration);if(!li.classList.contains("on"))du.textContent=li.dataset.dur}m.removeAttribute("src");m.load()};m.src=it.url;
-    if(admin){const x=el("button",{className:"tdel2",type:"button",textContent:"×",ariaLabel:"삭제",title:"이 음원 삭제"});x.onclick=async()=>{if(confirm("'"+(it.caption||"Untitled")+"' 음원을 삭제할까요?")){try{await delItem(it)}catch(e){alert("삭제하지 못했어요: "+e.message)}load()}};li.append(x);li.classList.add("ed")}
+    if(admin){const x=el("button",{className:"tdel2",type:"button",textContent:"×",ariaLabel:"삭제",title:"이 음원 삭제"});x.onclick=async()=>{if(confirm("'"+(it.caption||"Untitled")+"' 음원을 삭제하시겠습니까?")){try{await delItem(it)}catch(e){alert("삭제하지 못했습니다: "+e.message)}load()}};li.append(x);li.classList.add("ed")}
     return li};
   const fill=its=>{const au=its.filter(i=>i.kind==="audio"),vs=its.filter(i=>i.kind!=="audio");
     vs.forEach(i=>g.append(card(i)));tl.replaceChildren(...au.map(trow));tw.hidden=!au.length;if(!au.length)document.dispatchEvent(new Event("rif:pause"));
@@ -21,7 +21,7 @@
     g.hidden=!vs.length&&!!au.length&&!admin};
   const card=it=>{const c=el("figure",{className:"item"},[media(it)]);
     if(it.caption)c.append(el("figcaption",{textContent:it.caption,title:it.caption}));
-    if(admin){const x=el("button",{className:"del",textContent:"×",ariaLabel:"삭제"});x.onclick=async()=>{if(confirm("삭제할까요?")){try{await delItem(it)}catch(e){alert("삭제하지 못했어요: "+e.message)}load()}};c.append(x)}
+    if(admin){const x=el("button",{className:"del",textContent:"×",ariaLabel:"삭제"});x.onclick=async()=>{if(confirm("삭제하시겠습니까?")){try{await delItem(it)}catch(e){alert("삭제하지 못했습니다: "+e.message)}load()}};c.append(x)}
     return c};
   /* 주인에게는 탭마다 × (탭 삭제). 탭 안의 작품은 지우지 않고 기본 칸(Portfolio · More)으로 옮겨요 */
   /* 기본 칸(RIF: Portfolio, 다른 채널: More)도 지울 수 있어요. 지운 탭은 같은 이름으로 '탭 추가'하면 다시 나와요 */
@@ -29,18 +29,18 @@
   async function delTab(n,done){const isHome=n===HOME,mine=isHome?list.filter(noSec):list.filter(i=>i.section===n),k=mine.length;
     const others=allTabs().filter(x=>x!==n);let to=null;
     if(k){if(!isHome&&!hidden(HOME))to="";
-      else{if(!others.length)return alert("'"+n+"' 탭에 "+k+"개가 있어요. 옮길 다른 탭을 먼저 만들어 주세요.");
-        const t=(prompt("'"+n+"' 탭에 있는 "+k+"개를 어느 탭으로 옮길까요?\n("+others.join(", ")+")",others[0])||"").trim();if(!t)return;
-        if(!others.includes(t))return alert("'"+t+"' 탭이 없어요. 위 목록에 있는 이름을 그대로 적어 주세요.");to=t}}
-    if(!confirm("'"+n+"' 탭을 지울까요?"+(k?"\n\n이 탭에 있는 "+k+"개는 지워지지 않고 '"+(to||HOME)+"' 탭으로 옮겨져요.":"")))return;
+      else{if(!others.length)return alert("'"+n+"' 탭에 "+k+"개가 있습니다. 옮길 다른 탭을 먼저 만들어 주십시오.");
+        const t=(prompt("'"+n+"' 탭에 있는 "+k+"개를 어느 탭으로 옮기시겠습니까?\n("+others.join(", ")+")",others[0])||"").trim();if(!t)return;
+        if(!others.includes(t))return alert("'"+t+"' 탭이 없습니다. 위 목록에 있는 이름을 그대로 입력해 주십시오.");to=t}}
+    if(!confirm("'"+n+"' 탭을 삭제하시겠습니까?"+(k?"\n\n이 탭에 있는 "+k+"개는 지워지지 않고 '"+(to||HOME)+"' 탭으로 이동됩니다.":"")))return;
     try{if(k){const v=to||null;
         const q=isHome?[db.from("items").update({section:v}).eq("page",page).is("section",null),db.from("items").update({section:v}).eq("page",page).eq("section","")]:[db.from("items").update({section:v}).eq("page",page).eq("section",n)];
         for(const r of await Promise.all(q))if(r.error)throw r.error}
       const hide=isHome||(CATS[page]||[]).includes(n)?[...new Set([...(meta.hide||[]),n])]:(meta.hide||[]);
-      await saveMeta({tabs:(meta.tabs||[]).filter(x=>x!==n),hide});done();load()}catch(e){alert("지우지 못했어요: "+(e.message||e))}}
+      await saveMeta({tabs:(meta.tabs||[]).filter(x=>x!==n),hide});done();load()}catch(e){alert("삭제하지 못했습니다: "+(e.message||e))}}
   /* 탭 추가: 지웠던 기본 탭 이름이면 다시 보이게 */
   async function addTab(n){const hide=(meta.hide||[]).filter(x=>x!==n);
-    if(n===HOME||(CATS[page]||[]).includes(n)){if(!hidden(n))throw new Error("이미 있는 탭이에요");return saveMeta({hide})}
+    if(n===HOME||(CATS[page]||[]).includes(n)){if(!hidden(n))throw new Error("이미 있는 탭입니다");return saveMeta({hide})}
     return saveMeta({tabs:[...(meta.tabs||[]),n],hide})}
   const tabBtn=(n,cur,pick,done)=>{const b=el("button",{className:"tab"+(n===cur?" on":""),type:"button",textContent:n});b.onclick=()=>pick(n);
     if(admin&&!FIXEDT.includes(n)){const x=el("span",{className:"tx",role:"button",tabIndex:0,textContent:"×",title:"'"+n+"' 탭 삭제",ariaLabel:"'"+n+"' 탭 삭제"});
@@ -74,7 +74,7 @@
     curCv.forEach(addRow);if(!curCv.length)addRow({});
     const add=el("button",{type:"button",className:"btn small ghost",textContent:"＋ 경력 추가"});add.onclick=()=>{addRow({});rows.lastChild.querySelector("input").focus()};
     const msg=el("p",{className:"note"}),sv=el("button",{type:"button",className:"btn",textContent:"저장"}),cc=el("button",{type:"button",className:"btn ghost",textContent:"닫기"});
-    const box=el("div",{className:"pe",id:"pe"},[el("h2",{textContent:"내 채널 편집"}),el("p",{className:"note",textContent:"캐치프레이즈와 경력은 저장하면 바로 이 페이지에 나와요. 제목·배치 같은 페이지 틀은 사이트 통일을 위해 바꿀 수 없어요. (새로 쓰거나 고친 줄은 저장할 때 일본어·영어로 자동 번역돼요. 번역이 어색하면 대표님께 말씀해 주세요)"}),el("label",{textContent:"캐치프레이즈"},[ld]),rows,add,el("div",{className:"pe-acts"},[cc,sv]),msg]);
+    const box=el("div",{className:"pe",id:"pe"},[el("h2",{textContent:"내 채널 편집"}),el("p",{className:"note",textContent:"캐치프레이즈와 경력은 저장 즉시 이 페이지에 반영됩니다. 제목·배치 등 페이지 틀은 사이트 통일을 위해 변경할 수 없습니다. (새로 작성하거나 수정한 줄은 저장 시 일본어·영어로 자동 번역됩니다. 번역이 어색하면 대표님께 말씀해 주십시오)"}),el("label",{textContent:"캐치프레이즈"},[ld]),rows,add,el("div",{className:"pe-acts"},[cc,sv]),msg]);
     cc.onclick=()=>box.remove();
     sv.onclick=async()=>{sv.disabled=true;msg.textContent="저장 중…";
       const career=[...rows.children].map(r=>({role:r.querySelector(".r1").value.trim(),text:r.querySelector(".r2").value.trim(),tag:r.querySelector(".r3").value.trim()})).filter(c=>c.role||c.text);
@@ -88,7 +88,7 @@
         if(jobs.length){msg.textContent="일본어·영어로 번역하는 중…";
           const {data:tj,error:te}=await db.functions.invoke("news-translate",{body:{lines:jobs.map(j=>j[2])}});
           if(!te&&tj&&tj.ok)["ja","en"].forEach(L=>jobs.forEach(([k,i],n)=>{const v=(tj[L]||[])[n];if(!v)return;if(i<0)i18n[L].lead=v;else (i18n[L].career[i]=i18n[L].career[i]||{})[k]=v}))}}catch(_){}
-      try{await saveMeta({lead:nl,career,i18n});applyMeta();msg.textContent="저장했어요."}catch(e){msg.textContent="저장하지 못했어요: "+e.message}sv.disabled=false};
+      try{await saveMeta({lead:nl,career,i18n});applyMeta();msg.textContent="저장되었습니다."}catch(e){msg.textContent="저장하지 못했습니다: "+e.message}sv.disabled=false};
     return box}
   if(admin){const eb=el("button",{type:"button",className:"btn small pe-open",textContent:"✎ 캐치프레이즈 · 경력 편집"});
     eb.onclick=()=>{const o=document.getElementById("pe");if(o){o.remove();return}document.querySelector(".hero").after(editor())};document.querySelector(".hero").append(eb)}
@@ -102,8 +102,8 @@
       its=list.filter(i=>(i.section||"More")===active).sort((a,b)=>a.created_at<b.created_at?-1:1)}
     if(admin){
       const nt=el("button",{type:"button",className:"tab tadd",textContent:"＋ 탭 추가"});
-      nt.onclick=async()=>{const n=(prompt("새 탭 이름 (예: Cover, Illustration)")||"").trim().slice(0,30);if(!n)return;if(allTabs().includes(n)||(n==="More"&&!hidden("More")))return alert("이미 있는 탭이에요");
-        try{await addTab(n);active=n;go(n);render()}catch(e){alert("탭을 만들지 못했어요: "+e.message)}};
+      nt.onclick=async()=>{const n=(prompt("새 탭 이름 (예: Cover, Illustration)")||"").trim().slice(0,30);if(!n)return;if(allTabs().includes(n)||(n==="More"&&!hidden("More")))return alert("이미 있는 탭입니다");
+        try{await addTab(n);active=n;go(n);render()}catch(e){alert("탭을 만들지 못했습니다: "+e.message)}};
       bar.append(nt);
       const b=el("button",{className:"plus",textContent:"+",ariaLabel:"추가"});b.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)form.fill()};g.append(b)}
     if(!form.hidden)form.fill();
@@ -120,8 +120,8 @@
     const all=["Tracks",...names];topBar.replaceChildren(...all.map(n=>tabBtn(n,top,x=>{top=x;go(x);render()},()=>{if(top===n){top="Portfolio";go("Portfolio")}})));
     bar.replaceChildren();g.replaceChildren();g.className="grid";
     if(admin){const nt=el("button",{type:"button",className:"tab tadd",textContent:"＋ 탭 추가"});
-      nt.onclick=async()=>{const n=(prompt("새 탭 이름 (예: Cover, Live)")||"").trim().slice(0,30);if(!n)return;if(n==="Tracks"||n==="More"||(n==="Portfolio"&&!hidden("Portfolio"))||allTabs().includes(n))return alert("이미 있는 탭이에요");
-        try{await addTab(n);top=n;go(n);render()}catch(e){alert("탭을 만들지 못했어요: "+e.message)}};topBar.append(nt);
+      nt.onclick=async()=>{const n=(prompt("새 탭 이름 (예: Cover, Live)")||"").trim().slice(0,30);if(!n)return;if(n==="Tracks"||n==="More"||(n==="Portfolio"&&!hidden("Portfolio"))||allTabs().includes(n))return alert("이미 있는 탭입니다");
+        try{await addTab(n);top=n;go(n);render()}catch(e){alert("탭을 만들지 못했습니다: "+e.message)}};topBar.append(nt);
 }
     tracks.hidden=top!=="Tracks";sec.hidden=top==="Tracks";main.classList.add("tabbed");
     if(top==="Tracks")return;document.dispatchEvent(new Event("rif:pause"));active=top==="Portfolio"?"":top;

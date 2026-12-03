@@ -11,13 +11,13 @@ const openJoin=()=>{$("closed").hidden=true;$("f").hidden=false};
 db.rpc("join_is_open").then(({data,error})=>{if(!error&&data===true)openJoin();else closeJoin()},closeJoin);
 $("f").onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),d=Object.fromEntries(fd),m=$("m"),fl=fd.getAll("field");
   if(d.website)return;
-  if(!fl.length){m.textContent=T("join.nof","분야를 하나 이상 선택해 주세요.");return}
+  if(!fl.length){m.textContent=T("join.nof","분야를 하나 이상 선택해 주십시오.");return}
   if(!window.__yes){askSure(()=>{window.__yes=true;e.target.requestSubmit()});return}window.__yes=false;
   const fo=fl.includes("etc")?(d.field_other||"").trim()||null:null;$("go").disabled=true;m.textContent="";$("wait").hidden=false;
   const {error}=await db.from("join_requests").insert({nickname:d.nickname.trim(),name:(d.name||"").trim()||null,email:d.email.trim(),youtube:d.youtube.trim()||null,twitter:d.twitter.trim()||null,intro:d.intro.trim(),fields:fl.join(","),field_other:fo,region:d.region,motive:d.motive.trim(),career:(d.career||"").trim()||null});
   $("wait").hidden=true;
   if(error&&/row-level security|policy/i.test(error.message||"")){$("wait").hidden=true;closeJoin();scrollTo({top:0,behavior:"smooth"});return}
-  if(error){$("go").disabled=false;showErr(T("join.fail","전송에 실패했어요. 잠시 후 다시 시도하거나 rif@rif-studio.com으로 보내주세요."));return}
+  if(error){$("go").disabled=false;showErr(T("join.fail","전송에 실패했습니다. 잠시 후 다시 시도하시거나 rif@rif-studio.com으로 보내 주십시오."));return}
   e.target.reset();m.textContent="";$("go").disabled=false;$("fo").hidden=true;showDone();
   (async()=>{try{const body={subject:"[Join Us] "+d.nickname,nickname:d.nickname,name:d.name||"-",email:d.email,youtube:d.youtube||"-",twitter:d.twitter||"-",fields:fl.join(", ")+(fo?" ("+fo+")":""),region:d.region,motive:d.motive,career:d.career||"-",message:d.intro};
     if(RIF.MAIL_KEY)await fetch("https://api.web3forms.com/submit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({access_key:RIF.MAIL_KEY,from_name:"RIF STUDIO Join Us",...body})});

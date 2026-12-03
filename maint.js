@@ -10,7 +10,7 @@
     var s=document.createElement("section");s.className="hero mt";
     s.innerHTML='<p class="tag">'+(p==="join"?"JOIN US":"CONTACT")+'</p>'+
       '<h1><span data-l="ko">점검 중입니다</span><span data-l="ja">メンテナンス中です</span><span data-l="en">Under maintenance</span></h1>'+
-      '<p class="lead"><span data-l="ko">더 나은 모습으로 곧 다시 열게요.<br>잠시만 기다려 주세요.</span><span data-l="ja">より良い形で、まもなく再開します。<br>いましばらくお待ちください。</span><span data-l="en">We\'ll be back soon, better than before.<br>Thank you for your patience.</span></p>';
+      '<p class="lead"><span data-l="ko">더 나은 모습으로 곧 다시 찾아뵙겠습니다.<br>잠시만 기다려 주십시오.</span><span data-l="ja">より良い形で、まもなく再開します。<br>いましばらくお待ちください。</span><span data-l="en">We\'ll be back soon, better than before.<br>Thank you for your patience.</span></p>';
     main.insertBefore(s,main.firstChild);
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();
