@@ -7,7 +7,7 @@ window.RIFWORK=(()=>{
 const $=id=>document.getElementById(id);
 const won=n=>n==null||n===""?"-":Number(n).toLocaleString("ko-KR")+"원";
 const wh=a=>{const t=Math.floor(a*0.03);return t+Math.floor(t*0.1)};
-const ST={offered:["결재 완료 · 동의 대기","wt"],accepted:["동의함 · 계약 성립","on"],declined:["거절","x"],cancelled:["취소","x"],done:["완료","x"]};
+const ST={offered:["결재 완료 · 동의 대기","wt"],accepted:["동의함 · 계약 성립","on"],declined:["거절","x"],cancelled:["취소","x"],done:["완료","x"],stopped:["중도 종료 · 킬피 정산","x"]};
 const dt=s=>s?new Date(s).toLocaleString("ko-KR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
 let pk=null,orders=[],dir=[],view="o",edit=false,started=false,realBoss=false,asWho="";
 const me=()=>((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();
@@ -41,7 +41,11 @@ const css=`#pk .wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;mar
 .wodoc .rec{border:1px solid #2fa36b77;background:#2fa36b14;border-radius:14px;padding:12px 14px;font-size:13px}
 .wodoc .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .wof{display:grid;gap:10px}.wof label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.wof .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.wof .calc{font-size:13px;color:var(--mut)}`;
+.wof .calc{font-size:13px;color:var(--mut)}
+.stg{border:2px solid var(--ac);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px}.stgh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.stgh small{color:var(--mut)}
+.stgp{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#e8a33a2e;color:#b8741a}.stgp.on{background:#2fa36b22;color:#1f7a4f}
+.stgb{display:flex;flex-wrap:wrap;gap:6px}.stgn{margin:8px 0 0;font-size:12.5px;color:var(--mut);line-height:1.55}.stgl{margin-top:8px;font-size:12px;color:var(--mut);display:grid;gap:2px}.stgl:empty{display:none}
+@media(max-width:700px){.stgb .mbtn{flex:1 1 100%;padding:11px 12px;font-size:15px}}`;
 function shell(){
   if($("pk").dataset.ok)return;$("pk").dataset.ok=1;
   document.head.append(el("style",{textContent:css+DOCCSS}));
@@ -69,11 +73,53 @@ function draw(){
   $("wkas").hidden=!(realBoss&&view==="p");$("wkas").value=asWho;
   $("wknew").hidden=!(boss&&view==="o");$("wkedit").hidden=!(boss&&view==="p");$("wkedit").textContent=edit?"✕ 편집 취소":"✎ 단가표 편집";
   $("wkhint").textContent=view==="o"
-    ?(boss?"'＋ 작업 배정'에서 배정서를 쓰고 서명(직인)해 결재를 올리면 파트너에게 가요. 결재 뒤에는 내용을 바꿀 수 없어요. 파트너가 동의 항목에 체크하고 서명하면 약정이 성립하고, 양쪽 서명이 담긴 PDF가 자동으로 보관돼요 (📄 표시). 조건을 바꾸려면 새 배정서를 올려 주세요."
-          :"대표님이 결재한 작업 배정서가 올라와요. 내용(보수 · 마감 · 배분 · 킬피 · 공통 조건)을 확인하고, 동의 항목에 체크한 뒤 이름과 서명을 남기면 서명한 계약서와 같은 효력이 생겨요. 서명하면 PDF가 보관되고 언제든 내려받을 수 있어요. 다르면 '거절'하거나 대표님께 말해 주세요.")
+    ?(boss?"'＋ 작업 배정'에서 배정서를 쓰고 서명(직인)해 결재를 올리면 파트너에게 가요. 결재 뒤에는 내용을 바꿀 수 없어요. 파트너가 동의 항목에 체크하고 서명하면 약정이 성립하고, 양쪽 서명이 담긴 PDF가 자동으로 보관돼요 (📄 표시). 조건을 바꾸려면 새 배정서를 올려 주세요. 파트너가 고른 진행 단계는 여기와 스토어 주문의 파트별 정산에 바로 반영돼요."
+          :"대표님이 결재한 작업 배정서가 올라와요. 내용(보수 · 마감 · 배분 · 킬피 · 공통 조건)을 확인하고, 동의 항목에 체크한 뒤 이름과 서명을 남기면 서명한 계약서와 같은 효력이 생겨요. 서명하면 PDF가 보관되고 언제든 내려받을 수 있어요. 다르면 '거절'하거나 대표님께 말해 주세요. 동의한 배정서를 열면 '진행 단계'를 고를 수 있어요. 결과물을 전달할 때마다 골라 주세요 (대표 화면에 바로 반영되고, 0%로는 되돌릴 수 없어요).")
     :"현재 게시된 패키지 단가표예요"+(pk&&pk.ver?" (게시 v"+pk.ver+" · "+dt(pk.published_at)+")":"")+". 게시할 때마다 버전 기록이 남아요. 실제 작업 조건은 작업 배정서에 동의할 때 확정돼요."+(boss?" 크루에게는 각자 맡은 항목과 금액만 보여요 (판매가 · 다른 사람 이름과 몫은 안 보여요). 오른쪽 위에서 크루 한 사람을 고르면 그 사람 화면을 그대로 볼 수 있어요.":asWho?" 지금은 '"+(($("wkas").selectedOptions[0]||{}).textContent||"").replace(/^👁 | 화면으로 보기$/g,"")+"' 님에게 보이는 화면이에요. 다른 사람 이름 · 판매가 · 다른 사람 몫은 보이지 않아요.":" 내가 맡는 항목과 내 몫만 보여요.");
   view==="o"?drawOrders():drawPlans();
 }
+/* ---------- 진행 단계 (킬피 기준) ----------
+   파트너가 결과물을 전달할 때마다 배정서에서 단계를 골라요. 고르면 대표 화면에 바로 반영되고,
+   한 번 고른 뒤에는 '착수 전(0%)'으로 되돌릴 수 없어요 (서버에서도 막아요). */
+const SIGNED=["accepted","done","stopped"];
+const DEFK=[{stage:"1단계 결과물 전달 후",pct:30},{stage:"2단계 결과물 전달 후",pct:60},{stage:"최종 전달 후",pct:100}];
+const stagesOf=o=>{const k=o.snapshot&&Array.isArray(o.snapshot.kill)?o.snapshot.kill.filter(x=>x&&+x.pct>0).map(x=>({stage:String(x.stage||"단계"),pct:+x.pct})):[];return k.length?k:DEFK};
+const stageLab=o=>{const n=+o.stage||0;if(!n)return "착수 전 · 0%";const k=stagesOf(o).find(x=>x.pct===n);return (k?k.stage:"단계")+" · "+n+"%"};
+/* 주의 팝업: 되돌릴 수 없는 선택 앞에서 한 번 더 확인해요. check 문장에 체크해야 확인 버튼이 켜져요 */
+function caution({title,rows,warn,check,okText}){return new Promise(res=>{
+  const mod=el("div",{className:"mod",role:"alertdialog",ariaModal:"true",ariaLabel:title}),box=el("div",{className:"mbox wd",style:"max-width:460px;width:100%"});
+  const done=v=>{mod.remove();document.removeEventListener("keydown",key,true);res(v)},key=e=>{if(e.key==="Escape"){e.stopImmediatePropagation();done(false)}};document.addEventListener("keydown",key,true);
+  mod.onclick=e=>{if(e.target===mod)done(false)};
+  const no=el("button",{type:"button",className:"mbtn",textContent:"닫기"}),go=el("button",{type:"button",className:"mbtn p",textContent:okText||"확인",disabled:!!check});
+  let cb=null;if(check){cb=el("input",{type:"checkbox"});cb.onchange=()=>{go.disabled=!cb.checked}}
+  no.onclick=()=>done(false);go.onclick=()=>done(true);
+  box.append(el("h3",{textContent:"⚠ "+title,style:"margin:0 0 10px"}),
+    el("dl",{style:"display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 12px;font-size:14px"},(rows||[]).flatMap(([k,v])=>[el("dt",{textContent:k,style:"color:var(--mut)"}),el("dd",{textContent:v,style:"margin:0;font-weight:600;overflow-wrap:anywhere"})])),
+    ...(warn||[]).map(w=>el("p",{textContent:w,style:"margin:0 0 8px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad,#d64545) 10%,transparent);color:var(--bad,#d64545);font-size:13px;line-height:1.55"})),
+    ...(check?[el("label",{style:"display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;cursor:pointer;font-size:14px;line-height:1.5;margin-top:4px"},[cb,el("span",{textContent:check})])]:[]),
+    el("div",{style:"display:flex;gap:8px;justify-content:flex-end;margin-top:14px"},[no,go]));
+  mod.append(box);document.body.append(mod);(cb||no).focus()})}
+function stageBox(o,boss,mine,close){
+  const K=stagesOf(o),cur=+o.stage||0,live=o.status==="accepted";
+  const w=el("div",{className:"stg"},[el("div",{className:"stgh"},[el("b",{textContent:"진행 단계"}),el("span",{className:"stgp"+(cur?" on":""),textContent:stageLab(o)}),
+    ...(o.stage_at?[el("small",{textContent:dt(o.stage_at)+" 선택"})]:[])])]);
+  if(live){
+    const bs=K.map(k=>el("button",{type:"button",className:"mbtn"+(k.pct===cur?" p":""),textContent:(k.pct===cur?"✓ ":"")+k.stage+" "+k.pct+"%",disabled:k.pct===cur}));
+    bs.forEach((b,i)=>{const k=K[i];b.onclick=async()=>{
+      const ok=await caution({title:"진행 단계 선택",okText:"이 단계로 선택",
+        rows:[["배정서",o.no+" · "+o.title],["지금 단계",stageLab(o)],["고른 단계",k.stage+" · "+k.pct+"%"],["취소되면 정산",won(Math.round((o.amount||0)*k.pct/100))+" (보수의 "+k.pct+"%)"]],
+        warn:["한 번 선택하면 '착수 전(0%)'으로 되돌릴 수 없어요.","선택한 단계는 대표 화면에 바로 반영되고, 손님이 취소하면 이 단계 기준으로 정산해요."+(k.pct<cur?" 지금보다 낮은 단계로 바꾸는 선택이에요.":"")],
+        check:mine?"이 단계의 결과물을 실제로 전달했고, 0%로 되돌릴 수 없다는 것을 확인했어요.":"이 단계가 맞는지 확인했고, 0%로 되돌릴 수 없다는 것을 알고 있어요."});
+      if(!ok)return;bs.forEach(x=>x.disabled=true);
+      const {error}=await db.rpc("wo_stage_set",{p_id:o.id,p_stage:k.pct});
+      if(error){bs.forEach((x,j)=>x.disabled=K[j].pct===cur);return alert("단계를 바꾸지 못했어요: "+error.message)}
+      close();toast("단계를 선택했어요 · "+k.stage+" "+k.pct+"% ✓");load()}});
+    w.append(el("div",{className:"stgb"},bs),el("p",{className:"stgn",textContent:"결과물을 전달한 뒤에 골라 주세요. 고르면 대표 화면에 바로 반영되고, 착수 전(0%)으로는 되돌릴 수 없어요."}));
+  }else w.append(el("p",{className:"stgn",textContent:o.status==="stopped"?"중도 종료한 배정서예요. 이 단계 기준으로 정산해요 ("+won(Math.round((o.amount||0)*cur/100))+").":"납품을 마친 배정서예요."}));
+  const lg=el("div",{className:"stgl"});w.append(lg);
+  db.rpc("wo_stage_log",{p_id:o.id}).then(({data})=>{if(!(data||[]).length)return;
+    lg.replaceChildren(el("b",{textContent:"단계 기록"}),...data.map(r=>el("div",{textContent:dt(r.at)+" · "+r.who+(r.by_role==="boss"?" (대표)":"")+" · "+r.from_stage+"% → "+r.to_stage+"% "+(r.label||"")})))});
+  return w}
 /* ---------- 작업 배정서 ---------- */
 function drawOrders(){
   const boss=pk.boss,b=$("wkbody");
@@ -81,9 +127,11 @@ function drawOrders(){
   const tb=el("tbody");
   orders.forEach(o=>{const [t,c]=ST[o.status]||[o.status,""];
     const tr=el("tr",{className:"r"},[el("td",{className:"dt",textContent:o.no}),el("td",{className:"wd",textContent:o.title}),...(boss?[el("td",{textContent:(o.snapshot&&o.snapshot.assignee)||o.assignee_email})]:[]),
-      el("td",{textContent:won(o.amount)}),el("td",{textContent:o.due||"-"}),el("td",{},[el("span",{className:"stb "+c,textContent:t+(o.pdf_path?" · 📄":"")})]),el("td",{className:"dt",textContent:dt(o.accepted_at||o.created_at)})]);
+      el("td",{textContent:won(o.amount)}),el("td",{textContent:o.due||"-"}),el("td",{},[el("span",{className:"stb "+c,textContent:t+(o.pdf_path?" · 📄":"")})]),
+      el("td",{},[SIGNED.includes(o.status)?el("span",{className:"stb "+(+o.stage?"on":"wt"),textContent:stageLab(o),title:o.stage_at?dt(o.stage_at)+" 선택":"아직 고르지 않았어요"}):el("span",{className:"dt",textContent:"-"})]),
+      el("td",{className:"dt",textContent:dt(o.stage_at||o.accepted_at||o.created_at)})]);
     tr.onclick=()=>openDoc(o);tb.append(tr)});
-  b.replaceChildren(el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["번호","작업",...(boss?["작업자"]:[]),"보수","마감","상태","최근"].map(t=>el("th",{textContent:t})))]),tb])]));
+  b.replaceChildren(el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["번호","작업",...(boss?["작업자"]:[]),"보수","마감","상태","진행 단계","최근"].map(t=>el("th",{textContent:t})))]),tb])]));
 }
 function modal(){const mod=el("div",{className:"mod",role:"dialog"}),box=el("div",{className:"mbox wd",style:"max-width:640px;width:100%;max-height:92vh;overflow:auto"});
   const close=()=>{mod.remove();document.removeEventListener("keydown",esc)},esc=e=>{if(e.key==="Escape")close()};document.addEventListener("keydown",esc);
@@ -132,7 +180,7 @@ function docHTML(o,st){const s=o.snapshot||{},v2=s.v===2;
   const mineRows=(s.split||[]).filter(r=>r&&r.mine===true);
   const split=mineRows.length?`<h3>패키지 배분 <small>(이 파트너 몫만 표시 · 다른 파트너의 배분은 보이지 않아요)</small></h3><table class="g"><tr><th>역할</th><th>담당</th><th>비율</th><th>금액</th></tr>${mineRows.map(r=>`<tr><td>${E(r.role)}</td><td>${E(r.who)}</td><td>${E(r.pct)}%</td><td>${E(won(s.price?Math.round(s.price*r.pct/100):null))}</td></tr>`).join("")}<tr class="sum"><td>패키지 전체</td><td></td><td>100%</td><td>${E(won(s.price))}</td></tr></table>`:"";
   const kill=(s.kill||[]).length?`<h3>5. 취소 정산 (킬피)</h3><table class="g"><tr>${s.kill.map(k=>`<th>${E(k.stage)}</th>`).join("")}</tr><tr>${s.kill.map(k=>`<td>${E(k.pct)}%</td>`).join("")}</tr></table>`:"";
-  const acc=o.status==="accepted"||o.status==="done";
+  const acc=SIGNED.includes(o.status);
   const checks=(s.checks||[]).map((c,i)=>`<li><span class="ck">${acc&&o.accept_checks&&o.accept_checks[i]===true?"☑":"☐"}</span>${E(c)}</li>`).join("");
   const bossSig=okImg(s.boss_sig)?`<img class="sg" src="${s.boss_sig}" alt="">`:"",stp=s.stamp&&st?`<img class="stp" src="${st}" alt="">`:"";
   const pSig=acc&&okImg(o.accept_sig)?`<img class="sg" src="${o.accept_sig}" alt="">`:"";
@@ -212,7 +260,7 @@ async function openPdf(o){const {data,error}=await db.storage.from("work-orders"
 async function openDoc(o){
   await getStamp();
   const {box,close}=modal(),boss=pk.boss,mine=o.assignee_email.toLowerCase()===me(),s=o.snapshot||{},v2=s.v===2;
-  const d=el("div",{className:"wodoc"},docBody(o));box.append(d);
+  const d=el("div",{className:"wodoc"},docBody(o));if(SIGNED.includes(o.status)&&(boss||mine))box.append(stageBox(o,boss,mine,close));box.append(d);
   if(o.status==="declined")d.append(el("p",{className:"note",textContent:"거절함"+(o.decline_reason?" — "+o.decline_reason:"")}));
   const acts=el("div",{className:"acts"});
   if(mine&&o.status==="offered"){
@@ -236,8 +284,16 @@ async function openDoc(o){
     }
   }
   if(boss&&o.status==="offered"){const c=el("button",{type:"button",className:"mbtn",textContent:"배정 취소"});c.onclick=async()=>{if(!confirm("이 배정서를 취소할까요? (동의 전이라 취소할 수 있어요)"))return;const {error}=await db.rpc("wo_set",{p_id:o.id,p_status:"cancelled"});if(error)return alert(error.message);close();load()};acts.append(c)}
-  if(boss&&o.status==="accepted"){const c=el("button",{type:"button",className:"mbtn p",textContent:"✓ 납품 완료 처리"});c.onclick=async()=>{if(!confirm("납품을 승인하고 완료로 바꿀까요? 정산 대상이 돼요."))return;const {error}=await db.rpc("wo_set",{p_id:o.id,p_status:"done"});if(error)return alert(error.message);close();load()};acts.append(c)}
-  if((o.status==="accepted"||o.status==="done")&&(boss||mine)){
+  if(boss&&o.status==="accepted"){
+    const who=(s.assignee)||o.assignee_email,c=el("button",{type:"button",className:"mbtn p",textContent:"✓ 납품 완료 처리"});
+    c.onclick=async()=>{const ok=await caution({title:"납품 완료 처리",okText:"완료 처리",rows:[["배정서",o.no+" · "+o.title],["작업자",who],["지금 단계",stageLab(o)],["정산 금액",won(o.amount)+" (보수 전액)"]],
+        warn:["완료로 바꾸면 진행 단계가 '최종 전달(100%)'로 기록되고 정산 대상이 돼요. 되돌릴 수 없어요."],check:"최종 결과물을 받았고 납품을 승인해요."});
+      if(!ok)return;const {error}=await db.rpc("wo_set",{p_id:o.id,p_status:"done"});if(error)return alert(error.message);close();toast("납품 완료로 바꿨어요 ✓");load()};acts.append(c);
+    const pay=Math.round((o.amount||0)*(+o.stage||0)/100),k=el("button",{type:"button",className:"mbtn",textContent:"중도 종료 (킬피 정산)"});
+    k.onclick=async()=>{const ok=await caution({title:"배정서 중도 종료",okText:"중도 종료",rows:[["배정서",o.no+" · "+o.title],["작업자",who],["지금 단계",stageLab(o)],["정산 금액",won(pay)+" (보수 "+won(o.amount)+"의 "+(+o.stage||0)+"%)"]],
+        warn:["손님 취소 등으로 작업을 중간에 끝낼 때 써요. 종료하면 되돌릴 수 없고, 단계도 더 바꿀 수 없어요.","정산(프리랜서 지급)에 이미 올라간 미지급 건은 위 금액으로 바뀌어요."+(pay?"":" 0원이라 지급 취소로 표시돼요.")],check:"지금 단계가 맞는지 확인했어요."});
+      if(!ok)return;const {error}=await db.rpc("wo_set",{p_id:o.id,p_status:"stopped"});if(error)return alert(error.message);close();toast("중도 종료했어요 · 정산 "+won(pay));load()};acts.append(k)}
+  if(SIGNED.includes(o.status)&&(boss||mine)){
     if(o.pdf_path){const b=el("button",{type:"button",className:"mbtn p",textContent:"📄 보관된 PDF 열기"});b.onclick=()=>openPdf(o);acts.append(b)}
     const g=el("button",{type:"button",className:"mbtn",textContent:o.pdf_path?"PDF 다시 보관":"📄 PDF 보관하기"});g.onclick=async()=>{g.disabled=true;if(await archivePdf(o)){close();load()}else g.disabled=false};acts.append(g)}
   const pr=el("button",{type:"button",className:"mbtn",textContent:"🖨 인쇄"});pr.onclick=()=>printDoc(o);acts.append(pr);d.append(acts);
@@ -375,10 +431,20 @@ function drawEditor(){
   b.replaceChildren(wrap,el("div",{className:"wkbar"},[addp,note,save]));
 }
 const toast=t=>{try{window.RIFAPP&&RIFAPP.toast(t)}catch(_){}};
+/* 대표 화면: 파트너가 단계를 고르면 바로 반영해요 (단계 기록의 실시간 알림 → 목록 다시 읽기 · 스토어 주문에도 알림) */
+let liveCh=null;
+async function goLive(){if(liveCh)return;const {data:b}=await db.rpc("is_boss");if(!b)return;
+  try{liveCh=db.channel("wo-stage").on("postgres_changes",{event:"INSERT",schema:"public",table:"work_stage_log"},async p=>{const r=p.new||{};
+      if((r.by_email||"").toLowerCase()!==me())toast((r.who||"파트너")+" · "+(r.title||r.wo_no||"배정서")+" → "+(r.label||"단계")+" "+r.to_stage+"%");
+      try{window.dispatchEvent(new CustomEvent("rif:wostage",{detail:r}))}catch(_){}
+      relist()})
+    /* 파트너가 배정서에 동의 · 거절하면 바로 알려요 */
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"erp_feed"},p=>{const r=p.new||{};if(r.scope!=="boss")return;toast("📝 "+r.title);relist()}).subscribe()}catch(_){}}
+async function relist(){const {data}=await db.rpc("wo_list");if(data){orders=data;badge();if(pk&&view==="o"&&$("pk")&&!$("pk").hidden&&$("wkbody")&&!asWho&&!document.querySelector(".mod .wodoc"))drawOrders()}}
 function start(){if(started)return;started=true;
   const tb=document.querySelector('#tabs button[data-t="k"]');if(tb)tb.addEventListener("click",load);
   /* 로그인되면 받은 배정서 숫자(배지)를 먼저 채워요 */
-  const t=setInterval(async()=>{if(!me())return;clearInterval(t);const {data}=await db.rpc("wo_list");if(data){orders=data;badge()}},1500)}
+  const t=setInterval(async()=>{if(!me())return;clearInterval(t);const {data}=await db.rpc("wo_list");if(data){orders=data;badge()}goLive()},1500)}
 start();
 return {load};
 })();

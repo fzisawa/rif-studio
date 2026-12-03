@@ -120,10 +120,10 @@ function payouts(){const w=el("div");
   w.append(el("p",{className:"ehint",textContent:"작업비(세전)만 적으면 원천세 3.3%와 실지급액은 자동으로 계산돼요. 고객이 돈을 내면 '고객 입금 확인'을 누르세요. 지급일은 그다음 달 10일로 정해져요. 돈을 보낸 뒤 '지급 완료'를 누르면 장부에 외주비 지출이 자동으로 기록돼요. 작업자는 인트라넷 '정산' 탭에서 자기 것만 볼 수 있어요."}),
     el("div",{className:"ebar"},[add,imp,el("span",{className:"sp"}),flt]),el("div",{id:"erpform"}),list);return w}
 async function importWO(){const {data,error}=await db.rpc("wo_list");if(error)return alert("배정서를 불러오지 못했어요: "+error.message);
-  const have=new Set(PO.map(p=>p.work_order_id).filter(Boolean)),rows=(data||[]).filter(o=>(o.status==="accepted"||o.status==="done")&&!have.has(o.id));
+  const have=new Set(PO.map(p=>p.work_order_id).filter(Boolean)),gross=o=>o.status==="stopped"?Math.round((o.amount||0)*(+o.stage||0)/100):(o.amount||0),rows=(data||[]).filter(o=>["accepted","done","stopped"].includes(o.status)&&!have.has(o.id)&&gross(o)>0);
   if(!rows.length)return alert("가져올 배정서가 없어요.\n작업자가 '동의'한 배정서만 가져올 수 있어요. (이미 가져온 건 빼고)");
-  if(!confirm("동의한 작업 배정서 "+rows.length+"건을 지급 목록에 추가할까요?\n"+rows.slice(0,8).map(o=>"· "+name(o.assignee_email)+" — "+o.title+" "+won(o.amount)).join("\n")))return;
-  const ins=rows.map(o=>({worker_email:o.assignee_email,worker_name:name(o.assignee_email),title:(o.no?o.no+" ":"")+o.title,gross:o.amount||0,work_order_id:o.id}));
+  if(!confirm("동의한 작업 배정서 "+rows.length+"건을 지급 목록에 추가할까요?\n"+rows.slice(0,8).map(o=>"· "+name(o.assignee_email)+" — "+o.title+" "+won(gross(o))+(o.status==="stopped"?" (중도 종료 · 킬피 "+o.stage+"%)":"")).join("\n")))return;
+  const ins=rows.map(o=>({worker_email:o.assignee_email,worker_name:name(o.assignee_email),title:(o.no?o.no+" ":"")+o.title+(o.status==="stopped"?" (중도 종료 · 킬피 "+o.stage+"%)":""),gross:gross(o),memo:o.status==="stopped"?"중도 종료 · 킬피 "+o.stage+"%":"",work_order_id:o.id}));
   const {error:e2}=await db.from("erp_payouts").insert(ins);if(e2)return alert("가져오지 못했어요: "+e2.message);toast(rows.length+"건을 가져왔어요 ✓");load()}
 
 /* ── 장부 ── */
