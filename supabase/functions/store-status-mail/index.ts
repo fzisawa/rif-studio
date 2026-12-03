@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
     if (q.kind === "paid" && custom) {
       const ids = [...new Set(items.map((i) => (i as { id?: string }).id).filter(Boolean))] as string[];
       const { data: ps } = ids.length ? await sb.from("store_products").select("id,pack").in("id", ids) : { data: [] };
-      const ROLE: Record<string, string> = { song: "Music", mix: "Mix", art: "Illust", video: "Movie", direct: "Direction" };
+      const ROLE: Record<string, string> = { song: "Music", mix: "Mix & Mastering", art: "Illust", video: "Video Editing", direct: "Direction" };
       const ORDER = ["song", "mix", "art", "video", "direct"];
       const by: Record<string, string[]> = {};
       // deno-lint-ignore no-explicit-any
@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
           // deno-lint-ignore no-explicit-any
           let who = (part.who || []) as any[];
           if (part.opt) { const ch = it.opts?.[part.opt]; who = who.filter((w) => (w.val || w.name) === ch || w.name === ch || w.en === ch); }
-          for (const w of who) { const n = L === "ko" ? w.name : (w.en || w.name); (by[part.key] = by[part.key] || []); if (n && !by[part.key].includes(n)) by[part.key].push(n); }
+          for (const w of who) { const n = w.en || w.name; /* 크레딧은 모든 언어에서 영문 표기 */ (by[part.key] = by[part.key] || []); if (n && !by[part.key].includes(n)) by[part.key].push(n); }
         }
       }
       cred = ORDER.filter((k) => by[k]?.length).map((k) => `${ROLE[k]} : ${by[k].join(" / ")}`);
