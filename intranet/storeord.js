@@ -45,7 +45,7 @@ const css=`.sod .sumr{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.sod .
 .sod .sdg h4{margin:0 0 6px;font-size:13px;color:var(--mut)}.sod .sdg dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px}.sod .sdg dt{color:var(--mut)}.sod .sdg dd{margin:0;overflow-wrap:anywhere}
 .sod .pyl{margin:0;padding:0;list-style:none;font-size:13px}.sod .pyl li{padding:6px 0;border-bottom:1px dashed var(--ln)}.sod .pyf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.sod .pyf input,.sod .pyf select{min-width:0;width:auto;flex:1 1 110px}
 .sod .od{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--bad,#d64545) 14%,transparent);color:var(--bad,#d64545);white-space:nowrap}.sod .sumr span.hot{border-color:var(--ac);color:var(--ac)}
-.sod select.ost{font-size:12px;padding:4px 6px}.sod td.en,.sod td.sm{white-space:nowrap}.sod .pyf input,.sod .pyf select{padding:6px 10px;font-size:13px}`;
+.sod .ptl .pyf{margin-top:4px}.sod .ptf{min-width:70px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}.sod .pts{margin-top:8px;font-size:13px;line-height:1.6}.sod select.ost{font-size:12px;padding:4px 6px}.sod td.en,.sod td.sm{white-space:nowrap}.sod .pyf input,.sod .pyf select{padding:6px 10px;font-size:13px}`;
 function pane(){
   if(!$("sodcss"))document.head.append(el("style",{id:"sodcss",textContent:css}));
   const sel=(id,opts,title)=>el("select",{id,title},opts.map(([v,t])=>el("option",{value:v,textContent:t})));
@@ -61,7 +61,7 @@ function pane(){
 async function load(){
   if(!started){started=true;["sos","sor","sop"].forEach(i=>$(i).onchange=draw);$("soq").oninput=draw;$("sorf").onclick=load}
   $("soc").textContent="불러오는 중…";
-  const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at,deposit_requested_at").order("created_at",{ascending:false}).limit(500),
+  const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at,deposit_requested_at,parts").order("created_at",{ascending:false}).limit(500),
     db.from("store_payments").select("id,order_id,method,provider,status,amount,currency,krw_amount,ref,memo,created_by,created_at").order("created_at")]);
   const mq=await db.from("store_mail_queue").select("id,order_id,kind,created_at,sent_at,error").order("id");mails={};(mq.data||[]).forEach(m=>(mails[m.order_id]=mails[m.order_id]||[]).push(m));
   if(a.error){$("soc").textContent="주문을 불러오지 못했어요 (권한: 대표 · 경영지원부)";return}
@@ -131,10 +131,36 @@ function detail(o){
     if(!r)return;rq.disabled=true;
     const {error}=await db.rpc("store_request_deposit",{p_id:o.id,p_total:T,p_deposit:D,p_mail:r.mail});rq.disabled=false;if(error)return alert("요청하지 못했어요: "+error.message);try{window.RIFAPP&&RIFAPP.toast("착수금을 요청했어요 ✓")}catch(_){}load()};
   const depForm=el("div",{className:"pyf"},[el("span",{className:"note",textContent:"합계"}),tot,el("span",{className:"note",textContent:"착수금"}),dep,rq]);[tot,dep].forEach(x=>x.onclick=e=>e.stopPropagation());
+  /* 파트별 정산: 약관 제4조 — 파트마다 기준 금액 × 진행 단계(0·30·60·100%), 미착수 파트는 0% */
+  const partBox=(()=>{
+    const SG=[[0,"미착수 0%"],[30,"1단계 전달 30%"],[60,"2단계 전달 60%"],[100,"최종 전달 100%"]];
+    let P=(o.parts||[]).map(x=>({field:x.field,base:+x.base||0,stage:+x.stage||0}));
+    const rows=el("div",{className:"ptl"}),sum=el("div",{className:"pts"}),msg=el("span",{className:"note"});
+    const calc=()=>{const fee=P.reduce((t,x)=>t+Math.round(x.base*x.stage/100),0),base=P.reduce((t,x)=>t+x.base,0),paid=o.paid_amount||0,d=paid-fee;
+      sum.replaceChildren(...(P.length?[el("div",{textContent:"킬피 합계 "+won(fee)+" · 받은 금액 "+won(paid)}),
+        el("b",{textContent:d>0?"취소 시 환불 "+won(d):d<0?"취소 시 추가 청구 "+won(-d):"취소 시 환불 · 청구 없음"}),
+        ...(base!==(o.total||0)?[el("div",{className:"note",textContent:"기준 금액 합계("+won(base)+")가 주문 합계("+won(o.total)+")와 달라요."})]:[])]:[]))};
+    const draw=()=>{rows.replaceChildren(...P.map((x,i)=>{
+        const f=el("input",{value:x.field,placeholder:"파트",maxLength:40,style:"width:60px"}),b=el("input",{type:"number",min:0,step:1000,value:x.base,title:"기준 금액 (원)",style:"width:88px"}),
+          g=el("select",{},SG.map(([v,t])=>el("option",{value:v,textContent:t}))),fee=el("span",{className:"ptf"}),rm=el("button",{type:"button",className:"mbtn",textContent:"✕",title:"이 파트 지우기"});
+        g.value=x.stage;const up=()=>{x.field=f.value.trim();x.base=Math.max(0,parseInt(b.value)||0);x.stage=+g.value;fee.textContent=won(Math.round(x.base*x.stage/100));calc();msg.textContent="저장 전"};
+        [f,b,g].forEach(c=>{c.oninput=up;c.onchange=up;c.onclick=e=>e.stopPropagation()});rm.onclick=()=>{P.splice(i,1);draw();msg.textContent="저장 전"};
+        fee.textContent=won(Math.round(x.base*x.stage/100));return el("div",{className:"pyf"},[f,b,g,fee,rm])}));calc()};
+    const add=el("button",{type:"button",className:"mbtn",textContent:"+ 파트"}),ld=el("button",{type:"button",className:"mbtn",textContent:"단가표에서 불러오기"}),sv=el("button",{type:"button",className:"mbtn p",textContent:"저장"});
+    add.onclick=()=>{P.push({field:"",base:0,stage:0});draw();msg.textContent="저장 전"};
+    ld.onclick=async()=>{if(P.length&&!confirm("지금 적힌 파트를 단가표 금액으로 바꿀까요? 진행 단계는 미착수로 돌아가요."))return;ld.disabled=true;
+      const {data,error}=await db.rpc("store_parts_default",{p_id:o.id});ld.disabled=false;if(error)return alert("불러오지 못했어요: "+error.message);
+      if(!(data||[]).length)return alert("이 주문에는 단가표에 등록된 패키지가 없어요. '+ 파트'로 직접 적어 주세요.");P=data.map(x=>({field:x.field,base:+x.base||0,stage:0}));draw();msg.textContent="저장 전"};
+    sv.onclick=async()=>{if(P.some(x=>!x.field))return alert("파트 이름을 적어 주세요.");sv.disabled=true;
+      const {error}=await db.rpc("store_set_parts",{p_id:o.id,p_parts:P.length?P:null});sv.disabled=false;if(error)return alert("저장하지 못했어요: "+error.message);o.parts=P.length?P.map(x=>({...x})):null;msg.textContent="저장했어요"};
+    draw();
+    return el("div",{},[el("h4",{textContent:"파트별 정산 (취소 시 킬피)"}),rows,el("div",{className:"pyf"},[ld,add,sv,msg]),sum,
+      el("div",{className:"note",style:"margin-top:6px",textContent:"파트마다 기준 금액 × 단계 비율로 계산해요. 미착수 파트는 0원이에요. 기준 금액은 내부 배분액이라 손님에게는 그 주문 견적으로만 알려 주세요."})])})();
   const box=el("div",{className:"sdg"},[
     el("div",{},[el("h4",{textContent:"주문자 · 배송"}),dl([["이름",o.name],["이메일",o.email],["디스코드",o.discord],["전화",o.phone],["우편번호",o.zip],["주소",o.addr],["요청 사항",o.memo]])]),
     el("div",{},[el("h4",{textContent:"주문 정보"}),dl([["지역",fl+" "+rn+(o.country?" ("+o.country+")":"")],["화면 언어",{ko:"한국어",ja:"日本語",en:"English"}[o.lang]||""],["상품 금액",won(o.subtotal)],["배송비",o.ship?won(o.ship):"없음"],["합계",won(o.total)],["착수금",o.deposit?won(o.deposit)+(o.deposit_paid_at?" (확인 "+new Date(o.deposit_paid_at).toLocaleDateString("ko-KR")+")":""):""],["받은 금액",o.paid_amount?won(o.paid_amount):""],["지금 받을 금액",dueOf(o)?won(dueOf(o)):""],["관리 메모",o.admin_memo]])]),
     el("div",{},[el("h4",{textContent:"손님에게 간 메일"}),mailBox(o)]),
+    ...((o.items||[]).length?[partBox]:[]),
     el("div",{},[el("h4",{textContent:"결제 기록"}),list,...(["new","deposit"].includes(o.status)&&(o.items||[]).length?[el("h4",{textContent:"착수금 요청 (맞춤 제작)",style:"margin-top:10px"}),depForm]:[]),...(["new","deposit","shipped"].includes(o.status)?[el("h4",{textContent:"입금 확인",style:"margin-top:10px"}),form]:[])])]);
   box.onclick=e=>e.stopPropagation();
   return el("tr",{className:"d"},[el("td",{colSpan:8},[box])])}
