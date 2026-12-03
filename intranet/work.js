@@ -7,7 +7,7 @@ window.RIFWORK=(()=>{
 const $=id=>document.getElementById(id);
 const won=n=>n==null||n===""?"-":Number(n).toLocaleString("ko-KR")+"원";
 const wh=a=>{const t=Math.floor(a*0.03);return t+Math.floor(t*0.1)};
-const ST={offered:["동의 대기","wt"],accepted:["동의함 · 계약 성립","on"],declined:["거절","x"],cancelled:["취소","x"],done:["완료","x"]};
+const ST={offered:["결재 완료 · 동의 대기","wt"],accepted:["동의함 · 계약 성립","on"],declined:["거절","x"],cancelled:["취소","x"],done:["완료","x"]};
 const dt=s=>s?new Date(s).toLocaleString("ko-KR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
 let pk=null,orders=[],dir=[],view="o",edit=false,started=false,realBoss=false,asWho="";
 const me=()=>((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();
@@ -44,7 +44,7 @@ const css=`#pk .wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;mar
 .wof .calc{font-size:13px;color:var(--mut)}`;
 function shell(){
   if($("pk").dataset.ok)return;$("pk").dataset.ok=1;
-  document.head.append(el("style",{textContent:css}));
+  document.head.append(el("style",{textContent:css+DOCCSS}));
   const seg=el("div",{className:"seg"},[["o","📝 작업 배정서"],["p","📦 패키지 단가표"]].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.dataset.k=k;b.onclick=()=>{view=k;edit=false;draw()};return b}));
   $("pk").append(el("div",{className:"wkbar"},[seg,el("span",{className:"sp"}),el("button",{type:"button",className:"btn",id:"wknew",textContent:"＋ 작업 배정",hidden:true}),el("select",{id:"wkas",hidden:true,title:"크루 한 사람의 화면으로 보기 (보기만 해요)"}),el("button",{type:"button",className:"btn",id:"wkedit",textContent:"✎ 단가표 편집",hidden:true})]),
     el("p",{className:"wkhint",id:"wkhint"}),el("div",{id:"wkbody"}));
@@ -69,8 +69,8 @@ function draw(){
   $("wkas").hidden=!(realBoss&&view==="p");$("wkas").value=asWho;
   $("wknew").hidden=!(boss&&view==="o");$("wkedit").hidden=!(boss&&view==="p");$("wkedit").textContent=edit?"✕ 편집 취소":"✎ 단가표 편집";
   $("wkhint").textContent=view==="o"
-    ?(boss?"구두로 정한 작업을 '＋ 작업 배정'으로 올리면 작업자에게 배정서가 가요. 작업자가 내용을 확인하고 이름을 넣어 동의하면 그때 계약이 성립하고, 이후에는 내용을 바꿀 수 없어요. 조건을 바꾸려면 새 배정서를 보내 주세요."
-          :"대표와 이야기한 작업이 배정서로 올라와요. 내용(금액 · 마감 · 수정 횟수 · 공통 조건)을 확인하고 이름을 넣어 동의하면 서명한 계약서와 같은 효력이 생겨요. 다르면 동의하지 말고 '거절'하거나 대표에게 말해 주세요.")
+    ?(boss?"'＋ 작업 배정'에서 배정서를 쓰고 서명(직인)해 결재를 올리면 파트너에게 가요. 결재 뒤에는 내용을 바꿀 수 없어요. 파트너가 동의 항목에 체크하고 서명하면 약정이 성립하고, 양쪽 서명이 담긴 PDF가 자동으로 보관돼요 (📄 표시). 조건을 바꾸려면 새 배정서를 올려 주세요."
+          :"대표님이 결재한 작업 배정서가 올라와요. 내용(보수 · 마감 · 배분 · 킬피 · 공통 조건)을 확인하고, 동의 항목에 체크한 뒤 이름과 서명을 남기면 서명한 계약서와 같은 효력이 생겨요. 서명하면 PDF가 보관되고 언제든 내려받을 수 있어요. 다르면 '거절'하거나 대표님께 말해 주세요.")
     :"현재 게시된 패키지 단가표예요"+(pk&&pk.ver?" (게시 v"+pk.ver+" · "+dt(pk.published_at)+")":"")+". 게시할 때마다 버전 기록이 남아요. 실제 작업 조건은 작업 배정서에 동의할 때 확정돼요."+(boss?" 크루에게는 각자 맡은 항목과 금액만 보여요 (판매가 · 다른 사람 이름과 몫은 안 보여요). 오른쪽 위에서 크루 한 사람을 고르면 그 사람 화면을 그대로 볼 수 있어요.":asWho?" 지금은 '"+(($("wkas").selectedOptions[0]||{}).textContent||"").replace(/^👁 | 화면으로 보기$/g,"")+"' 님에게 보이는 화면이에요. 다른 사람 이름 · 판매가 · 다른 사람 몫은 보이지 않아요.":" 내가 맡는 항목과 내 몫만 보여요.");
   view==="o"?drawOrders():drawPlans();
 }
@@ -81,62 +81,238 @@ function drawOrders(){
   const tb=el("tbody");
   orders.forEach(o=>{const [t,c]=ST[o.status]||[o.status,""];
     const tr=el("tr",{className:"r"},[el("td",{className:"dt",textContent:o.no}),el("td",{className:"wd",textContent:o.title}),...(boss?[el("td",{textContent:(o.snapshot&&o.snapshot.assignee)||o.assignee_email})]:[]),
-      el("td",{textContent:won(o.amount)}),el("td",{textContent:o.due||"-"}),el("td",{},[el("span",{className:"stb "+c,textContent:t})]),el("td",{className:"dt",textContent:dt(o.accepted_at||o.created_at)})]);
+      el("td",{textContent:won(o.amount)}),el("td",{textContent:o.due||"-"}),el("td",{},[el("span",{className:"stb "+c,textContent:t+(o.pdf_path?" · 📄":"")})]),el("td",{className:"dt",textContent:dt(o.accepted_at||o.created_at)})]);
     tr.onclick=()=>openDoc(o);tb.append(tr)});
-  b.replaceChildren(el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["번호","작업",...(boss?["작업자"]:[]),"금액 (세전)","마감","상태","최근"].map(t=>el("th",{textContent:t})))]),tb])]));
+  b.replaceChildren(el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["번호","작업",...(boss?["작업자"]:[]),"보수","마감","상태","최근"].map(t=>el("th",{textContent:t})))]),tb])]));
 }
 function modal(){const mod=el("div",{className:"mod",role:"dialog"}),box=el("div",{className:"mbox wd",style:"max-width:640px;width:100%;max-height:92vh;overflow:auto"});
   const close=()=>{mod.remove();document.removeEventListener("keydown",esc)},esc=e=>{if(e.key==="Escape")close()};document.addEventListener("keydown",esc);
   const x=el("button",{type:"button",className:"mx",textContent:"×",ariaLabel:"닫기"});x.onclick=close;mod.onclick=e=>{if(e.target===mod)close()};
   box.append(x);mod.append(box);document.body.append(mod);return {box,close}}
-function docBody(o){const s=o.snapshot||{};
-  return [el("h2",{textContent:"작업 배정서"}),el("p",{className:"sub",textContent:s.no+" · "+s.company}),
-    el("dl",{},[["작업",s.title],["작업 내용 · 범위",s.scope||"-"],["작업자",s.assignee+" ("+s.assignee_email+")"],["금액 (세전)",won(s.amount)],["원천징수 3.3%",won(s.withholding)+" → 실지급 "+won(s.net)],["마감",s.due||"협의"],["기본 수정",(s.revisions??2)+"회"],["지급",s.pay_rule],...(s.plan_code?[["패키지",s.plan_code+(s.pkg_ver?" (단가표 v"+s.pkg_ver+")":"")]]:[]),...(s.memo?[["특약 · 메모",s.memo]]:[]),["발행",dt(s.issued_at)]]
-      .flatMap(([k,v])=>[el("dt",{textContent:k}),el("dd",{textContent:v})])),
-    el("div",{className:"terms",textContent:s.terms||""})]}
-function openDoc(o){
-  const {box,close}=modal(),boss=pk.boss,mine=o.assignee_email.toLowerCase()===me();
+/* ---------- 작업 배정서 v2: 대표 결재(전자서명·직인) → 파트너 동의(체크·전자서명) → PDF 자동 보관 ---------- */
+const E=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const okImg=s=>typeof s==="string"&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s);
+const LABS=["소리공방","붓끝공방","장면공방","연결공방","울림공방","꿈틀공방","이야기공방","기타"];
+const KILL={"소리공방":["데모(가이드) 전달 후","1차 결과물 전달 후"],"붓끝공방":["러프 전달 후","선화 전달 후"],"장면공방":["구성안(콘티) 전달 후","1차 편집본 전달 후"]};
+const killOf=lab=>KILL[lab]?[{stage:"착수 전",pct:0},{stage:KILL[lab][0],pct:30},{stage:KILL[lab][1],pct:60},{stage:"최종 전달 후",pct:100}]:[{stage:"착수 전",pct:0},{stage:"중간 결과물 전달 후",pct:50},{stage:"최종 전달 후",pct:100}];
+const CHECKS=["위 작업 내용 · 보수 · 일정과 공통 조건을 확인했으며, 파트너 약속서에 따라 작업합니다.","패키지 배분 비율(있는 경우)에 동의하며, 개별 단가와의 차액을 회사에 청구하지 않습니다.","공개 전에는 작업물을 SNS 등에 올리지 않고, 회사를 통해 만난 고객과 직접 거래하지 않습니다."];
+const PAYM=["3.3% 원천징수","세금계산서","현금영수증 (지출증빙)","계산서"];
+let stamp=undefined;
+async function getStamp(){if(stamp!==undefined)return stamp;const {data}=await db.rpc("asset_get",{p_key:"stamp_round"});stamp=okImg(data)?data:null;return stamp}
+const dtk=s=>s?new Date(s).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}):"";
+
+/* 서명 패드: 손가락 · 마우스로 그려요. 저장해 둔 서명을 불러오거나, 다음에도 쓰게 저장할 수 있어요. */
+function sigPad(){
+  const cv=el("canvas",{className:"sigcv"}),ctx=cv.getContext("2d");let drawn=false,down=false,last=null;
+  const fit=()=>{const w=Math.max(200,Math.min((cv.parentElement&&cv.parentElement.clientWidth)||460,520)),h=150,img=drawn?cv.toDataURL():null;cv.width=w*2;cv.height=h*2;cv.style.width=w+"px";cv.style.height=h+"px";ctx.setTransform(2,0,0,2,0,0);ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=2.6;ctx.strokeStyle="#1d1b26";if(img){const i=new Image();i.onload=()=>ctx.drawImage(i,0,0,w,h);i.src=img}};
+  const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+  cv.addEventListener("pointerdown",e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);down=true;last=pos(e);ctx.beginPath();ctx.arc(last[0],last[1],1.2,0,7);ctx.fillStyle="#1d1b26";ctx.fill();drawn=true;hint.hidden=true});
+  cv.addEventListener("pointermove",e=>{if(!down)return;e.preventDefault();const p=pos(e);ctx.beginPath();ctx.moveTo(last[0],last[1]);ctx.lineTo(p[0],p[1]);ctx.stroke();last=p});
+  ["pointerup","pointercancel","pointerleave"].forEach(t=>cv.addEventListener(t,()=>{down=false}));
+  const hint=el("span",{className:"sighint",textContent:"여기에 서명해 주세요"});
+  const clr=el("button",{type:"button",className:"mbtn",textContent:"지우기"});clr.onclick=()=>{ctx.clearRect(0,0,cv.width,cv.height);drawn=false;hint.hidden=false};
+  const load=el("button",{type:"button",className:"mbtn",textContent:"저장한 서명 불러오기"});
+  load.onclick=async()=>{const {data}=await db.rpc("sig_get");if(!okImg(data))return alert("저장한 서명이 없어요. 한 번 그린 뒤 '다음에도 이 서명 쓰기'를 켜고 서명하면 저장돼요.");
+    const i=new Image();i.onload=()=>{clr.onclick();const w=cv.width/2,h=cv.height/2,k=Math.min(w/i.width,h/i.height,1);ctx.drawImage(i,(w-i.width*k)/2,(h-i.height*k)/2,i.width*k,i.height*k);drawn=true;hint.hidden=true};i.src=data};
+  const keep=el("input",{type:"checkbox"});
+  const box=el("div",{className:"sigbox"},[el("div",{className:"sigwrap"},[cv,hint]),el("div",{className:"sigtools"},[clr,load,el("label",{className:"sigkeep"},[keep," 다음에도 이 서명 쓰기"])])]);
+  requestAnimationFrame(fit);addEventListener("resize",()=>{if(cv.isConnected)fit()});
+  /* 빈 여백을 잘라 낸 PNG로 내보내요 */
+  const png=()=>{if(!drawn)return null;const W=cv.width,H=cv.height,d=ctx.getImageData(0,0,W,H).data;let x0=W,y0=H,x1=0,y1=0;
+    for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){if(d[(y*W+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+    if(x1<=x0||y1<=y0)return null;const p=12,c=document.createElement("canvas");x0=Math.max(0,x0-p);y0=Math.max(0,y0-p);x1=Math.min(W,x1+p);y1=Math.min(H,y1+p);
+    const k=Math.min(1,600/(x1-x0));c.width=Math.round((x1-x0)*k);c.height=Math.round((y1-y0)*k);c.getContext("2d").drawImage(cv,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);return c.toDataURL("image/png")};
+  return {box,png,keep:()=>keep.checked}}
+
+/* 배정서 본문(화면 · PDF 공용) — 모든 값은 이스케이프해서 넣어요 */
+function docHTML(o,st){const s=o.snapshot||{},v2=s.v===2;
+  const row=(k,v)=>`<tr><th>${E(k)}</th><td>${v}</td></tr>`,tx=v=>E(v||"-").replace(/\n/g,"<br>");
+  const usage=s.usage&&s.usage.type?E(s.usage.type)+(s.usage.extra?" (추가 대금 "+E(won(s.usage.extra))+")":""):"기본 (영상 · 방송 · SNS · 홍보)";
+  const src=s.source&&s.source.type==="제공"?"제공 (추가 대금 "+E(won(s.source.extra||0))+")":"제공하지 않음 (파트너 소유)";
+  const split=(s.split||[]).length?`<h3>패키지 배분</h3><table class="g"><tr><th>역할</th><th>담당</th><th>비율</th><th>금액</th></tr>${s.split.map(r=>`<tr><td>${E(r.role)}</td><td>${E(r.who)}</td><td>${E(r.pct)}%</td><td>${E(won(s.price?Math.round(s.price*r.pct/100):null))}</td></tr>`).join("")}<tr class="sum"><td>합계</td><td></td><td>100%</td><td>${E(won(s.price))}</td></tr></table>`:"";
+  const kill=(s.kill||[]).length?`<h3>5. 취소 정산 (킬피)</h3><table class="g"><tr>${s.kill.map(k=>`<th>${E(k.stage)}</th>`).join("")}</tr><tr>${s.kill.map(k=>`<td>${E(k.pct)}%</td>`).join("")}</tr></table>`:"";
+  const acc=o.status==="accepted"||o.status==="done";
+  const checks=(s.checks||[]).map((c,i)=>`<li><span class="ck">${acc&&o.accept_checks&&o.accept_checks[i]===true?"☑":"☐"}</span>${E(c)}</li>`).join("");
+  const bossSig=okImg(s.boss_sig)?`<img class="sg" src="${s.boss_sig}" alt="">`:"",stp=s.stamp&&st?`<img class="stp" src="${st}" alt="">`:"";
+  const pSig=acc&&okImg(o.accept_sig)?`<img class="sg" src="${o.accept_sig}" alt="">`:"";
+  return `<div class="wo2"><div class="hd"><img src="../img/logo-mark-dark.png" alt=""><b>RIF STUDIO</b><span>${E(s.no)}</span></div>
+  <div class="pill">WORK ORDER · PARTNER CONSENT</div><h1><span>작업 배정서</span> &amp; 동의서</h1>
+  <p class="lead">이 배정서는 회사와 파트너가 맺은 파트너 약속서의 일부이며, 파트너가 동의하면 이 작업에 대해 효력이 생깁니다.</p>
+  <h3>1. 작업 정보</h3><table>${row("배정 번호",E(s.no))}${row("공방",E(s.lab||"-"))}${row("작업",E(s.title))}${row("작업 내용 · 범위",tx(s.scope))}${row("파트너",E(s.assignee)+" · "+E(s.assignee_email))}${s.plan_code?row("패키지",E(s.plan_code)):""}</table>
+  <h3>2. 보수</h3><table>${v2&&s.price!=null?row("판매가",E(won(s.price))+" · 회사 수수료 "+E(s.fee_pct)+"%"):""}${row("파트너 보수",E(won(s.amount))+(v2?" (부가세 포함)":" (세전)"))}${s.withholding?row("원천징수 3.3%",E(won(s.withholding))+" → 실지급 "+E(won(s.net))):""}${row("지급",E(s.pay_rule))}</table>${split}
+  <h3>3. 일정 · 납품</h3><table>${row("마감일",E(s.due||"협의"))}${row("기본 수정",E((s.revisions??2)+"회"))}${v2?row("납품 파일",tx(s.deliver))+row("원본 파일",src):""}</table>
+  ${v2?`<h3>4. 권리 · 크레딧</h3><table>${row("이용 범위",usage)}${row("크레딧 표기",tx(s.credit))}${row("비공개 요청",s.private?"있음 (포트폴리오 사용 불가)":"없음 (공개 후 포트폴리오 사용 가능)")}</table>${kill}`:""}
+  ${s.memo?`<h3>특약 · 메모</h3><p class="memo">${tx(s.memo)}</p>`:""}
+  <h3>${v2?"6":"4"}. 공통 조건 <small>(${E(s.terms_ver)})</small></h3><div class="terms">${tx(s.terms)}</div>
+  ${checks?`<h3>7. 동의 항목</h3><ul class="cks">${checks}</ul>`:""}
+  <table class="sigt"><tr><th></th><th>회사 (결재)</th><th>파트너 (동의)</th></tr>
+  <tr><th>이름</th><td>리후 스튜디오 대표 ${E(s.boss_name||"")}</td><td>${acc?E(o.accept_name):""}</td></tr>
+  <tr class="sr"><th>서명</th><td><div class="sbox">${bossSig}${stp}</div></td><td><div class="sbox">${pSig||(o.status==="offered"?'<span class="wait">동의 대기</span>':"")}</div></td></tr>
+  <tr><th>시각</th><td>${E(dtk(o.boss_signed_at||s.issued_at))}</td><td>${acc?E(dtk(o.accepted_at)):""}</td></tr></table>
+  <div class="rec">내용 지문(sha256) ${E(o.sha)}${o.final_sha?`<br>서명 완료 지문 ${E(o.final_sha)}`:""}${acc&&o.accept_ua?`<br>동의 기기 ${E(o.accept_ua)}`:""}<br>리후 스튜디오(RIF STUDIO) · 사업자등록번호 698-32-01786 · 경기도 성남시 분당구 판교역로 136, B1030호 가21호</div></div>`}
+const DOCCSS=`.wo2{font-family:Pretendard Variable,Pretendard,"Noto Sans KR",sans-serif;color:#1d1b26;font-size:13px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.wo2 .hd{display:flex;align-items:center;gap:8px;border-bottom:2px solid #6b4fbb;padding-bottom:8px}.wo2 .hd img{height:30px}.wo2 .hd b{letter-spacing:.14em;font-size:13px}.wo2 .hd span{margin-left:auto;color:#888;font-size:12px}
+.wo2 .pill{width:max-content;margin:14px auto 4px;padding:2px 14px;border-radius:99px;background:#f3f0fa;color:#6b4fbb;font-weight:800;font-size:10.5px;letter-spacing:.18em}
+.wo2 h1{text-align:center;font-size:22px;margin:2px 0 4px}.wo2 h1 span{color:#6b4fbb}.wo2 .lead{text-align:center;color:#666;font-size:12px;margin:0 0 10px}
+.wo2 h3{color:#6b4fbb;font-size:13.5px;margin:14px 0 5px;text-align:left}.wo2 h3 small{color:#999;font-weight:400}
+.wo2 table{width:100%;border-collapse:collapse;table-layout:fixed}.wo2 th,.wo2 td{border:1px solid #d9d2ee;padding:6px 9px;text-align:left;vertical-align:top}
+.wo2 th{background:#f3f0fa;color:#4b3a85;font-weight:600;width:24%}.wo2 table.g th,.wo2 table.g td{text-align:center;width:auto}.wo2 tr.sum td{font-weight:700;background:#faf9fd}
+.wo2 .terms{white-space:normal;font-size:11.5px;color:#444;background:#faf9fd;border:1px solid #e6e1f3;border-radius:8px;padding:9px 12px}
+.wo2 .memo{margin:0;padding:8px 12px;border:1px solid #e6e1f3;border-radius:8px}
+.wo2 .cks{list-style:none;padding:0;margin:0}.wo2 .cks li{display:flex;gap:6px;margin:3px 0;padding:0;border:0;text-align:left}.wo2 .ck{color:#6b4fbb;font-size:15px;line-height:1.3}
+.wo2 .sigt{margin-top:14px}.wo2 .sigt th:first-child{width:12%}.wo2 .sigt tr:first-child th{text-align:center}.wo2 .sr td{height:92px}
+.wo2 .sbox{position:relative;height:86px;display:flex;align-items:center;justify-content:center}.wo2 .sg{max-height:78px;max-width:88%;position:relative;z-index:1}
+.wo2 .stp{position:absolute;right:6%;top:50%;transform:translateY(-50%);height:80px;opacity:.88;z-index:2;mix-blend-mode:multiply}.wo2 .wait{color:#b8741a;font-weight:700}
+.wo2 .rec{margin-top:10px;font-size:10.5px;color:#888;line-height:1.5;word-break:break-all}
+.sigbox{display:grid;gap:8px}.sigwrap{position:relative;border:2px dashed var(--ln2,#ccc);border-radius:12px;background:#fff;overflow:hidden;touch-action:none}
+.sigcv{display:block;touch-action:none;cursor:crosshair}.sighint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;pointer-events:none;font-size:14px}
+.sigtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sigkeep,.wof label.sigkeep{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--fg)}
+.wof fieldset{border:1px solid var(--ln);border-radius:12px;padding:10px 12px;display:grid;gap:10px;margin:0;min-width:0}.wof input,.wof select,.wof textarea{min-width:0;max-width:100%;box-sizing:border-box}.wof label{min-width:0}.sign .sigbox,.wof .sigbox{min-width:0}.wof legend{font-weight:700;font-size:13px;padding:0 6px;color:var(--fg)}
+.wof .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.wof .spl{display:grid;grid-template-columns:1.2fr 1.2fr 80px 1fr 36px;gap:6px;align-items:center;font-size:13px}
+.wof .spl input{min-width:0}.wof .ok{color:#1f7a4f;font-weight:700}.wof .bad{color:#c0392b;font-weight:700}.wof .kl{display:flex;flex-wrap:wrap;gap:8px}.wof .kl label{display:flex;gap:4px;align-items:center}.wof .kl input{width:64px}
+@media(max-width:640px){.wof .row3{grid-template-columns:1fr 1fr}.wof .spl{grid-template-columns:1fr 1fr 64px;}.wof .spl .am{grid-column:1/3}}`;
+
+function docBody(o){return [el("div",{className:"wodoc2",innerHTML:docHTML(o,stamp)})]}
+
+/* PDF: 배정서를 A4로 그려 PDF로 만들고, 비공개 저장소(work-orders)에 보관해요 */
+const loadJs=src=>new Promise((ok,no)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=el("script",{src});s.onload=ok;s.onerror=()=>no(new Error("load "+src));document.head.append(s)});
+async function makePdf(o){
+  await loadJs("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");await loadJs("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
+  const st=await getStamp(),W=794,P=Math.round(W*297/210),M=40;
+  const host=el("div",{style:"position:fixed;left:-10000px;top:0;width:"+W+"px;background:#fff;padding:"+M+"px "+M+"px;box-sizing:border-box"});
+  host.innerHTML=docHTML(o,st);document.body.append(host);
+  await Promise.all([...host.querySelectorAll("img")].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));try{await document.fonts.ready}catch(_){}
+  /* 줄 · 문단이 페이지 경계(아래 여백)에 걸리면 다음 페이지 위 여백 뒤로 밀어요. 표는 그 줄부터 새 표로 나눠요 */
+  const top0=()=>host.getBoundingClientRect().top;
+  for(const n of host.querySelectorAll("h3,tr,li,.rec,.terms,.memo,.lead,.cks")){
+    const r=n.getBoundingClientRect(),t=r.top-top0(),b=r.bottom-top0(),kk=Math.floor(t/P)+1,end=kk*P-M,start=(kk-1)*P+M;
+    let to=null;if(kk>1&&t<start)to=start;else if(b>end&&r.height<P*0.6)to=kk*P+M;if(to==null)continue;
+    const pad=to-t,sp=el("div",{style:"height:"+pad+"px"});
+    if(n.tagName==="TR"){const sec=n.parentElement,tbl=n.closest("table");if(sec.firstElementChild===n&&tbl.firstElementChild===sec){tbl.before(sp)}
+      else{const nt=tbl.cloneNode(false),ns=sec.cloneNode(false);nt.append(ns);let x=n;while(x){const nx=x.nextElementSibling;ns.append(x);x=nx}
+        let ss=sec.nextElementSibling;while(ss){const nx=ss.nextElementSibling;nt.append(ss);ss=nx}tbl.after(sp,nt)}}
+    else n.before(sp);
+    /* 제목이 페이지 끝에 홀로 남지 않게: 바로 앞이 h3면 같이 넘겨요 */
+    const pv=sp.previousElementSibling;if(pv&&pv.tagName==="H3"){sp.after(pv)}}
+  const cvs=await html2canvas(host,{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});host.remove();
+  const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:"pt",format:"a4",compress:true}),pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();
+  const sliceH=Math.round(cvs.width*297/210),pages=Math.max(1,Math.ceil(cvs.height/sliceH-0.02));
+  for(let i=0;i<pages;i++){const c=document.createElement("canvas");c.width=cvs.width;c.height=sliceH;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(cvs,0,i*sliceH,cvs.width,Math.min(sliceH,cvs.height-i*sliceH),0,0,cvs.width,Math.min(sliceH,cvs.height-i*sliceH));
+    if(i)pdf.addPage();pdf.addImage(c.toDataURL("image/jpeg",0.92),"JPEG",0,0,pw,ph);pdf.setFontSize(7);pdf.setTextColor(150);pdf.text((i+1)+" / "+pages,pw/2,ph-12,{align:"center"})}
+  pdf.setProperties({title:(o.no||"")+" 작업 배정서",subject:"RIF STUDIO work order",creator:"RIF STUDIO Intranet"});
+  return pdf.output("blob")}
+async function archivePdf(o,quiet){
+  try{if(!quiet)toast("PDF를 만들어 보관하는 중이에요…");const blob=await makePdf(o);
+    const {error}=await db.storage.from("work-orders").upload(o.no+".pdf",blob,{contentType:"application/pdf",upsert:true});if(error)throw error;
+    const r=await db.rpc("wo_pdf_set",{p_id:o.id});if(r.error)throw r.error;toast("서명한 배정서 PDF를 보관했어요 ✓");return true}
+  catch(e){console.error(e);alert("PDF를 보관하지 못했어요: "+(e.message||e)+"\n배정서를 다시 열고 'PDF 보관하기'를 눌러 주세요.");return false}}
+async function openPdf(o){const {data,error}=await db.storage.from("work-orders").createSignedUrl(o.pdf_path||o.no+".pdf",600,{download:o.no+"_작업배정서.pdf"});if(error)return alert("PDF를 열지 못했어요: "+error.message);open(data.signedUrl,"_blank")}
+
+async function openDoc(o){
+  await getStamp();
+  const {box,close}=modal(),boss=pk.boss,mine=o.assignee_email.toLowerCase()===me(),s=o.snapshot||{},v2=s.v===2;
   const d=el("div",{className:"wodoc"},docBody(o));box.append(d);
-  if(o.status==="accepted"||o.status==="done")d.append(el("div",{className:"rec"},[el("b",{textContent:"✓ 동의 기록 (계약 성립)"}),el("div",{textContent:"동의한 사람: "+o.accept_name+" · "+o.assignee_email}),el("div",{textContent:"동의 시각: "+dt(o.accepted_at)}),el("div",{textContent:"내용 지문(sha256): "+(o.sha||"").slice(0,16)+"…"}),...(o.done_at?[el("div",{textContent:"완료 처리: "+dt(o.done_at)})]:[])]));
   if(o.status==="declined")d.append(el("p",{className:"note",textContent:"거절함"+(o.decline_reason?" — "+o.decline_reason:"")}));
   const acts=el("div",{className:"acts"});
   if(mine&&o.status==="offered"){
-    const ck=el("input",{type:"checkbox"}),nm=el("input",{placeholder:"본인 이름 (실명)",maxLength:60,autocomplete:"off"}),ok=el("button",{type:"button",className:"btn",textContent:"동의하고 서명하기",disabled:true});
-    const upd=()=>{ok.disabled=!(ck.checked&&nm.value.trim().length>=2)};ck.onchange=upd;nm.oninput=upd;
-    ok.onclick=async()=>{if(!confirm("이 배정서 내용에 동의할까요?\n동의하면 계약이 성립하고, 내용을 바꿀 수 없어요."))return;ok.disabled=true;
-      const {error}=await db.rpc("wo_accept",{p_id:o.id,p_name:nm.value.trim(),p_ua:navigator.userAgent});
-      if(error){ok.disabled=false;return alert("동의하지 못했어요: "+error.message)}close();toast("동의했어요 · 계약이 성립했어요 ✓");load()};
-    const no=el("button",{type:"button",className:"btn",style:"background:transparent;color:var(--fg);border:1px solid var(--ln2)",textContent:"거절"});
-    no.onclick=async()=>{const r=prompt("거절 이유를 적어 주세요 (선택)");if(r===null)return;const {error}=await db.rpc("wo_decline",{p_id:o.id,p_reason:r});if(error)return alert(error.message);close();load()};
-    d.append(el("div",{className:"sign"},[el("label",{},[ck,el("span",{textContent:"위 작업 내용과 공통 조건을 모두 읽었고, 이 배정서에 동의합니다. 로그인한 상태에서 이름을 입력하고 동의하는 것을 전자서명으로 인정합니다."})]),nm,el("div",{className:"acts",style:"margin:0"},[ok,no])]));
+    if(v2){
+      const cks=(s.checks||[]).map(t=>el("input",{type:"checkbox"})),nm=el("input",{placeholder:"본인 이름 (실명)",maxLength:60,autocomplete:"name"}),pad=sigPad();
+      const ok=el("button",{type:"button",className:"btn",textContent:"동의하고 서명하기"});
+      const no=el("button",{type:"button",className:"btn",style:"background:transparent;color:var(--fg);border:1px solid var(--ln2)",textContent:"거절"});
+      ok.onclick=async()=>{if(!cks.every(c=>c.checked))return alert("동의 항목을 모두 체크해 주세요.");if(nm.value.trim().length<2)return alert("이름을 적어 주세요.");const sig=pad.png();if(!sig)return alert("서명을 그려 주세요.");
+        if(!confirm("이 배정서에 동의하고 서명할까요?\n서명하면 약정이 성립하고, 내용을 바꿀 수 없어요."))return;ok.disabled=true;
+        const {data,error}=await db.rpc("wo_accept2",{p_id:o.id,p_name:nm.value.trim(),p_sig:sig,p_checks:cks.map(()=>true),p_ua:navigator.userAgent});
+        if(error){ok.disabled=false;return alert("동의하지 못했어요: "+error.message)}
+        if(pad.keep())db.rpc("sig_set",{p_sig:sig});close();toast("동의했어요 · 약정이 성립했어요 ✓");await archivePdf(data);load()};
+      no.onclick=async()=>{const r=prompt("거절 이유를 적어 주세요 (선택)");if(r===null)return;const {error}=await db.rpc("wo_decline",{p_id:o.id,p_reason:r});if(error)return alert(error.message);close();load()};
+      d.append(el("div",{className:"sign"},[el("b",{textContent:"✍ 동의 · 서명"}),...(s.checks||[]).map((t,i)=>el("label",{},[cks[i],el("span",{textContent:t})])),
+        el("p",{className:"note",style:"margin:0",textContent:"로그인한 상태에서 이름을 적고 서명해 동의하면 전자서명으로 인정돼요. 동의 시각 · 서명 · 기기 정보가 함께 보관돼요."}),nm,pad.box,el("div",{className:"acts",style:"margin:0"},[ok,no])]));
+    }else{
+      const ck=el("input",{type:"checkbox"}),nm=el("input",{placeholder:"본인 이름 (실명)",maxLength:60,autocomplete:"off"}),ok=el("button",{type:"button",className:"btn",textContent:"동의하고 서명하기",disabled:true});
+      const upd=()=>{ok.disabled=!(ck.checked&&nm.value.trim().length>=2)};ck.onchange=upd;nm.oninput=upd;
+      ok.onclick=async()=>{if(!confirm("이 배정서 내용에 동의할까요?"))return;ok.disabled=true;const {error}=await db.rpc("wo_accept",{p_id:o.id,p_name:nm.value.trim(),p_ua:navigator.userAgent});if(error){ok.disabled=false;return alert("동의하지 못했어요: "+error.message)}close();toast("동의했어요 ✓");load()};
+      d.append(el("div",{className:"sign"},[el("label",{},[ck,el("span",{textContent:"위 작업 내용과 공통 조건을 모두 읽었고, 이 배정서에 동의합니다."})]),nm,el("div",{className:"acts",style:"margin:0"},[ok])]));
+    }
   }
   if(boss&&o.status==="offered"){const c=el("button",{type:"button",className:"mbtn",textContent:"배정 취소"});c.onclick=async()=>{if(!confirm("이 배정서를 취소할까요? (동의 전이라 취소할 수 있어요)"))return;const {error}=await db.rpc("wo_set",{p_id:o.id,p_status:"cancelled"});if(error)return alert(error.message);close();load()};acts.append(c)}
   if(boss&&o.status==="accepted"){const c=el("button",{type:"button",className:"mbtn p",textContent:"✓ 납품 완료 처리"});c.onclick=async()=>{if(!confirm("납품을 승인하고 완료로 바꿀까요? 정산 대상이 돼요."))return;const {error}=await db.rpc("wo_set",{p_id:o.id,p_status:"done"});if(error)return alert(error.message);close();load()};acts.append(c)}
-  const pr=el("button",{type:"button",className:"mbtn",textContent:"🖨 인쇄 · PDF 저장"});pr.onclick=()=>printDoc(o);acts.append(pr);d.append(acts);
+  if((o.status==="accepted"||o.status==="done")&&(boss||mine)){
+    if(o.pdf_path){const b=el("button",{type:"button",className:"mbtn p",textContent:"📄 보관된 PDF 열기"});b.onclick=()=>openPdf(o);acts.append(b)}
+    const g=el("button",{type:"button",className:"mbtn",textContent:o.pdf_path?"PDF 다시 보관":"📄 PDF 보관하기"});g.onclick=async()=>{g.disabled=true;if(await archivePdf(o)){close();load()}else g.disabled=false};acts.append(g)}
+  const pr=el("button",{type:"button",className:"mbtn",textContent:"🖨 인쇄"});pr.onclick=()=>printDoc(o);acts.append(pr);d.append(acts);
 }
-function printDoc(o){const w=open("","_blank");if(!w)return alert("팝업이 막혀 있어요.");const s=o.snapshot||{},e=t=>String(t??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-  const rows=[["작업",s.title],["작업 내용 · 범위",s.scope||"-"],["작업자",s.assignee+" ("+s.assignee_email+")"],["금액 (세전)",won(s.amount)],["원천징수 3.3%",won(s.withholding)+" → 실지급 "+won(s.net)],["마감",s.due||"협의"],["기본 수정",(s.revisions??2)+"회"],["지급",s.pay_rule],...(s.memo?[["특약 · 메모",s.memo]]:[]),["발행",dt(s.issued_at)]];
-  const rec=o.accepted_at?`<div class="rec"><b>동의 기록 (전자서명)</b><br>동의한 사람: ${e(o.accept_name)} (${e(o.assignee_email)})<br>동의 시각: ${e(dt(o.accepted_at))}<br>내용 지문(sha256): ${e(o.sha)}</div>`:`<div class="rec">상태: ${e((ST[o.status]||[o.status])[0])}</div>`;
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>${e(s.no)} 작업 배정서</title><style>body{font-family:'Noto Sans KR',sans-serif;margin:18mm;font-size:10.5pt;line-height:1.6;color:#111}h1{text-align:center;letter-spacing:4px;font-size:18pt;margin:0}.sub{text-align:center;color:#555;margin:2px 0 14px}table{width:100%;border-collapse:collapse}td{border:1px solid #555;padding:6px 10px;vertical-align:top;white-space:pre-wrap}td.l{width:26%;background:#f2f2f2;font-weight:700}.terms{white-space:pre-wrap;font-size:9pt;border:1px solid #999;padding:10px;margin:12px 0}.rec{border:2px solid #333;padding:10px;font-size:9.5pt;word-break:break-all}</style>
-  <h1>작업 배정서</h1><p class="sub">${e(s.no)} · ${e(s.company)}</p><table>${rows.map(([k,v])=>`<tr><td class="l">${e(k)}</td><td>${e(v)}</td></tr>`).join("")}</table><div class="terms">${e(s.terms)}</div>${rec}<script>onload=()=>print()<\/script>`);w.document.close()}
+function printDoc(o){const w=open("","_blank");if(!w)return alert("팝업이 막혀 있어요.");
+  w.document.write(`<!doctype html><meta charset="utf-8"><base href="${E(location.href)}"><title>${E(o.no)} 작업 배정서</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"><style>@page{size:A4;margin:12mm}body{margin:0}${DOCCSS}.wo2 tr,.wo2 li{break-inside:avoid}</style>${docHTML(o,stamp)}<script>onload=()=>setTimeout(()=>print(),400)<\/script>`);w.document.close()}
+
 async function offerForm(){
   if(!dir.length){const {data}=await db.rpc("staff_directory");dir=(data||[]).filter(r=>r.email);}
-  const {box,close}=modal(),f=el("div",{className:"wof"});box.append(el("h2",{textContent:"＋ 작업 배정"}),el("p",{className:"note",textContent:"구두로 정한 내용을 그대로 적어 주세요. 보내면 작업자에게 배정서가 가고, 작업자가 동의하면 계약이 성립해요."}),f);
+  const st=await getStamp();
+  const {box,close}=modal(),f=el("div",{className:"wof"});box.style.maxWidth="760px";
+  box.append(el("h2",{textContent:"＋ 작업 배정서 작성 · 결재"}),el("p",{className:"note",textContent:"내용을 채우고 아래에 서명해 결재를 올리면 파트너에게 배정서가 가요. 결재를 올린 뒤에는 대표님도 내용을 바꿀 수 없어요. 파트너가 동의 · 서명하면 양쪽 서명이 담긴 PDF가 자동으로 보관돼요."}),f);
   const plans=(pk.plans||[]).filter(p=>p.active);
+  const inp=(p={})=>el("input",p),num=(p={})=>el("input",Object.assign({type:"number",min:0,inputMode:"numeric"},p));
+  const lab=el("select",{},LABS.map(t=>el("option",{value:t,textContent:t})));
   const ln=el("select",{},[el("option",{value:"",textContent:"직접 입력 (패키지 아님)"}),...plans.flatMap(p=>p.lines.map((l,i)=>el("option",{value:p.code+"|"+i,textContent:p.name+" · "+l.field+" · "+l.who+" · "+won(l.amount)})))]);
-  const who=el("select",{},[el("option",{value:"",textContent:"작업자 선택"}),...dir.map(r=>el("option",{value:r.email.toLowerCase(),textContent:(r.nickname||r.name)+" · "+(r.team||"")+" ("+r.email+")"}))]);
-  const ti=el("input",{maxLength:120,placeholder:"예: ○○님 커버곡 믹싱 (STANDARD 패키지)"}),sc=el("textarea",{rows:4,maxLength:2000,placeholder:"작업 내용 · 범위 · 납품 형식 (예: inst 멀티트랙 믹스·마스터, WAV 48k/24bit)"});
-  const am=el("input",{type:"number",min:0,step:1000,placeholder:"세전 금액 (원)"}),du=el("input",{type:"date"}),rv=el("input",{type:"number",min:0,max:20,value:2}),mm=el("textarea",{rows:2,maxLength:1000,placeholder:"특약 · 메모 (선택, 예: 저작권 양도 포함 / 크레딧 표기)"});
-  const calc=el("div",{className:"calc"});const upc=()=>{const a=Math.round(Number(am.value)||0);calc.textContent=a?"3.3% 원천징수 "+won(wh(a))+" → 실지급 "+won(a-wh(a)):""};am.oninput=upc;
-  ln.onchange=()=>{if(!ln.value)return;const [c,i]=ln.value.split("|"),p=plans.find(x=>x.code===c),l=p.lines[+i];ti.value=p.name+" 패키지 · "+l.field+" — "+l.item;am.value=l.amount;if(l.assignee_email)who.value=l.assignee_email;upc()};
-  const go=el("button",{type:"button",className:"btn",textContent:"배정서 보내기"});
-  go.onclick=async()=>{const a=Math.round(Number(am.value)||0);if(!who.value)return alert("작업자를 골라 주세요.");if(!ti.value.trim())return alert("작업 이름을 적어 주세요.");if(a<=0)return alert("금액을 넣어 주세요.");
-    if(!confirm(who.selectedOptions[0].textContent+"\n"+ti.value+"\n"+won(a)+" (세전)\n\n이 내용으로 배정서를 보낼까요?"))return;go.disabled=true;
-    const {error}=await db.rpc("wo_offer",{p_title:ti.value.trim(),p_scope:sc.value,p_assignee:who.value,p_amount:a,p_due:du.value||null,p_revisions:Math.round(Number(rv.value)||0),p_plan_code:ln.value?ln.value.split("|")[0]:null,p_memo:mm.value});
-    go.disabled=false;if(error)return alert("보내지 못했어요: "+error.message);close();toast("배정서를 보냈어요 ✓");load()};
-  f.append(el("label",{},["패키지 항목에서 불러오기",ln]),el("label",{},["작업자",who]),el("label",{},["작업 이름",ti]),el("label",{},["작업 내용 · 범위",sc]),
-    el("div",{className:"row2"},[el("label",{},["금액 (세전, 원)",am]),el("label",{},["마감일",du])]),el("label",{},["기본 수정 횟수",rv]),el("label",{},["특약 · 메모",mm]),calc,go);
+  const who=el("select",{},[el("option",{value:"",textContent:"파트너 선택"}),...dir.map(r=>el("option",{value:r.email.toLowerCase(),textContent:(r.nickname||r.name)+" · "+(r.team||"")+" ("+r.email+")"}))]);
+  const ti=inp({maxLength:120,placeholder:"예: ○○님 커버곡 믹싱 (STANDARD 패키지)"}),sc=el("textarea",{rows:3,maxLength:2000,placeholder:"작업 내용 · 범위"});
+  const pr=num({step:1000,placeholder:"고객 판매가"}),fee=num({step:0.5,max:13,value:13}),am=num({step:1000,placeholder:"파트너 보수 (부가세 포함)"});
+  const pm=el("select",{},PAYM.map(t=>el("option",{value:t,textContent:t}))),calc=el("div",{className:"calc"});
+  const du=inp({type:"date"}),rv=num({max:20,value:2}),dv=inp({maxLength:500,placeholder:"예: 마스터 WAV 24bit/48kHz · 스템 · 멀티트랙"});
+  const srcT=el("select",{},[el("option",{value:"제공하지 않음",textContent:"원본 파일 제공하지 않음 (파트너 소유)"}),el("option",{value:"제공",textContent:"원본 파일 제공 (추가 대금)"})]),srcX=num({step:1000,placeholder:"추가 대금",hidden:true});srcT.onchange=()=>{srcX.hidden=srcT.value!=="제공"};
+  const useT=el("select",{},["기본 (영상 · 방송 · SNS · 홍보)","굿즈 포함","저작권 양도"].map(t=>el("option",{value:t,textContent:t}))),useX=num({step:1000,placeholder:"추가 대금 (선택)"});
+  const cr=inp({maxLength:200,placeholder:"예: Mixed by ○○ / Illustration by ○○"}),pv=el("input",{type:"checkbox"}),mm=el("textarea",{rows:2,maxLength:1000,placeholder:"특약 · 메모 (선택)"});
+  /* 패키지 배분 */
+  let split=[];const spl=el("div",{style:"display:grid;gap:6px"}),splSum=el("div",{className:"calc"}),useSplit=el("input",{type:"checkbox"});
+  const drawSplit=()=>{const P=Math.round(Number(pr.value)||0),F=Number(fee.value)||0;
+    spl.replaceChildren(...split.map((r,i)=>{const ro=el("input",{value:r.role,placeholder:"역할"}),wo=el("input",{value:r.who,placeholder:"담당"}),pc=num({step:0.5,value:r.pct}),x=el("button",{type:"button",className:"mbtn",textContent:"✕"});
+      ro.oninput=()=>{r.role=ro.value};wo.oninput=()=>{r.who=wo.value};pc.oninput=()=>{r.pct=Number(pc.value)||0;sum()};x.onclick=()=>{split.splice(i,1);drawSplit()};
+      const a=el("span",{className:"am",textContent:P?won(Math.round(P*r.pct/100)):"-"});r._a=a;return el("div",{className:"spl"},[ro,wo,pc,a,x])}),
+      el("div",{className:"spl"},[el("b",{textContent:"회사 (수수료)"}),el("span",{textContent:"RIF STUDIO"}),el("span",{textContent:F+"%"}),el("span",{className:"am",textContent:P?won(Math.round(P*F/100)):"-"}),el("span")]));sum()};
+  const sum=()=>{const P=Math.round(Number(pr.value)||0),F=Number(fee.value)||0,t=split.reduce((s,r)=>s+(Number(r.pct)||0),0)+F;split.forEach(r=>{if(r._a)r._a.textContent=P?won(Math.round(P*r.pct/100)):"-"});
+    splSum.replaceChildren(el("span",{className:Math.abs(t-100)<0.01?"ok":"bad",textContent:"합계 "+(Math.round(t*100)/100)+"% "+(Math.abs(t-100)<0.01?"✓":"— 100%가 되어야 결재를 올릴 수 있어요")}))};
+  const addS=el("button",{type:"button",className:"mbtn",textContent:"＋ 배분 줄"});addS.onclick=()=>{split.push({role:"",who:"",pct:0});drawSplit()};
+  const splBox=el("div",{hidden:true,style:"display:grid;gap:6px"},[spl,el("div",{className:"sigtools"},[addS,splSum])]);useSplit.onchange=()=>{splBox.hidden=!useSplit.checked;drawSplit()};
+  /* 킬피 */
+  let kill=killOf(lab.value);const kl=el("div",{className:"kl"});
+  const drawKill=()=>kl.replaceChildren(...kill.map(k=>{const i=num({value:k.pct,max:100});i.disabled=k.stage==="착수 전"||k.stage==="최종 전달 후";i.oninput=()=>{k.pct=Math.min(100,Math.max(0,Number(i.value)||0))};return el("label",{},[k.stage+" ",i,"%"])}));drawKill();
+  lab.onchange=()=>{kill=killOf(lab.value);drawKill()};
+  const upc=()=>{const P=Math.round(Number(pr.value)||0),A=Math.round(Number(am.value)||0),F=Number(fee.value)||0;const t=[];
+    if(F>13)t.push("⚠ 회사 수수료는 13%를 넘을 수 없어요");if(P&&A>P)t.push("⚠ 보수가 판매가보다 커요");
+    if(A&&pm.value.startsWith("3.3"))t.push("3.3% 원천징수 "+won(wh(A))+" → 실지급 "+won(A-wh(A)));if(P&&!useSplit.checked&&!A)t.push("수수료 "+F+"% 기준 파트너 몫은 "+won(Math.round(P*(1-F/100))));
+    calc.textContent=t.join(" · ");if(useSplit.checked)drawSplit()};[pr,fee,am].forEach(x=>x.oninput=upc);pm.onchange=upc;
+  ln.onchange=()=>{if(!ln.value)return;const [c,i]=ln.value.split("|"),p=plans.find(x=>x.code===c),l=p.lines[+i];ti.value=p.name+" 패키지 · "+l.field+" — "+l.item;am.value=l.amount;if(l.assignee_email)who.value=l.assignee_email.toLowerCase();
+    if(p.price){pr.value=p.price;fee.value=Math.min(13,p.fee_pct==null?13:Number(p.fee_pct));const F=Number(fee.value);split=p.lines.map(x=>({role:x.field,who:x.who,pct:Math.round((x.amount||0)/p.price*10000)/100}));
+      if(split.length){const o=split.slice(0,-1).reduce((s,r)=>s+r.pct,0);split[split.length-1].pct=Math.round((100-F-o)*100)/100}useSplit.checked=p.lines.length>1;splBox.hidden=!useSplit.checked;drawSplit()}upc()};
+  /* 직인 */
+  const stOn=el("input",{type:"checkbox",checked:!!st,disabled:!st});
+  const stUp=el("input",{type:"file",accept:"image/png",hidden:true}),stBtn=el("button",{type:"button",className:"mbtn",textContent:st?"직인 바꾸기":"직인 등록 (PNG)"});stBtn.onclick=()=>stUp.click();
+  stUp.onchange=async()=>{const fl=stUp.files[0];if(!fl)return;const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(fl)});
+    const c=document.createElement("canvas"),k=Math.min(1,360/Math.max(img.width,img.height));c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    const durl=c.toDataURL("image/png"),{error}=await db.rpc("asset_set",{p_key:"stamp_round",p_data:durl});if(error)return alert("직인을 등록하지 못했어요: "+error.message);stamp=durl;stOn.disabled=false;stOn.checked=true;stBtn.textContent="직인 바꾸기";toast("직인을 등록했어요 ✓")};
+  const pad=sigPad(),go=el("button",{type:"button",className:"btn",textContent:"✍ 서명하고 결재 올리기"});
+  go.onclick=async()=>{const A=Math.round(Number(am.value)||0),P=pr.value===""?null:Math.round(Number(pr.value)),F=Number(fee.value);
+    if(!who.value)return alert("파트너를 골라 주세요.");if(!ti.value.trim())return alert("작업 이름을 적어 주세요.");if(A<=0)return alert("파트너 보수를 넣어 주세요.");
+    if(!(F>=0&&F<=13))return alert("회사 수수료는 0~13% 사이여야 해요.");if(P!=null&&A>P)return alert("보수가 판매가보다 클 수 없어요.");
+    const sp=useSplit.checked?split.filter(r=>r.role||r.who||r.pct).map(r=>({role:r.role.trim(),who:r.who.trim(),pct:Number(r.pct)||0})):[];
+    if(sp.length){if(!P)return alert("패키지 배분을 쓰려면 판매가를 넣어 주세요.");sp.push({role:"회사 (수수료)",who:"RIF STUDIO",pct:F});const t=sp.reduce((s,r)=>s+r.pct,0);if(Math.abs(t-100)>=0.01)return alert("패키지 배분 합계가 100%가 아니에요 (지금 "+t+"%).")}
+    const sig=pad.png();if(!sig)return alert("대표님 서명을 그려 주세요.");
+    if(!confirm(who.selectedOptions[0].textContent+"\n"+ti.value+"\n보수 "+won(A)+(P?" / 판매가 "+won(P):"")+"\n\n서명하고 결재를 올릴까요? 올린 뒤에는 내용을 바꿀 수 없어요."))return;go.disabled=true;
+    const {error}=await db.rpc("wo_offer2",{p:{title:ti.value.trim(),scope:sc.value,assignee:who.value,amount:A,price:P,fee_pct:F,lab:lab.value,due:du.value||null,revisions:Math.round(Number(rv.value)||0),
+      plan_code:ln.value?ln.value.split("|")[0]:null,memo:mm.value,pay_method:pm.value,deliver:dv.value,source:{type:srcT.value,extra:srcT.value==="제공"?Math.round(Number(srcX.value)||0):0},
+      usage:{type:useT.value,extra:Math.round(Number(useX.value)||0)},credit:cr.value,private:pv.checked,split:sp,kill:kill.map(k=>({stage:k.stage,pct:k.pct})),checks:CHECKS,boss_sig:sig,stamp:stOn.checked&&!!stamp}});
+    go.disabled=false;if(error)return alert("결재를 올리지 못했어요: "+error.message);if(pad.keep())db.rpc("sig_set",{p_sig:sig});close();toast("결재를 올렸어요 · 파트너에게 배정서가 갔어요 ✓");load()};
+  const L=(t,c)=>el("label",{},[t,c]);
+  f.append(el("fieldset",{},[el("legend",{textContent:"1. 작업 정보"}),el("div",{className:"row2"},[L("공방",lab),L("패키지 항목에서 불러오기",ln)]),L("파트너",who),L("작업 이름",ti),L("작업 내용 · 범위",sc)]),
+    el("fieldset",{},[el("legend",{textContent:"2. 보수"}),el("div",{className:"row3"},[L("판매가 (원)",pr),L("회사 수수료 (%, 13 이하)",fee),L("파트너 보수 (부가세 포함)",am)]),L("지급 방식",pm),calc,
+      el("label",{className:"sigkeep"},[useSplit," 패키지 배분 쓰기 (여러 파트너가 함께 하는 패키지)"]),splBox]),
+    el("fieldset",{},[el("legend",{textContent:"3. 일정 · 납품"}),el("div",{className:"row2"},[L("마감일",du),L("기본 수정 횟수",rv)]),L("납품 파일",dv),el("div",{className:"row2"},[srcT,srcX])]),
+    el("fieldset",{},[el("legend",{textContent:"4. 권리 · 크레딧"}),el("div",{className:"row2"},[useT,useX]),L("크레딧 표기",cr),el("label",{className:"sigkeep"},[pv," 고객 비공개 요청 (포트폴리오 사용 불가)"])]),
+    el("fieldset",{},[el("legend",{textContent:"5. 취소 정산 (킬피)"}),kl]),
+    el("fieldset",{},[el("legend",{textContent:"특약 · 메모"}),mm]),
+    el("fieldset",{},[el("legend",{textContent:"✍ 대표 결재 서명"}),pad.box,el("div",{className:"sigtools"},[el("label",{className:"sigkeep"},[stOn," 회사 직인 함께 찍기"]),stBtn,stUp,...(st?[el("img",{src:st,alt:"",style:"height:40px"})]:[el("span",{className:"note",textContent:"직인을 한 번 등록하면 다음부터 자동으로 찍혀요"})])])]),go);
+  upc();
 }
+
 /* ---------- 패키지 단가표 ---------- */
 /* 원천징수 3.3% = 소득세 3% + 지방소득세(소득세의 10%), 원 단위 내림 — 작업 배정서와 같은 계산 */
 const net=a=>a-wh(a);
