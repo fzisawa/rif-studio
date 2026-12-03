@@ -9,7 +9,7 @@ const won=n=>n==null||n===""?"-":Number(n).toLocaleString("ko-KR")+"원";
 const wh=a=>{const t=Math.floor(a*0.03);return t+Math.floor(t*0.1)};
 const ST={offered:["동의 대기","wt"],accepted:["동의함 · 계약 성립","on"],declined:["거절","x"],cancelled:["취소","x"],done:["완료","x"]};
 const dt=s=>s?new Date(s).toLocaleString("ko-KR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-let pk=null,orders=[],dir=[],view="o",edit=false,started=false;
+let pk=null,orders=[],dir=[],view="o",edit=false,started=false,realBoss=false,asWho="";
 const me=()=>((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();
 const css=`#pk .wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
 #pk .wkbar .sp{flex:1}#pk .seg button{padding:7px 14px;border:1px solid var(--ln2);background:var(--bg);color:var(--fg);border-radius:99px;font:inherit;font-size:14px;cursor:pointer}
@@ -46,25 +46,32 @@ function shell(){
   if($("pk").dataset.ok)return;$("pk").dataset.ok=1;
   document.head.append(el("style",{textContent:css}));
   const seg=el("div",{className:"seg"},[["o","📝 작업 배정서"],["p","📦 패키지 단가표"]].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.dataset.k=k;b.onclick=()=>{view=k;edit=false;draw()};return b}));
-  $("pk").append(el("div",{className:"wkbar"},[seg,el("span",{className:"sp"}),el("button",{type:"button",className:"btn",id:"wknew",textContent:"＋ 작업 배정",hidden:true}),el("button",{type:"button",className:"btn",id:"wkedit",textContent:"✎ 단가표 편집",hidden:true})]),
+  $("pk").append(el("div",{className:"wkbar"},[seg,el("span",{className:"sp"}),el("button",{type:"button",className:"btn",id:"wknew",textContent:"＋ 작업 배정",hidden:true}),el("select",{id:"wkas",hidden:true,title:"크루 한 사람의 화면으로 보기 (보기만 해요)"}),el("button",{type:"button",className:"btn",id:"wkedit",textContent:"✎ 단가표 편집",hidden:true})]),
     el("p",{className:"wkhint",id:"wkhint"}),el("div",{id:"wkbody"}));
   $("wknew").onclick=offerForm;$("wkedit").onclick=()=>{edit=!edit;draw()};
+  $("wkas").onchange=async e=>{asWho=e.target.value;edit=false;await load()};
 }
 async function load(){
   shell();
-  const [a,b]=await Promise.all([db.rpc("pkg_view"),db.rpc("wo_list")]);
+  const [a,b]=await Promise.all([asWho?db.rpc("pkg_view_as",{p_as:asWho}):db.rpc("pkg_view"),db.rpc("wo_list")]);
+  if(!asWho&&a.data)realBoss=!!a.data.boss;
+  /* 대표: '크루 화면으로 보기' — 그 사람에게 실제로 보이는 단가표를 그대로 보여 줘요 (서버가 같은 규칙으로 걸러요) */
+  if(realBoss&&!$("wkas").options.length){if(!dir.length){const {data}=await db.rpc("staff_directory");dir=(data||[]).filter(r=>r.email)}
+    $("wkas").replaceChildren(el("option",{value:"",textContent:"👁 대표 화면 (전체)"}),...dir.filter(r=>r.email.toLowerCase()!==me()).map(r=>el("option",{value:r.email.toLowerCase(),textContent:"👁 "+(r.nickname||r.name)+" 화면으로 보기"})))}
   if(a.error||b.error){$("wkbody").replaceChildren(el("p",{className:"note err",textContent:"불러오지 못했어요: "+((a.error||b.error).message)}));return}
   pk=a.data||{boss:false,plans:[]};orders=b.data||[];badge();draw();
 }
 function badge(){const n=orders.filter(o=>o.status==="offered"&&o.assignee_email.toLowerCase()===me()).length,bd=$("kb");if(bd){bd.hidden=!n;bd.textContent=n}}
 function draw(){
+  if(view==="o"&&asWho){asWho="";load();return}
   const boss=pk&&pk.boss;
   document.querySelectorAll("#pk .seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.k===view)));
+  $("wkas").hidden=!(realBoss&&view==="p");$("wkas").value=asWho;
   $("wknew").hidden=!(boss&&view==="o");$("wkedit").hidden=!(boss&&view==="p");$("wkedit").textContent=edit?"✕ 편집 취소":"✎ 단가표 편집";
   $("wkhint").textContent=view==="o"
     ?(boss?"구두로 정한 작업을 '＋ 작업 배정'으로 올리면 작업자에게 배정서가 가요. 작업자가 내용을 확인하고 이름을 넣어 동의하면 그때 계약이 성립하고, 이후에는 내용을 바꿀 수 없어요. 조건을 바꾸려면 새 배정서를 보내 주세요."
           :"대표와 이야기한 작업이 배정서로 올라와요. 내용(금액 · 마감 · 수정 횟수 · 공통 조건)을 확인하고 이름을 넣어 동의하면 서명한 계약서와 같은 효력이 생겨요. 다르면 동의하지 말고 '거절'하거나 대표에게 말해 주세요.")
-    :"현재 게시된 패키지 단가표예요"+(pk&&pk.ver?" (게시 v"+pk.ver+" · "+dt(pk.published_at)+")":"")+". 게시할 때마다 버전 기록이 남아요. 실제 작업 조건은 작업 배정서에 동의할 때 확정돼요."+(boss?" 크루에게는 각자 맡은 항목과 금액만 보여요 (판매가·다른 사람 몫은 안 보여요).":" 내가 맡는 항목과 내 몫만 보여요.");
+    :"현재 게시된 패키지 단가표예요"+(pk&&pk.ver?" (게시 v"+pk.ver+" · "+dt(pk.published_at)+")":"")+". 게시할 때마다 버전 기록이 남아요. 실제 작업 조건은 작업 배정서에 동의할 때 확정돼요."+(boss?" 크루에게는 각자 맡은 항목과 금액만 보여요 (판매가 · 다른 사람 이름과 몫은 안 보여요). 오른쪽 위에서 크루 한 사람을 고르면 그 사람 화면을 그대로 볼 수 있어요.":asWho?" 지금은 '"+(($("wkas").selectedOptions[0]||{}).textContent||"").replace(/^👁 | 화면으로 보기$/g,"")+"' 님에게 보이는 화면이에요. 다른 사람 이름 · 판매가 · 다른 사람 몫은 보이지 않아요.":" 내가 맡는 항목과 내 몫만 보여요.");
   view==="o"?drawOrders():drawPlans();
 }
 /* ---------- 작업 배정서 ---------- */
