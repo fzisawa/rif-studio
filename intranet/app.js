@@ -16,7 +16,7 @@ async function render(){
   const {data:st}=await db.from("mail_staff").select("email,name,send_as,aliases,signature,signature_html").maybeSingle();
   $("box").hidden=!st;$("nomail").hidden=!!st;if(!st)return;
   myAddrs=[me,...(st.aliases||[]).map(a=>String(a).toLowerCase()).filter(Boolean)];sendAs=(st.send_as||"").toLowerCase()||me;
-  myName=st.name;mySig={html:(st.signature_html||"").trim(),text:(st.signature||"").trim()};{const {data:ex}=await db.rpc("is_exec");exec=!!ex||ceo}$("nw").hidden=!exec;
+  myName=st.name;mySig={html:(st.signature_html||"").trim(),text:(st.signature||"").trim()};try{const {data:ro}=await db.rpc("my_roles");if(ro&&typeof ro.owner==="boolean")ceo=ro.owner}catch(_){}{const {data:ex}=await db.rpc("is_exec");exec=!!ex||ceo}$("nw").hidden=!exec;
   await loadStaff();await loadAll()}
 async function loadStaff(){const {data}=await db.rpc("staff_list");staff=data||[];
   $("ta").replaceChildren(el("option",{value:"",textContent:"미지정"}),...staff.map(x=>el("option",{value:x.email,textContent:x.name||x.email})))}

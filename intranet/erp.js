@@ -15,7 +15,7 @@ const toast=t=>{try{RIFAPP.toast(t)}catch(_){}};
 const CAT_OUT=["외주비(프리랜서)","스토어 환불","장비·소프트웨어","광고·홍보","임차료(사무실)","통신비","수수료(결제·플랫폼)","소모품","교통·출장","식대·접대","세금·공과금","기타 지출"];
 const CAT_IN=["스토어 매출","용역 매출(외주 의뢰)","유튜브·플랫폼 수익","기타 수입"];
 const EVID=["세금계산서","카드","현금영수증","계좌이체","간이영수증","없음"];
-let mgmt=null,view="sum",month=today().slice(0,7),PO=[],LG=[],DIR=[],busy=false;let SO=[],SP=[];
+let ROLE={owner:false,boss:false,mgmt:false},AU=[],RL={granted:[],roster:[]},auTbl="";let mgmt=null,view="sum",month=today().slice(0,7),PO=[],LG=[],DIR=[],busy=false;let SO=[],SP=[];
 const css=`#perp .ebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}#perp .ebar .sp{flex:1}
 #perp .mon{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:16px}#perp .mon button{border:1px solid var(--ln2);background:var(--bg);color:var(--fg);width:32px;height:32px;cursor:pointer;font:inherit}
 #perp .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 18px}
@@ -47,21 +47,46 @@ const mname=m=>{const [y,mm]=m.split("-");return y+"년 "+Number(mm)+"월"};
 
 async function load(){const box=$("perp");if(!box||busy)return;busy=true;sty();
   try{
-    if(mgmt===null){const {data}=await db.rpc("is_mgmt");mgmt=data===true}
+    if(mgmt===null){const {data}=await db.rpc("my_roles");if(data){ROLE=data;mgmt=data.mgmt===true}else{const r=await db.rpc("is_mgmt");mgmt=r.data===true}}
     if(!DIR.length){const {data}=await db.rpc("staff_directory");DIR=(data||[]).filter(r=>r.email)}
     const [a,b]=await Promise.all([db.from("erp_payouts").select("*").order("created_at",{ascending:false}),mgmt?db.from("erp_ledger").select("*").order("d",{ascending:false}).order("id",{ascending:false}):Promise.resolve({data:[]})]);
     if(a.error)throw a.error;if(b.error)throw b.error;PO=a.data||[];LG=b.data||[];
     /* 경영지원 · 대표: 스토어 주문과 입금 기록도 같이 읽어요 (받을 돈 · 장부에 안 적힌 입금을 보여 주려고) */
     if(mgmt){const [c,d]=await Promise.all([db.from("store_orders").select("id,no,name,total,deposit,paid_amount,status"),db.from("store_payments").select("id,order_id,method,status,krw_amount,created_at").in("status",["paid","refund"])]);SO=c.data||[];SP=d.data||[]}
+    if(ROLE.boss){const [x,y]=await Promise.all([db.from("audit_log").select("*").order("id",{ascending:false}).limit(300),db.rpc("roles_list")]);AU=x.data||[];RL=y.data||RL}
     draw()}
   catch(e){box.replaceChildren(el("p",{className:"note err",textContent:"정산 정보를 불러오지 못했어요: "+(e.message||e)}))}
   busy=false}
 
 function draw(){const box=$("perp");
   if(!mgmt)return box.replaceChildren(el("h2",{textContent:"내 정산"}),mine());
-  const tabs=el("div",{className:"sub"},[["sum","이번 달 한눈에"],["po","프리랜서 지급"],["lg","장부 (입출금)"]].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.setAttribute("aria-pressed",String(view===k));b.onclick=()=>{view=k;draw()};return b}));
+  const tabs=el("div",{className:"sub"},[["sum","이번 달 한눈에"],["po","프리랜서 지급"],["lg","장부 (입출금)"],...(ROLE.boss?[["au","변경 기록"],["ro","권한"]]:[])].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.setAttribute("aria-pressed",String(view===k));b.onclick=()=>{view=k;draw()};return b}));
   const mon=el("span",{className:"mon"},[el("button",{type:"button",textContent:"◀",ariaLabel:"지난달",onclick:()=>{month=shift(month,-1);draw()}}),el("span",{textContent:mname(month)}),el("button",{type:"button",textContent:"▶",ariaLabel:"다음 달",onclick:()=>{month=shift(month,1);draw()}})]);
-  box.replaceChildren(el("h2",{textContent:"정산"}),tabs,...(view==="po"?[]:[el("div",{className:"ebar"},[mon])]),view==="sum"?summary():view==="po"?payouts():ledger())}
+  box.replaceChildren(el("h2",{textContent:"정산"}),tabs,...(view==="sum"||view==="lg"?[el("div",{className:"ebar"},[mon])]:[]),view==="sum"?summary():view==="po"?payouts():view==="au"?audit():view==="ro"?roles():ledger())}
+
+/* ── 변경 기록 (대표만): 금액 · 상태 · 권한을 누가 언제 바꿨는지 서버가 자동으로 적어요. 화면에서는 고칠 수 없어요 ── */
+const TB={store_orders:"스토어 주문",store_payments:"입금 · 환불",store_order_parts:"파트별 정산",work_orders:"작업 배정서",erp_payouts:"프리랜서 지급",erp_ledger:"장부",partner_contracts:"파트너 계약",app_roles:"권한",pkg_plans:"패키지",pkg_lines:"패키지 배분",store_coupons:"쿠폰",store_settings:"스토어 설정",staff_roster:"직원 명부"};
+const OPN={insert:"추가",update:"수정",delete:"삭제"},BYK={boss:"대표",mgmt:"경영지원",staff:"직원",member:"회원",guest:"손님",system:"시스템"};
+const short=v=>{const t=v===null||v===undefined?"없음":typeof v==="object"?JSON.stringify(v):String(v);return t.length>60?t.slice(0,60)+"…":t};
+function audit(){const w=el("div"),f=sel([["","전체"],...Object.entries(TB)],auTbl);f.onchange=()=>{auTbl=f.value;draw()};
+  const rows=AU.filter(r=>!auTbl||r.tbl===auTbl).map(r=>{const d=r.diff||{},txt=r.op==="update"?Object.keys(d).map(k=>k+": "+short(d[k][0])+" → "+short(d[k][1])).join(" · "):Object.keys(d).slice(0,6).map(k=>k+": "+short(d[k])).join(" · ");
+    return el("tr",{},[td(new Date(r.at).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})),td(r.by_email?name(r.by_email,r.by_email.split("@")[0])+" ("+(BYK[r.by_kind]||r.by_kind)+")":(BYK[r.by_kind]||r.by_kind)),td(TB[r.tbl]||r.tbl),td(OPN[r.op]||r.op),td(r.label||""),td(txt,"ac")])});
+  w.append(el("p",{className:"ehint",textContent:"주문 금액 · 입금 · 환불 · 배정서 · 지급 · 장부 · 계약 · 권한 · 패키지 · 쿠폰 · 명부의 직책이 바뀔 때마다 서버가 자동으로 남겨요. 대표만 볼 수 있고, 누구도 고치거나 지울 수 없어요. 최근 300건을 보여 줘요."}),
+    el("div",{className:"ebar"},[lab("대상 ",f)]),rows.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["언제","누가","대상","종류","이름","바뀐 내용"].map(t=>el("th",{textContent:t})))]),el("tbody",{},rows)])]):el("p",{className:"note",textContent:"아직 기록이 없어요."}));return w}
+/* ── 권한 (대표는 보기, 소유자만 바꾸기) ── */
+const RN={owner:"소유자 (권한 관리 · 전체)",boss:"대표 권한 (정산 · 배정서 · 계약 전체)",mgmt:"경영지원 권한 (장부 · 지급 · 스토어 주문)"};
+function roles(){const w=el("div");
+  const rows=[...RL.granted.map(g=>({...g,src:"직접 준 권한"+(g.note?" · "+g.note:""),can:true})),...RL.roster.map(g=>({...g,src:g.why,can:false}))].map(g=>{const c=el("td",{className:"ac"});
+    if(g.can&&ROLE.owner){const b=el("button",{type:"button",className:"btn small",textContent:"빼기"});b.onclick=async()=>{if(!confirm((g.name||g.email)+"의 '"+RN[g.role]+"'을 뺄까요?"))return;const {error}=await db.rpc("role_set",{p_email:g.email,p_role:g.role,p_on:false});if(error)return alert("바꾸지 못했어요: "+error.message);toast("권한을 뺐어요");load()};c.append(b)}
+    else if(!g.can)c.textContent="명부에서 바꿔요";
+    return el("tr",{},[td(g.name||g.email.split("@")[0]),td(g.email),td(RN[g.role]||g.role),td(g.src),c])});
+  w.append(el("p",{className:"ehint",textContent:"누가 대표 · 경영지원 권한을 가졌는지 한곳에서 봐요. 권한은 직원 명부의 직책 · 팀에서 오거나, 여기서 직접 줄 수 있어요. 직접 주고 빼는 것은 소유자만 할 수 있고 모두 변경 기록에 남아요. 홈페이지 관리자 화면과 PIN은 지금처럼 대표 계정 하나에만 묶여 있어요."}));
+  if(ROLE.owner){const who=sel([["","직원 고르기"],...DIR.map(r=>[r.email.toLowerCase(),(r.nickname||r.name)+" · "+r.email])]),ro=sel([["mgmt","경영지원 권한"],["boss","대표 권한"],["owner","소유자"]]),nt=inp("text","","메모 (선택 · 예: 공동 대표, 재무 담당)"),ok=el("button",{type:"button",className:"btn",textContent:"권한 주기"});
+    ok.onclick=async()=>{if(!who.value)return alert("직원을 골라 주세요.");const lbl=who.options[who.selectedIndex].textContent;
+      if(!confirm(lbl+"에게 '"+RN[ro.value]+"'을 줄까요?"+(ro.value==="mgmt"?"":"\n\n이 권한은 회사 몫 · 정산 금액 등 대외비를 모두 볼 수 있어요.")+(ro.value==="owner"?"\n소유자는 다른 사람의 권한도 바꿀 수 있어요.":"")))return;
+      const {error}=await db.rpc("role_set",{p_email:who.value,p_role:ro.value,p_on:true,p_note:nt.value.trim()});if(error)return alert("주지 못했어요: "+error.message);toast("권한을 줬어요 ✓");load()};
+    w.append(el("div",{className:"ef"},[lab("직원",who),lab("권한",ro),lab("메모",nt),el("div",{className:"row"},[ok])]))}
+  w.append(el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["이름","계정","권한","어디서 온 권한인지",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},rows)])]));return w}
 
 /* ── 이번 달 한눈에 ── */
 function summary(){const L=LG.filter(r=>ym(r.d)===month),sIn=L.filter(r=>r.kind==="in").reduce((s,r)=>s+r.amount,0),sOut=L.filter(r=>r.kind==="out").reduce((s,r)=>s+r.amount,0);
