@@ -228,7 +228,7 @@ function detail(o){
       W=data.wos||[];
       if(!keep){SV=(data.parts||[]).map(x=>({field:x.field,base:+x.base||0,stage:+x.stage||0,wo:x.wo||null}));P=SV.map(x=>({...x}))}
       if(!ready){ready=true;body.replaceChildren(rows,el("div",{className:"pyf"},[ld,add,sv,msg]),sum,
-        el("div",{className:"note",style:"margin-top:6px",textContent:"파트마다 기준 금액 × 단계 비율로 계산해요 (미착수 파트는 0원). 배정서를 연결하면 파트너가 고른 단계가 바로 반영돼요. 기준 금액은 내부 배분액이라 대표만 볼 수 있어요."}))}
+        el("div",{className:"note",style:"margin-top:6px",textContent:"파트마다 기준 금액 × 단계 비율로 계산해요 (미착수 파트는 0원). 저장한 기준 금액은 착수금을 요청한 뒤부터 그 손님의 주문 조회 화면에 견적으로 보여요. 배정서를 연결하면 파트너가 고른 단계가 바로 반영돼요. 기준 금액은 내부 배분액이라 대표만 볼 수 있어요."}))}
       draw()};
     fetchP(false);LIVE.set(o.id,()=>fetchP(true));
     return wrap};

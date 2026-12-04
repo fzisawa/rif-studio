@@ -43,6 +43,8 @@ const css=`#pk .wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;mar
 .wof{display:grid;gap:10px}.wof label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.wof .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .wof .calc{font-size:13px;color:var(--mut)}
 #pk .dd{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#e8a33a2e;color:#b8741a}#pk .dd.late{background:#d6454522;color:#c0392b}
+#pk .calh{margin:16px 0 6px;font-size:14px}#pk .calh.late{color:#c0392b}#pk .calr{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--ln);font-size:14px}#pk .calr b{min-width:78px}#pk .calr .dd{margin-left:0}#pk .calr .calt{font-size:12px;color:var(--mut);min-width:96px}#pk .calr small{color:var(--mut)}
+#pk .pcf{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px;align-items:end;margin:0 0 14px;padding:12px;border:1px solid var(--ln);border-radius:12px}
 #pk .wksum{margin:0 0 10px;font-size:13px;color:var(--mut)}
 .stg{border:2px solid var(--ac);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px}.stgh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.stgh small{color:var(--mut)}
 .stgp{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#e8a33a2e;color:#b8741a}.stgp.on{background:#2fa36b22;color:#1f7a4f}
@@ -51,7 +53,7 @@ const css=`#pk .wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;mar
 function shell(){
   if($("pk").dataset.ok)return;$("pk").dataset.ok=1;
   document.head.append(el("style",{textContent:css+DOCCSS}));
-  const seg=el("div",{className:"seg"},[["o","📝 작업 배정서"],["p","📦 패키지 단가표"]].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.dataset.k=k;b.onclick=()=>{view=k;edit=false;draw()};return b}));
+  const seg=el("div",{className:"seg"},[["o","📝 작업 배정서"],["p","📦 패키지 단가표"],["c","🗓 마감 달력"],["k","📑 파트너 계약"]].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.dataset.k=k;b.onclick=()=>{view=k;edit=false;draw()};return b}));
   $("pk").append(el("div",{className:"wkbar"},[seg,el("span",{className:"sp"}),el("button",{type:"button",className:"btn",id:"wknew",textContent:"＋ 작업 배정",hidden:true}),el("select",{id:"wkas",hidden:true,title:"크루 한 사람의 화면으로 보기 (보기만 해요)"}),el("button",{type:"button",className:"btn",id:"wkedit",textContent:"✎ 단가표 편집",hidden:true})]),
     el("p",{className:"wkhint",id:"wkhint"}),el("div",{id:"wkbody"}));
   $("wknew").onclick=offerForm;$("wkedit").onclick=()=>{edit=!edit;draw()};
@@ -65,7 +67,9 @@ async function load(){
   if(realBoss&&!$("wkas").options.length){if(!dir.length){const {data}=await db.rpc("staff_directory");dir=(data||[]).filter(r=>r.email)}
     $("wkas").replaceChildren(el("option",{value:"",textContent:"👁 대표 화면 (전체)"}),...dir.filter(r=>r.email.toLowerCase()!==me()).map(r=>el("option",{value:r.email.toLowerCase(),textContent:"👁 "+(r.nickname||r.name)+" 화면으로 보기"})))}
   if(a.error||b.error){$("wkbody").replaceChildren(el("p",{className:"note err",textContent:"불러오지 못했어요: "+((a.error||b.error).message)}));return}
-  pk=a.data||{boss:false,plans:[]};orders=b.data||[];badge();draw();
+  pk=a.data||{boss:false,plans:[]};orders=b.data||[];
+  if(pk.boss){const c=await db.from("partner_contracts").select("*");contracts=c.data||[];if(!dir.length){const {data}=await db.rpc("staff_directory");dir=(data||[]).filter(r=>r.email)}}
+  badge();draw();
 }
 function badge(){const n=orders.filter(o=>o.status==="offered"&&o.assignee_email.toLowerCase()===me()).length,bd=$("kb");if(bd){bd.hidden=!n;bd.textContent=n}}
 function draw(){
@@ -78,8 +82,52 @@ function draw(){
     ?(boss?"'＋ 작업 배정'에서 배정서를 쓰고 서명(직인)해 결재를 올리면 파트너에게 가요. 결재 뒤에는 내용을 바꿀 수 없어요. 파트너가 동의 항목에 체크하고 서명하면 약정이 성립하고, 양쪽 서명이 담긴 PDF가 자동으로 보관돼요 (📄 표시). 조건을 바꾸려면 새 배정서를 올려 주세요. 파트너가 고른 진행 단계는 여기와 스토어 주문의 파트별 정산에 바로 반영돼요."
           :"대표님이 결재한 작업 배정서가 올라와요. 내용(보수 · 마감 · 배분 · 킬피 · 공통 조건)을 확인하고, 동의 항목에 체크한 뒤 이름과 서명을 남기면 서명한 계약서와 같은 효력이 생겨요. 서명하면 PDF가 보관되고 언제든 내려받을 수 있어요. 다르면 '거절'하거나 대표님께 말해 주세요. 동의한 배정서를 열면 '진행 단계'를 고를 수 있어요. 결과물을 전달할 때마다 골라 주세요 (대표 화면에 바로 반영되고, 0%로는 되돌릴 수 없어요).")
     :"현재 게시된 패키지 단가표예요"+(pk&&pk.ver?" (게시 v"+pk.ver+" · "+dt(pk.published_at)+")":"")+". 게시할 때마다 버전 기록이 남아요. 실제 작업 조건은 작업 배정서에 동의할 때 확정돼요."+(boss?" 크루에게는 각자 맡은 항목과 금액만 보여요 (판매가 · 다른 사람 이름과 몫은 안 보여요). 오른쪽 위에서 크루 한 사람을 고르면 그 사람 화면을 그대로 볼 수 있어요.":asWho?" 지금은 '"+(($("wkas").selectedOptions[0]||{}).textContent||"").replace(/^👁 | 화면으로 보기$/g,"")+"' 님에게 보이는 화면이에요. 다른 사람 이름 · 판매가 · 다른 사람 몫은 보이지 않아요.":" 내가 맡는 항목과 내 몫만 보여요.");
+  const kb=document.querySelector('#pk .seg button[data-k="k"]');if(kb){kb.hidden=!boss;const n=contracts.filter(c=>{const d=cDay(c);return d!==null&&d<=(c.notice_days||0)}).length;kb.textContent="📑 파트너 계약"+(n?" ("+n+")":"")}
+  if(view==="k"&&!boss)view="o";
+  if(view==="c"||view==="k"){$("wknew").hidden=true;$("wkedit").hidden=true;$("wkas").hidden=true;
+    $("wkhint").textContent=view==="c"?"진행 중인 배정서의 마감"+(boss?"과 파트너 계약의 만료 · 통지 기한":"")+"을 날짜순으로 모아 보여요. 지난 것은 맨 위에 빨갛게 나와요."
+      :"파트너와 맺은 계약(약속서 · 운영 계약 등)의 기간을 적어 두면, 만료나 갱신 통지 기한이 다가올 때 여기와 마감 달력에 표시돼요. 대표만 볼 수 있어요.";
+    return view==="c"?drawCal():drawContracts()}
   view==="o"?drawOrders():drawPlans();
 }
+/* ---------- 마감 달력 · 파트너 계약 ---------- */
+const dleft=d=>d?Math.round((new Date(d+"T00:00:00")-new Date(new Date().toDateString()))/864e5):null;
+const cDay=c=>c.end_on?dleft(c.end_on):null;
+const chip=n=>el("span",{className:"dd"+(n<0?" late":""),textContent:n<0?(-n)+"일 지남":n===0?"오늘":"D-"+n});
+function drawCal(){const boss=pk&&pk.boss,nm=e=>{const r=dir.find(x=>x.email.toLowerCase()===String(e).toLowerCase());return r?(r.nickname||r.name):String(e).split("@")[0]};
+  const ev=orders.filter(o=>o.status==="accepted"&&o.due&&(+o.stage||0)<100).map(o=>({d:o.due,t:"배정서 마감",x:o.no+" · "+o.title+(boss?" · "+nm(o.assignee_email):""),s:stageLab(o),o}));
+  if(boss)contracts.forEach(c=>{if(!c.end_on)return;ev.push({d:c.end_on,t:c.auto_renew?"계약 자동 갱신일":"계약 만료",x:(c.partner_name||"")+" · "+c.title,s:""});
+    if(c.notice_days>0){const n=new Date(c.end_on+"T00:00:00");n.setDate(n.getDate()-c.notice_days);const nd=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");
+      ev.push({d:nd,t:c.auto_renew?"갱신 거절 통지 기한":"갱신 협의 시작",x:(c.partner_name||"")+" · "+c.title,s:"만료 "+c.notice_days+"일 전"})}});
+  ev.sort((a,b)=>a.d.localeCompare(b.d));const b=$("wkbody");
+  if(!ev.length)return b.replaceChildren(el("p",{className:"note",textContent:"다가오는 마감이 없어요."}));
+  const past=ev.filter(e=>dleft(e.d)<0&&e.t==="배정서 마감"),rest=ev.filter(e=>dleft(e.d)>=0),groups={};
+  rest.forEach(e=>(groups[e.d.slice(0,7)]=groups[e.d.slice(0,7)]||[]).push(e));
+  const line=e=>{const r=el("div",{className:"calr"},[el("b",{textContent:e.d.slice(5).replace("-",". ")+" ("+"일월화수목금토"[new Date(e.d+"T00:00:00").getDay()]+")"}),chip(dleft(e.d)),el("span",{className:"calt",textContent:e.t}),el("span",{textContent:e.x}),el("small",{textContent:e.s})]);
+    if(e.o){r.style.cursor="pointer";r.onclick=()=>openDoc(e.o)}return r};
+  b.replaceChildren(...(past.length?[el("h3",{className:"calh late",textContent:"마감이 지난 배정서 "+past.length+"건"}),...past.map(line)]:[]),
+    ...Object.keys(groups).sort().flatMap(m=>[el("h3",{className:"calh",textContent:m.slice(0,4)+"년 "+Number(m.slice(5))+"월"}),...groups[m].map(line)]))}
+function drawContracts(){const b=$("wkbody"),form=el("div",{id:"pcform"});
+  const edit=c=>{c=c||{};const who=el("select",{},[el("option",{value:"",textContent:"파트너 고르기 (명부에 없으면 비워 두고 이름만)"}),...dir.map(r=>el("option",{value:r.email.toLowerCase(),textContent:(r.nickname||r.name)+" · "+r.email}))]),
+      nmI=el("input",{placeholder:"파트너 이름",maxLength:60,value:c.partner_name||""}),ti=el("input",{placeholder:"계약 이름 (예: 프리랜서 약속서 · SNS 운영 계약)",maxLength:120,value:c.title||""}),
+      st=el("input",{type:"date",value:c.start_on||""}),en=el("input",{type:"date",value:c.end_on||""}),ar=el("input",{type:"checkbox",checked:!!c.auto_renew}),nd=el("input",{type:"number",min:0,max:365,value:c.notice_days==null?30:c.notice_days}),
+      mm=el("input",{placeholder:"메모 (선택)",maxLength:300,value:c.memo||""}),ok=el("button",{type:"button",className:"btn",textContent:c.id?"고치기":"추가"}),no=el("button",{type:"button",className:"mbtn",textContent:"닫기"});
+    who.value=c.partner_email||"";who.onchange=()=>{const r=dir.find(x=>x.email.toLowerCase()===who.value);if(r&&!nmI.value)nmI.value=r.nickname||r.name};
+    const L=(t,x)=>el("label",{className:"lf"},[el("span",{textContent:t}),x]);
+    ok.onclick=async()=>{if(!ti.value.trim())return alert("계약 이름을 적어 주세요.");if(!nmI.value.trim()&&!who.value)return alert("파트너를 고르거나 이름을 적어 주세요.");if(st.value&&en.value&&en.value<st.value)return alert("끝나는 날이 시작하는 날보다 빨라요.");
+      const row={partner_email:who.value||null,partner_name:nmI.value.trim(),title:ti.value.trim(),start_on:st.value||null,end_on:en.value||null,auto_renew:ar.checked,notice_days:Math.min(365,Math.max(0,parseInt(nd.value)||0)),memo:mm.value.trim(),updated_at:new Date().toISOString()};
+      const {error}=c.id?await db.from("partner_contracts").update(row).eq("id",c.id):await db.from("partner_contracts").insert(row);if(error)return alert("저장하지 못했어요: "+error.message);toast("저장했어요 ✓");load()};
+    no.onclick=()=>form.replaceChildren();
+    form.replaceChildren(el("div",{className:"pcf"},[L("파트너",who),L("이름",nmI),L("계약 이름",ti),L("시작일",st),L("만료일",en),L("만료 며칠 전에 알릴까요",nd),el("label",{className:"sigkeep"},[ar," 자동 갱신 계약"]),L("메모",mm),el("div",{className:"wkbar",style:"margin:0"},[ok,no])]))};
+  const add=el("button",{type:"button",className:"btn",textContent:"＋ 계약 추가"});add.onclick=()=>edit();
+  const rows=[...contracts].sort((a,c)=>String(a.end_on||"9999").localeCompare(String(c.end_on||"9999"))).map(c=>{const d=cDay(c),warn=d!==null&&d<=(c.notice_days||0);
+    const ed=el("button",{type:"button",className:"mbtn",textContent:"수정"}),del=el("button",{type:"button",className:"mbtn",textContent:"삭제"});ed.onclick=()=>edit(c);
+    del.onclick=async()=>{if(!confirm((c.partner_name||"")+" · "+c.title+" 계약 기록을 삭제할까요? 되돌릴 수 없어요."))return;const {error}=await db.from("partner_contracts").delete().eq("id",c.id);if(error)return alert("삭제하지 못했어요: "+error.message);toast("삭제했어요");load()};
+    return el("tr",{},[el("td",{textContent:c.partner_name||"-"}),el("td",{textContent:c.title}),el("td",{textContent:(c.start_on||"-")+" ~ "+(c.end_on||"기한 없음")}),el("td",{textContent:c.auto_renew?"자동 갱신":"만료"}),
+      el("td",{},d===null?["-"]:[chip(d),...(warn&&d>=0?[el("small",{textContent:c.auto_renew?" 갱신 거절은 지금 통지":" 갱신 협의 필요"})]:[])]),el("td",{className:"dt",textContent:c.memo||""}),el("td",{},[ed," ",del])])});
+  b.replaceChildren(el("div",{className:"wkbar"},[add]),form,contracts.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["파트너","계약","기간","끝나면","남은 날","메모",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},rows)])])
+    :el("p",{className:"note",textContent:"아직 적어 둔 계약이 없어요. '＋ 계약 추가'로 파트너 약속서나 운영 계약의 기간을 적어 두세요."}))}
+let contracts=[];
 /* ---------- 진행 단계 (킬피 기준) ----------
    파트너가 결과물을 전달할 때마다 배정서에서 단계를 골라요. 고르면 대표 화면에 바로 반영되고,
    한 번 고른 뒤에는 '착수 전(0%)'으로 되돌릴 수 없어요 (서버에서도 막아요). */
@@ -123,11 +171,18 @@ function stageBox(o,boss,mine,close){
       close();toast("단계를 선택했어요 · "+k.stage+" "+k.pct+"% ✓");load()}});
     w.append(el("div",{className:"stgb"},bs),el("p",{className:"stgn",textContent:"결과물을 전달한 뒤에 골라 주세요. 고르면 대표 화면에 바로 반영되고, 착수 전(0%)으로는 되돌릴 수 없어요."}));
   }else w.append(el("p",{className:"stgn",textContent:o.status==="stopped"?"중도 종료한 배정서예요. 이 단계 기준으로 정산해요 ("+won(Math.round((o.amount||0)*cur/100))+").":"납품을 마친 배정서예요."}));
+  /* 수정 횟수: 수정 요청을 받을 때마다 한 번씩 기록해요 (줄일 수 없어요). 기본 횟수를 넘으면 추가 비용을 협의해요 */
+  const used=+o.rev_used||0,base=+o.revisions||0,rv=el("div",{className:"stgh",style:"margin-top:10px"},[el("b",{textContent:"수정"}),el("span",{className:"stgp"+(used>base?"":" on"),textContent:used+"회 사용 / 기본 "+base+"회"+(used>base?" · "+(used-base)+"회 초과":"")})]);
+  if(live){const rb=el("button",{type:"button",className:"mbtn",textContent:"수정 1회 기록"});rb.onclick=async()=>{
+      const ok=await caution({title:"수정 횟수 기록",okText:"기록",rows:[["배정서",o.no+" · "+o.title],["지금까지",used+"회 / 기본 "+base+"회"],["기록 뒤",(used+1)+"회"+(used+1>base?" (기본 횟수 초과)":"")]],
+        warn:["기록한 횟수는 줄일 수 없어요."+(used+1>base?" 기본 횟수를 넘는 수정이에요. 추가 비용은 대표와 손님이 협의해요.":"")],input:{label:"어떤 수정인지 (선택)",placeholder:"예: 색감 조정 · 가사 자막 오타"},check:"손님의 수정 요청을 받은 것이 맞아요."});
+      if(!ok)return;const {error}=await db.rpc("wo_rev_add",{p_id:o.id,p_note:ok.value||null});if(error)return alert("기록하지 못했어요: "+error.message);close();toast("수정 "+(used+1)+"회차를 기록했어요 ✓");load()};rv.append(rb)}
+  w.append(rv);
   const lg=el("div",{className:"stgl"});w.append(lg);
   db.rpc("wo_stage_log",{p_id:o.id}).then(({data})=>{if(!(data||[]).length)return;
     /* 메모 속 링크만 누를 수 있게 하고, 나머지는 글자 그대로 보여 줘요 */
     const noteEl=t=>String(t).split(/(https?:\/\/[^\s]+)/g).filter(Boolean).map(x=>/^https?:\/\//.test(x)?el("a",{href:x,textContent:x,target:"_blank",rel:"noopener noreferrer"}):document.createTextNode(x));
-    lg.replaceChildren(el("b",{textContent:"단계 기록"}),...data.map(r=>el("div",{},[dt(r.at)+" · "+r.who+(r.by_role==="boss"?" (대표)":"")+" · "+r.from_stage+"% → "+r.to_stage+"% "+(r.label||""),...(r.note?[" · 전달: ",...noteEl(r.note)]:[])])))});
+    lg.replaceChildren(el("b",{textContent:"단계 기록"}),...data.map(r=>el("div",{},[dt(r.at)+" · "+r.who+(r.by_role==="boss"?" (대표)":"")+" · "+(r.kind==="rev"?(r.label||"수정"):r.from_stage+"% → "+r.to_stage+"% "+(r.label||"")),...(r.note?[r.kind==="rev"?" · ":" · 전달: ",...noteEl(r.note)]:[])])))});
   return w}
 /* ---------- 작업 배정서 ---------- */
 function drawOrders(){
@@ -461,7 +516,7 @@ const toast=t=>{try{window.RIFAPP&&RIFAPP.toast(t)}catch(_){}};
 let liveCh=null;
 async function goLive(){if(liveCh)return;const {data:b}=await db.rpc("is_boss");if(!b)return;
   try{liveCh=db.channel("wo-stage").on("postgres_changes",{event:"INSERT",schema:"public",table:"work_stage_log"},async p=>{const r=p.new||{};
-      if((r.by_email||"").toLowerCase()!==me())toast((r.who||"파트너")+" · "+(r.title||r.wo_no||"배정서")+" → "+(r.label||"단계")+" "+r.to_stage+"%");
+      if((r.by_email||"").toLowerCase()!==me())toast((r.who||"파트너")+" · "+(r.title||r.wo_no||"배정서")+" → "+(r.kind==="rev"?(r.label||"수정 기록"):(r.label||"단계")+" "+r.to_stage+"%"));
       try{window.dispatchEvent(new CustomEvent("rif:wostage",{detail:r}))}catch(_){}
       relist()})
     /* 파트너가 배정서에 동의 · 거절하면 바로 알려요 */
