@@ -105,6 +105,13 @@ function summary(){const L=LG.filter(r=>ym(r.d)===month),sIn=L.filter(r=>r.kind=
     card("","고객 입금 기다리는 작업",waitCust.length+"건",won(waitCust.reduce((s,p)=>s+p.gross,0))+" (작업비 합계)"),
     card("in","손님에게 지금 받을 돈",won(dueNow.reduce((s,o)=>s+dueOf(o),0)),dueNow.length+"건 (착수금 · 납품 뒤 잔금)"+(later?" · 제작 중 주문의 잔금 "+won(later)+"은 납품 뒤":"")),
     ...(unposted().length?[card("warn","장부에 안 적힌 스토어 입금 · 환불",unposted().length+"건","'장부' 탭 › '스토어 입금 · 환불 가져오기'를 눌러 주세요")]:[])])]);
+  /* 원천징수 신고 자료: 지난달 지급분을 표로 만들어 문서 보관함에 5년 보존으로 넣어요 (주민등록번호는 넣지 않아요) */
+  if(mgmt&&window.RIFVAULT){const pm=shift(month,-1),wb=el("button",{type:"button",className:"btn ghost",textContent:"📄 "+Number(pm.slice(5))+"월 지급분 원천징수 자료를 문서 보관함에 저장"});
+    wb.onclick=async()=>{if(!paidPrev.length)return alert(Number(pm.slice(5))+"월에 지급 완료한 건이 없어요.");if(!confirm(pm+" 지급분 "+paidPrev.length+"건의 원천징수 자료를 문서 보관함에 저장할까요?\n5년 보존으로 저장되며, 같은 달 자료가 이미 있으면 개정판으로 올라가요."))return;
+      const qv=v=>{const t=String(v==null?"":v);return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t},it=p=>Math.floor(p.gross*0.03),rowsW=[...paidPrev].sort((a,b)=>String(a.paid_on).localeCompare(String(b.paid_on))).map(p=>[p.paid_on,p.worker_name||name(p.worker_email,""),p.worker_email||"",p.title,p.gross,p.tax?it(p):0,p.tax?p.tax-it(p):0,p.tax,p.net,p.tax?"사업소득 3.3% 원천징수":"원천징수 없음 (세금계산서 등)"]);
+      const sum=k=>paidPrev.reduce((t,p)=>t+(p[k]||0),0),txt="\ufeff"+[["리후 스튜디오 원천징수 신고 자료",pm+" 지급분","작성 "+today()],[],["지급일","소득자","이메일","작업","지급액(세전)","소득세","지방소득세","원천세 합계","실지급액","구분"],...rowsW,[],["합계",paidPrev.length+"건","","",sum("gross"),"","",sum("tax"),sum("net"),""],[],["※ 주민등록번호는 이 자료에 넣지 않습니다. 신고할 때 정산용 서식에서 확인합니다."]].map(r=>r.map(qv).join(",")).join("\r\n");
+      wb.disabled=true;try{const r=await RIFVAULT.put({blob:new Blob([txt],{type:"text/csv;charset=utf-8"}),filename:"RIF_원천징수_"+pm+".csv",title:"원천징수 신고 자료 "+pm+" 지급분",note:paidPrev.length+"건 · 원천세 "+won(sum("tax")),kind:"tax",visibility:"mgmt",keep_years:5,ref_type:"withholding",ref_id:pm});toast("문서 보관함에 저장했어요 · "+r.doc_no)}catch(er){alert("저장하지 못했어요: "+er.message)}wb.disabled=false};
+    w.append(el("div",{className:"ebar"},[wb]))}
   const up=live.filter(p=>!p.paid_on).sort((a,b)=>String(a.due_on||"9").localeCompare(String(b.due_on||"9"))).slice(0,8);
   w.append(el("h3",{textContent:"다가오는 지급"}),up.length?poTable(up,false):el("p",{className:"note",textContent:"지급할 작업이 없어요. '프리랜서 지급'에서 추가하거나 작업 배정서에서 가져올 수 있어요."}));
   return w}
