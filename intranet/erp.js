@@ -70,7 +70,7 @@ function draw(){const box=$("perp");
   box.replaceChildren(el("h2",{textContent:"ERP"}),tabs,...(view==="sum"||view==="lg"?[el("div",{className:"ebar"},[mon])]:[]),view==="flow"?flow():view==="an"?analysis():view==="ld"?loadPlan():view==="cf"?config():view==="sum"?summary():view==="po"?payouts():view==="au"?audit():view==="ro"?roles():ledger())}
 
 /* ── 변경 기록 (대표만): 금액 · 상태 · 권한을 누가 언제 바꿨는지 서버가 자동으로 적어요. 화면에서는 고칠 수 없어요 ── */
-const TB={store_orders:"스토어 주문",store_payments:"입금 · 환불",store_order_parts:"파트별 정산",work_orders:"작업 배정서",erp_payouts:"프리랜서 지급",erp_ledger:"장부",partner_contracts:"파트너 계약",app_roles:"권한",pkg_plans:"패키지",pkg_lines:"패키지 배분",store_coupons:"쿠폰",store_settings:"스토어 설정",staff_roster:"직원 명부"};
+const TB={store_orders:"스토어 주문",store_payments:"입금 · 환불",store_order_parts:"파트별 정산",work_orders:"작업 배정서",erp_payouts:"프리랜서 지급",erp_ledger:"장부",partner_contracts:"파트너 계약",app_roles:"권한",pkg_plans:"패키지",pkg_lines:"패키지 배분",store_coupons:"쿠폰",store_settings:"스토어 설정",staff_roster:"직원 명부",doc_vault:"문서 보관함",doc_changes:"문서 변경 결재",doc_receipts:"문서 수신 확인",partner_agreements:"계약 서명",erp_proc_cfg:"공정 기준",erp_capacity:"투입 한도"};
 const OPN={insert:"추가",update:"수정",delete:"삭제"},BYK={boss:"대표",mgmt:"경영지원",staff:"직원",member:"회원",guest:"손님",system:"시스템"};
 const short=v=>{const t=v===null||v===undefined?"없음":typeof v==="object"?JSON.stringify(v):String(v);return t.length>60?t.slice(0,60)+"…":t};
 function audit(){const w=el("div"),f=sel([["","전체"],...Object.entries(TB)],auTbl);f.onchange=()=>{auTbl=f.value;draw()};
