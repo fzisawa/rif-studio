@@ -11,7 +11,7 @@ const markRead=ids=>{ids=ids.filter(i=>i&&!irds.has(i));if(!ids.length)return Pr
 let fold="in",sub="open",mode="list",selId=null,selKind="in",picked=new Set(),filt={un:false,st:false,at:false},q="",compose=null,usage=null,newCount=-1;
 const lc=s=>String(s==null?"":s).toLowerCase();
 const tok=s=>lc(s).match(/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/g)||[];
-/* 내 메일 = 내 주소 · 별칭으로 온 메일 + 내가 멤버인 🔒 비공개 공용 메일함(biz@ 등)으로 온 메일 → 받은 편지함에도 바로 보여요 */
+/* 내 메일 = 내 주소 · 별칭으로 온 메일 + 내가 멤버인 비공개 공용 메일함(biz@ 등)으로 온 메일 → 받은 편지함에도 바로 보여요 */
 const myPriv=()=>boxes.filter(b=>b.private&&(bmem[b.id]||[]).includes(X.me)).map(b=>b.addr);
 const mineMsg=m=>X.myAddrs.some(a=>m._t.has(a))||myPriv().some(a=>m._t.has(a));
 const boxesOf=m=>boxes.filter(b=>m._t.has(b.addr));
@@ -71,13 +71,13 @@ function isOrph(m){if(!X.staff.length)return false;/* 직원 목록을 아직 �
 function go(k){fold=k;sub="open";selId=null;picked.clear();q="";filt={un:false,st:false,at:false};compose=null;mode=(k==="manage"||k==="tpl")?k:"list";render()}
 function drawFolders(){
   const f=$("of");if(!f)return;f.replaceChildren();const c=counts();
-  const nb=el("button",{className:"onew",type:"button",textContent:"✉ 새 메일"});nb.onclick=()=>openCompose({});f.append(nb);
+  const nb=el("button",{className:"onew",type:"button",textContent:"새 메일"});nb.onclick=()=>openCompose({});f.append(nb);
   const item=(k,label,n,sec)=>{const on=fold===k&&(mode==="list"||mode==="read"||k===mode);const d=el("div",{className:"ofi"+(on?" on":"")},[el("span",{textContent:label}),el("span",{className:"c",textContent:n||""})]);d.onclick=()=>go(k);f.append(d)};
   item("in","받은 편지함",c.in);item("star","별표 편지함","");item("out","보낸 편지함","");item("draft","임시보관함",c.draft);item("trash","휴지통",c.trash);
   f.append(el("div",{className:"ofh",textContent:"공용 메일함"}));
   if(!boxes.length)f.append(el("div",{className:"ofn",textContent:"아직 없어요"}));
-  boxes.forEach(b=>item("box:"+b.id,(b.private?"🔒 ":"")+b.name,c["box:"+b.id]));
-  if(isMgmt()){item("orph","미분류 메일",c.orph);item("manage","⚙ 공용 메일함 관리","")}
+  boxes.forEach(b=>item("box:"+b.id,(b.private?"":"")+b.name,c["box:"+b.id]));
+  if(isMgmt()){item("orph","미분류 메일",c.orph);item("manage","공용 메일함 관리","")}
   if(X.ceo)item("all","전체 메일 (대표)","");
   f.append(el("div",{className:"ofh",textContent:"도구"}));
   item("tpl","상용구","");
@@ -126,7 +126,7 @@ function drawList(om){
   const all=el("input",{type:"checkbox",title:"모두 선택",ariaLabel:"모두 선택"});all.onchange=()=>{const L=viewList();all.checked?L.forEach(m=>picked.add(keyOf(m))):picked.clear();fillRows();bulk()};
   const sr=el("input",{type:"search",placeholder:"메일 검색 (보낸 사람·제목·내용)",value:q,ariaLabel:"메일 검색"});sr.oninput=()=>{q=sr.value;fillRows()};
   const chip=(k,t)=>{const c=el("button",{type:"button",className:"chip"+(filt[k]?" on":""),textContent:t});c.onclick=()=>{filt[k]=!filt[k];c.classList.toggle("on",filt[k]);fillRows()};return c};
-  bar.append(all,btn("⟳","",()=>refresh(),"새로고침"),sr,chip("un","안 읽음"),chip("st","★ 별표"),chip("at","📎 첨부"));
+  bar.append(all,btn("⟳","",()=>refresh(),"새로고침"),sr,chip("un","안 읽음"),chip("st","★ 별표"),chip("at","첨부"));
   {const U=baseList().filter(m=>!m._o&&!m._d&&!m.done&&!m.deleted_at&&!irds.has(m.id));if(U.length&&fold!=="trash"&&fold!=="draft")bar.append(btn("✓ 모두 읽음 ("+U.length+")","",async()=>{await markRead(U.map(m=>m.id));render()},"이 목록의 안 읽은 메일을 모두 읽음으로"))}
   om.append(bar);
   const subs=fold.startsWith("box:")?[["open","받은 메일"],["done","완료"],["out","보낸 메일"]]:fold==="all"?[["open","받은 메일"],["out","보낸 메일"]]:null;
@@ -137,7 +137,7 @@ function drawList(om){
   fillRows();bulk()}
 function fillRows(){
   const box=$("omlist");if(!box)return;box.replaceChildren();const L=viewList();
-  if(fold==="trash"&&L.length){const eb=btn("🗑 휴지통 비우기 ("+L.length+")","danger",async()=>{if(!confirm("휴지통의 메일 "+L.length+"건을 영구 삭제할까요?\n되돌릴 수 없어요."))return;await purge(L);},"");eb.className+=" etb";box.append(eb)}
+  if(fold==="trash"&&L.length){const eb=btn("휴지통 비우기 ("+L.length+")","danger",async()=>{if(!confirm("휴지통의 메일 "+L.length+"건을 영구 삭제할까요?\n되돌릴 수 없어요."))return;await purge(L);},"");eb.className+=" etb";box.append(eb)}
   L.forEach(m=>box.append(row(m)));
   if(!L.length)box.append(el("p",{className:"oempty",textContent:fold==="out"?"보낸 메일이 없어요.":fold==="trash"?"휴지통이 비어 있어요.":fold==="draft"?"임시보관함이 비어 있어요.":fold==="star"?"별표 표시한 메일이 없어요.":q||filt.un||filt.st||filt.at?"조건에 맞는 메일이 없어요.":"메일이 없어요."}));
   const all=document.querySelector(".obar input[type=checkbox]");if(all)all.checked=!!L.length&&L.every(m=>picked.has(keyOf(m)))}
@@ -154,7 +154,7 @@ function row(m){
     const bs=boxesOf(m);if(fold==="all"||fold==="in"||fold==="star"||fold==="trash"||fold==="mine"){bs.forEach(b=>extra.push(el("span",{className:"cp bx",textContent:b.name,title:b.addr})));if(m.done&&bs.length)extra.push(el("span",{className:"cp",textContent:"✓ 완료"}))}
     if(fold==="all"&&!mineMsg(m)&&!bs.length){const sa=X.staff.find(x=>m._t.has(lc(x.email)));extra.push(el("span",{className:"cp",textContent:sa?"→ "+nm(sa.email):"미분류"}))}
     if(m.assignee_email)extra.push(el("span",{className:"cp as",textContent:"담당 "+nm(m.assignee_email)}))}
-  if((m.attachments||[]).length)extra.push(el("span",{className:"cp",textContent:"📎"}));
+  if((m.attachments||[]).length)extra.push(el("span",{className:"cp",textContent:"첨부"}));
   r.append(cb,st,el("span",{className:"fr1",textContent:from}),el("span",{className:"sjl"},[el("b",{textContent:subj}),el("span",{className:"pv2",textContent:pv?" — "+pv:""})]),el("span",{className:"chips1"},extra),el("span",{className:"dd",textContent:fmt(m._d?m.updated_at:m._o?m.created_at:m.received_at)}));
   r.onclick=()=>open(m);return r}
 const txtOf=h=>{try{return new DOMParser().parseFromString(h||"","text/html").body.textContent.replace(/\s+/g," ").trim()}catch(_){return""}};
@@ -174,14 +174,14 @@ function bulk(){
     b.append(btn("↩ 복원","p",run(async()=>{await Promise.all([ins.length?db.from("inbox_messages").update({deleted_at:null,deleted_by:null}).in("id",ins.map(x=>x.id)):null,...outs.map(x=>db.rpc("outbox_set_deleted",{p_id:x.id,p_del:false}))])})),
       btn("영구 삭제","danger",()=>purge(S)));
   }else if(fold==="draft"){
-    b.append(btn("🗑 삭제","danger",run(async()=>{await db.from("mail_drafts").delete().in("id",drs.map(x=>x.id))})));
+    b.append(btn("삭제","danger",run(async()=>{await db.from("mail_drafts").delete().in("id",drs.map(x=>x.id))})));
   }else{
     if(ins.length){
       b.append(btn("읽음","",run(async()=>{await markRead(ins.map(x=>x.id))})),
         btn("안 읽음","",run(async()=>{ins.forEach(x=>pend.delete(x.id));await db.from("inbox_reads").delete().in("msg_id",ins.map(x=>x.id)).eq("email",X.me)})),
         ...(fold.startsWith("box:")?[btn(sub==="done"?"↩ 받은 편지함으로":"✓ 완료","",run(async()=>{await db.from("inbox_messages").update({done:sub!=="done"}).in("id",ins.map(x=>x.id))}))]:[]),
         btn("★ 별표","",run(async()=>{const add=ins.filter(x=>!stars.has(x.id));if(add.length)await db.from("mail_stars").insert(add.map(x=>({msg_id:x.id,email:X.me})))})));}
-    b.append(btn("🗑 삭제","danger",run(async()=>{await Promise.all([ins.length?db.from("inbox_messages").update({deleted_at:now(),deleted_by:X.me}).in("id",ins.map(x=>x.id)):null,...outs.map(x=>db.rpc("outbox_set_deleted",{p_id:x.id,p_del:true}))])})));
+    b.append(btn("삭제","danger",run(async()=>{await Promise.all([ins.length?db.from("inbox_messages").update({deleted_at:now(),deleted_by:X.me}).in("id",ins.map(x=>x.id)):null,...outs.map(x=>db.rpc("outbox_set_deleted",{p_id:x.id,p_del:true}))])})));
   }
   b.append(btn("선택 해제","",()=>{picked.clear();fillRows();bulk()}))}
 async function purge(S){
@@ -235,7 +235,7 @@ function readIn(p,m){
   const bodyBox=el("div",{className:"obody"});
   const show=data=>{bodyBox.replaceChildren();
     bodyBox.append(mailFrame(data.body_html,data.body_text));
-    if((m.attachments||[]).length)bodyBox.prepend(el("div",{className:"atl"},m.attachments.map((x,i)=>{const b=el("button",{type:"button",className:"atb",textContent:"📎 "+x.filename+(x.size?" ("+mbyte(x.size)+")":"")});
+    if((m.attachments||[]).length)bodyBox.prepend(el("div",{className:"atl"},m.attachments.map((x,i)=>{const b=el("button",{type:"button",className:"atb",textContent:""+x.filename+(x.size?" ("+mbyte(x.size)+")":"")});
       b.onclick=async()=>{b.disabled=true;const {data:d,error}=await db.functions.invoke("mail-file",{body:{inbox_id:m.id,index:i}});b.disabled=false;if(error||!d||!d.url)return alert("파일을 가져오지 못했어요"+(d&&d.error?": "+d.error:""));window.open(d.url,"_blank","noopener")};return b})))};
   const id0=m.id;
   const go1=async()=>{if(bodies[id0])return bodies[id0];bodyBox.textContent="불러오는 중…";
@@ -257,10 +257,10 @@ function readIn(p,m){
     const star=btn(stars.has(m.id)?"★ 별표 해제":"☆ 별표","",async()=>{await toggleStar(m);star.textContent=stars.has(m.id)?"★ 별표 해제":"☆ 별표"});acts.append(star);
     const as=el("select",{title:"담당자",ariaLabel:"담당자"},[el("option",{value:"",textContent:"담당자 미지정"}),...X.staff.map(x=>el("option",{value:x.email,textContent:"담당 "+(x.name||x.email),selected:lc(x.email)===lc(m.assignee_email)}))]);
     as.onchange=async()=>{if(await upd({assignee_email:as.value})){drawFolders()}};acts.append(as);
-    acts.append(btn("📌 업무로","",async()=>{const who=m.assignee_email||X.me;const {error}=await db.from("intra_tasks").insert({title:("[메일] "+(m.subject||"(제목 없음)")).slice(0,200),detail:"보낸 사람: "+(m.from_name?m.from_name+" ":"")+"<"+m.from_addr+">\n받은 날짜: "+ftl(m.received_at)+"\n\n"+(m.preview||""),assignee_email:who,assignee_name:nm(who),due:null,created_by:X.me,created_by_name:X.myName});
+    acts.append(btn("업무로","",async()=>{const who=m.assignee_email||X.me;const {error}=await db.from("intra_tasks").insert({title:("[메일] "+(m.subject||"(제목 없음)")).slice(0,200),detail:"보낸 사람: "+(m.from_name?m.from_name+" ":"")+"<"+m.from_addr+">\n받은 날짜: "+ftl(m.received_at)+"\n\n"+(m.preview||""),assignee_email:who,assignee_name:nm(who),due:null,created_by:X.me,created_by_name:X.myName});
       if(error)return alert("업무로 만들지 못했어요");X.toast("업무 탭에 추가했어요 ✓");X.afterTask()},"이 메일로 업무 만들기"),
       btn("안 읽음으로","",()=>{irds.delete(m.id);pend.delete(m.id);db.from("inbox_reads").delete().eq("msg_id",m.id).eq("email",X.me).then(()=>{mode="list";selId=null;title();render()})}),
-      btn("🗑 삭제","danger",async()=>{if(await upd({deleted_at:new Date().toISOString(),deleted_by:X.me},"삭제하지 못했어요")){mode="list";selId=null;await load();render()}}))}
+      btn("삭제","danger",async()=>{if(await upd({deleted_at:new Date().toISOString(),deleted_by:X.me},"삭제하지 못했어요")){mode="list";selId=null;await load();render()}}))}
   if(isMgmt()){const rb=el("span",{className:"note",textContent:"읽은 사람: 불러오는 중…"});acts.append(rb);
     db.from("inbox_reads").select("email").eq("msg_id",m.id).then(({data})=>{rb.textContent="읽은 사람: "+((data||[]).map(r=>nm(r.email)).join(", ")||"아직 없어요")})}
   p.append(bodyBox);
@@ -292,8 +292,8 @@ function readOut(p,r){
     btn("→ 전달","",()=>openCompose({as:r.box_id?"box:"+r.box_id:"me",to:"",subject:/^(fwd?|전달):/i.test(r.subject)?r.subject:"Fwd: "+r.subject,quote:{head:"전달된 메일 · "+ftl(r.created_at)+" · 보낸 사람 "+r.sender+" · 받는 사람 "+r.to_email,text:r.body}})));
   if(canDel){if(r.deleted_at)acts.append(btn("↩ 복원","p",async()=>{const {error}=await db.rpc("outbox_set_deleted",{p_id:r.id,p_del:false});if(error)return alert("복원하지 못했어요");mode="list";await load();render()}),
       btn("영구 삭제","danger",async()=>{if(!confirm("이 메일을 영구 삭제할까요? 되돌릴 수 없어요."))return;const {error}=await db.rpc("outbox_purge",{p_ids:[r.id]});if(error)return alert("삭제하지 못했어요");mode="list";await load();render();loadUsage()}));
-    else acts.append(btn("🗑 삭제","danger",async()=>{const {error}=await db.rpc("outbox_set_deleted",{p_id:r.id,p_del:true});if(error)return alert("삭제하지 못했어요");mode="list";await load();render()}))}
-  if((r.attachments||[]).length)p.append(el("div",{className:"atl"},r.attachments.map(x=>el("span",{className:"atb",textContent:"📎 "+x.filename+(x.size?" ("+mbyte(x.size)+")":"")}))));
+    else acts.append(btn("삭제","danger",async()=>{const {error}=await db.rpc("outbox_set_deleted",{p_id:r.id,p_del:true});if(error)return alert("삭제하지 못했어요");mode="list";await load();render()}))}
+  if((r.attachments||[]).length)p.append(el("div",{className:"atl"},r.attachments.map(x=>el("span",{className:"atb",textContent:""+x.filename+(x.size?" ("+mbyte(x.size)+")":"")}))));
   p.append(obody);
   const sid=r.id;db.from("mail_outbox").select("body_html").eq("id",sid).single().then(({data})=>{if(data&&data.body_html&&selId===sid&&mode==="read")obody.replaceWith(mailFrame(data.body_html,"",200))})}
 
@@ -348,11 +348,11 @@ function drawCompose(om){
     const fr=document.createElement("iframe");fr.setAttribute("sandbox","allow-same-origin");fr.title="서명 미리보기";
     fr.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https: data: *; style-src \'unsafe-inline\'"><base href="'+location.href.replace(/[^/]*$/,"")+'"><body style="margin:12px 16px;font:14px/1.6 sans-serif;color:#2a2620">'+brand+own;
     fr.onload=()=>{try{fr.style.height=fr.contentDocument.documentElement.scrollHeight+4+"px"}catch(_){}};
-    sigBox.replaceChildren(el("div",{className:"sgh"},[el("b",{textContent:"✉ 이렇게 나가요 (예시)"}),el("span",{textContent:mine?"본문 맨 아래에 로고 + 내 서명이 자동으로 붙어요. 제목 앞에는 [RIF STUDIO]가 붙어요.":(b?b.name+" ("+b.addr+") 이름으로 나가요. ":"")+"공용 메일은 개인 서명 없이 RIF STUDIO 로고만 붙고, 제목에 [RIF STUDIO]가 붙지 않아요."}),...(mine&&!sg.html&&!sg.text?[el("a",{href:"../mail/",target:"_blank",textContent:"서명 설정하기 ↗"})]:[])]),fr)};
+    sigBox.replaceChildren(el("div",{className:"sgh"},[el("b",{textContent:"이렇게 나가요 (예시)"}),el("span",{textContent:mine?"본문 맨 아래에 로고 + 내 서명이 자동으로 붙어요. 제목 앞에는 [RIF STUDIO]가 붙어요.":(b?b.name+" ("+b.addr+") 이름으로 나가요. ":"")+"공용 메일은 개인 서명 없이 RIF STUDIO 로고만 붙고, 제목에 [RIF STUDIO]가 붙지 않아요."}),...(mine&&!sg.html&&!sg.text?[el("a",{href:"../mail/",target:"_blank",textContent:"서명 설정하기 ↗"})]:[])]),fr)};
   fromSel.onchange=drawSig;drawSig();
   /* 첨부 */
   const files=c.files,MAXB=10*1024*1024,afl=el("div",{className:"atl"}),fi=el("input",{type:"file",multiple:true,hidden:true}),msgx=el("span",{className:"note"});
-  const drawF=()=>{afl.replaceChildren(...files.map((f,i)=>{const x=el("button",{type:"button",className:"atx",textContent:"✕",title:"빼기"});x.onclick=()=>{files.splice(i,1);drawF()};return el("span",{className:"atb"},[document.createTextNode("📎 "+f.name+" ("+mbyte(f.size)+") "),x])}))};
+  const drawF=()=>{afl.replaceChildren(...files.map((f,i)=>{const x=el("button",{type:"button",className:"atx",textContent:"✕",title:"빼기"});x.onclick=()=>{files.splice(i,1);drawF()};return el("span",{className:"atb"},[document.createTextNode(""+f.name+" ("+mbyte(f.size)+") "),x])}))};
   const addF=list=>{for(const f of list){if(files.length>=10){msgx.className="note err";msgx.textContent="첨부는 최대 10개까지예요.";break}
     if(files.reduce((a,x)=>a+x.size,0)+f.size>MAXB){msgx.className="note err";msgx.textContent="첨부 합계는 10MB까지예요: "+f.name;continue}files.push(f)}drawF()};
   fi.onchange=()=>{addF([...fi.files]);fi.value=""};drawF();
@@ -365,7 +365,7 @@ function drawCompose(om){
   /* 상용구 */
   const tp=el("select",{ariaLabel:"상용구",className:"ctpl"},[el("option",{value:"",textContent:"상용구 넣기 ▾"}),...tpls.map(t=>el("option",{value:t.id,textContent:(t.shared?"공용 · ":"내 것 · ")+t.title}))]);
   tp.onchange=()=>{const t=tpls.find(x=>x.id===tp.value);tp.value="";if(!t)return;if(!sj.value.trim()&&t.subject)sj.value=t.subject;bd.focus();document.execCommand("insertText",false,t.body);touch()};
-  const ab=btn("📎 파일 첨부","",()=>fi.click());
+  const ab=btn("파일 첨부","",()=>fi.click());
   const doneAfter=el("input",{type:"checkbox",checked:!!c.inbox});const dl=el("label",{className:"ck3 cdone"},[doneAfter,document.createTextNode(" 보낸 뒤 이 메일을 완료 처리 (공용 메일함의 완료 탭으로)")]);{const im=c.inbox&&inbox.find(x=>x.id===c.inbox);dl.hidden=!(im&&boxesOf(im).length);if(dl.hidden)doneAfter.checked=false}
   /* 임시 저장 */
   let tmr=null;const touch=()=>{c.dirty=true;clearTimeout(tmr);tmr=setTimeout(()=>saveDraft(false),2500)};
@@ -427,11 +427,11 @@ function drawManage(om){
   const tb=el("tbody");
   boxes.forEach(b=>{const mem=((bmem[b.id]||[]).map(nm).join(", ")||(b.private?"(멤버 없음 · 대표만 봐요)":"(멤버 없음 · 대표·경영지원부만 봐요)"))+(b.private?" · 비공개":"");
     const prot=b.addr==="support@rif-studio.com";
-    tb.append(el("tr",{},[el("td",{},[el("b",{textContent:(b.private?"🔒 ":"")+b.name})]),el("td",{textContent:b.addr}),el("td",{className:"wd",textContent:mem,title:mem}),el("td",{className:"wd",textContent:b.descr||"",title:b.descr||""}),el("td",{className:"ac"},[btn("수정","",()=>boxDlg(b)),document.createTextNode(" "),...(prot?[]:[btn("삭제","danger",async()=>{if(!confirm("'"+b.name+"' 메일함을 지울까요?\n이 주소로 온 기존 메일은 그대로 남지만 '미분류 메일'로 옮겨져요."))return;const {error}=await db.rpc("mailbox_delete",{p_id:b.id});if(error)return alert(errTxt(error));await load();render()})])])]))});
+    tb.append(el("tr",{},[el("td",{},[el("b",{textContent:(b.private?"":"")+b.name})]),el("td",{textContent:b.addr}),el("td",{className:"wd",textContent:mem,title:mem}),el("td",{className:"wd",textContent:b.descr||"",title:b.descr||""}),el("td",{className:"ac"},[btn("수정","",()=>boxDlg(b)),document.createTextNode(" "),...(prot?[]:[btn("삭제","danger",async()=>{if(!confirm("'"+b.name+"' 메일함을 지울까요?\n이 주소로 온 기존 메일은 그대로 남지만 '미분류 메일'로 옮겨져요."))return;const {error}=await db.rpc("mailbox_delete",{p_id:b.id});if(error)return alert(errTxt(error));await load();render()})])])]))});
   if(!boxes.length)tb.append(el("tr",{},[el("td",{colSpan:5,textContent:"아직 공용 메일함이 없어요."})]));
   p.append(el("div",{className:"tbw",style:"margin-top:14px"},[el("table",{className:"jt"},[el("thead",{},[el("tr",{},["이름","주소","멤버","설명",""].map(t=>el("th",{textContent:t})))]),tb])]));
   p.append(el("h3",{className:"sech",textContent:"이런 메일함을 많이 써요 (눌러서 만들기)"}),el("div",{className:"chips2"},PRESETS.filter(x=>!boxes.some(b=>b.addr===x[0]+"@rif-studio.com")).map(([a,n,d])=>{const c=el("button",{type:"button",className:"chip",textContent:n+" · "+a+"@"});c.onclick=()=>boxDlg(null,{local:a,name:n,descr:d});return c})));
-  p.append(el("p",{className:"note",style:"margin-top:16px",textContent:"멤버가 아닌 경영지원부·대표도 공용 메일함을 볼 수 있어요(🔒 비공개 메일함은 멤버와 대표만). 사원 개인 주소가 아닌 주소로 온 메일 중 만들어 둔 메일함이 없는 것은 '미분류 메일'에 모여요."}))}
+  p.append(el("p",{className:"note",style:"margin-top:16px",textContent:"멤버가 아닌 경영지원부·대표도 공용 메일함을 볼 수 있어요(비공개 메일함은 멤버와 대표만). 사원 개인 주소가 아닌 주소로 온 메일 중 만들어 둔 메일함이 없는 것은 '미분류 메일'에 모여요."}))}
 function boxDlg(b,pre){
   const old=document.getElementById("bxdlg");if(old)old.remove();pre=pre||{};
   const sel=new Set(b?(bmem[b.id]||[]):[]);
@@ -439,7 +439,7 @@ function boxDlg(b,pre){
     nmI=el("input",{value:b?b.name:(pre.name||""),maxLength:60,placeholder:"예) 협업·제안"}),
     fnI=el("input",{value:b?b.from_name:"RIF STUDIO",maxLength:60,placeholder:"RIF STUDIO"}),
     ds=el("input",{value:b?b.descr:(pre.descr||""),maxLength:300,placeholder:"어떤 메일을 받는 곳인지 한 줄"});
-  const pv=el("input",{type:"checkbox",checked:!!(b&&b.private)}),pvRow=el("label",{className:"ck3"},[pv,document.createTextNode(" 🔒 비공개 — 멤버와 대표만 봐요 (경영지원부에게도 안 보여요)")]);pvRow.hidden=!X.ceo;
+  const pv=el("input",{type:"checkbox",checked:!!(b&&b.private)}),pvRow=el("label",{className:"ck3"},[pv,document.createTextNode(" 비공개 — 멤버와 대표만 봐요 (경영지원부에게도 안 보여요)")]);pvRow.hidden=!X.ceo;
   const qI=el("input",{type:"search",placeholder:"사원 검색"}),lst=el("div",{className:"rml"}),cnt=el("span",{className:"note"});
   const dirx=X.dir.length?X.dir:X.staff.map(s=>({email:s.email,name:s.name}));
   const draw=()=>{lst.replaceChildren();const k=lc(qI.value.trim());
@@ -493,7 +493,7 @@ function init(ctx){
   X=ctx;if(started)return;started=true;
   $("of").replaceChildren();$("om").replaceChildren();
   load().then(()=>{render();loadUsage();newCount=title()});
-  poll=setInterval(()=>{if(document.hidden||!X)return;if(mode==="compose")return;const prev=newCount;load().then(()=>{const n=title();if(mode==="list"){drawFolders();fillRows();bulk()}else drawFolders();newCount=n;if(prev>=0&&n>prev)X.toast("새 메일이 왔어요 ✉")})},60000)}
+  poll=setInterval(()=>{if(document.hidden||!X)return;if(mode==="compose")return;const prev=newCount;load().then(()=>{const n=title();if(mode==="list"){drawFolders();fillRows();bulk()}else drawFolders();newCount=n;if(prev>=0&&n>prev)X.toast("새 메일이 왔어요")})},60000)}
 function reset(){started=false;X=null;clearInterval(poll);inbox=[];outbox=[];boxes=[];drafts=[];tpls=[];bodies={};notes={};picked.clear();compose=null;mode="list";fold="in";selId=null;document.title="Intranet · RIF STUDIO";const t=$("ib");if(t)t.hidden=true}
 return{init,reset,refresh,show:()=>{if(X&&mode==="list")fillRows()}}
 })();

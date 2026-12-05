@@ -4,7 +4,7 @@
    - 누가 어느 채널에 들어갈 수 있는지는 DB(voice_topic_ok)가 정해요. */
 window.RIFVOICE=(()=>{
 const A=()=>window.RIFAPP||{};
-/* 음질: 기본 128kbps(말소리 처리 켬) · 🎵 고음질 256kbps 스테레오(원음 그대로 · 이어폰 권장) */
+/* 음질: 기본 128kbps(말소리 처리 켬) · 고음질 256kbps 스테레오(원음 그대로 · 이어폰 권장) */
 const RATE={std:128000,hq:256000};
 const MIC=hq=>hq?{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2,sampleRate:48000}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1,sampleRate:48000};
 /* Opus 설정: 최대 256kbps · 스테레오 · 끊김 보정(FEC)을 서로 허용 */
@@ -86,14 +86,14 @@ async function signal(m){
 function drop(k){if(!cur)return;const p=cur.peers.get(k);if(!p)return;try{p.pc.close()}catch(_){}if(p.au)p.au.remove();cur.peers.delete(k);cur.speak.delete(k);drawBar()}
 const send=(to,x)=>{try{cur.ch.send({type:"broadcast",event:"sig",payload:{from:KEY(),to,...x}})}catch(_){}};
 
-/* 🎵 고음질 켜고 끄기: 마이크를 다시 열어(말소리 처리 끔 · 스테레오) 모든 연결의 소리를 바꿔 끼우고 256kbps로 */
+/* 고음질 켜고 끄기: 마이크를 다시 열어(말소리 처리 끔 · 스테레오) 모든 연결의 소리를 바꿔 끼우고 256kbps로 */
 async function setHQ(on){
   if(!cur||cur.hq===on)return;let ns;
   try{ns=await navigator.mediaDevices.getUserMedia({audio:MIC(on),video:false})}catch(_){t("마이크를 다시 열지 못했어요");return}
   const nt=ns.getAudioTracks()[0];nt.enabled=!cur.muted;const old=cur.stream;cur.stream=ns;cur.hq=on;
   for(const p of cur.peers.values()){for(const sd of p.pc.getSenders())if(sd.track&&sd.track.kind==="audio")try{await sd.replaceTrack(nt)}catch(_){}await applyRate(p)}
   old.getTracks().forEach(x=>x.stop());meters.delete("me");watch("me",ns);track();drawBar();
-  t(on?"🎵 고음질 256kbps · 원음 그대로 보내요 (이어폰을 써 주세요)":"기본 음질 128kbps · 말소리 처리 켬")}
+  t(on?"고음질 256kbps · 원음 그대로 보내요 (이어폰을 써 주세요)":"기본 음질 128kbps · 말소리 처리 켬")}
 /* ── 말하는 사람 표시 ── */
 const meters=new Map();
 function watch(k,stream){if(!actx)return;try{const src=actx.createMediaStreamSource(stream),an=actx.createAnalyser();an.fftSize=512;src.connect(an);meters.set(k,{an,buf:new Uint8Array(an.fftSize)})}catch(_){}}
@@ -113,14 +113,14 @@ function drawBar(){
   const st=others?(conn<others?"연결하는 중…":"연결됨"):(cur.topic.startsWith("voice:dm:")?"상대를 기다리는 중…":"혼자 있어요");
   const ps=el("div",{className:"vps"},list.map(p=>el("span",{className:"vp"+(p.muted?" mu":"")+(p.hq?" hq":""),title:(p.name||nm(p.email))+(p.muted?" · 마이크 꺼짐":"")+(p.hq?" · 고음질 256kbps":"")},[el("i",{textContent:(p.name||nm(p.email)||"?").slice(0,1)}),el("span",{textContent:(p.key===KEY()?"나":(p.name||nm(p.email)))})])));
   ps.querySelectorAll(".vp").forEach((x,i)=>x.dataset.k=list[i].key);
-  const mic=el("button",{type:"button",className:"vb"+(cur.muted?" off":""),textContent:cur.muted?"🔇 마이크 꺼짐":"🎤 마이크",title:"마이크 켜기/끄기"});
+  const mic=el("button",{type:"button",className:"vb"+(cur.muted?" off":""),textContent:cur.muted?"마이크 꺼짐":"마이크",title:"마이크 켜기/끄기"});
   mic.onclick=()=>{cur.muted=!cur.muted;cur.stream.getAudioTracks().forEach(x=>x.enabled=!cur.muted);track();drawBar()};
-  const spk=el("button",{type:"button",className:"vb"+(cur.deaf?" off":""),textContent:cur.deaf?"🔈 소리 꺼짐":"🔊 소리",title:"다른 사람 소리 켜기/끄기"});
+  const spk=el("button",{type:"button",className:"vb"+(cur.deaf?" off":""),textContent:cur.deaf?"소리 꺼짐":"소리",title:"다른 사람 소리 켜기/끄기"});
   spk.onclick=()=>{cur.deaf=!cur.deaf;cur.peers.forEach(p=>{if(p.au)p.au.muted=cur.deaf});drawBar()};
-  const hq=el("button",{type:"button",className:"vb"+(cur.hq?" on":""),textContent:cur.hq?"🎵 고음질 256k":"🎵 128k",title:cur.hq?"고음질(256kbps · 스테레오 · 원음) 켜짐 — 누르면 기본 128kbps로":"기본 128kbps(말소리 처리) — 누르면 고음질 256kbps 스테레오로. 작업물을 들려줄 때 써요 · 이어폰 권장"});
+  const hq=el("button",{type:"button",className:"vb"+(cur.hq?" on":""),textContent:cur.hq?"고음질 256k":"128k",title:cur.hq?"고음질(256kbps · 스테레오 · 원음) 켜짐 — 누르면 기본 128kbps로":"기본 128kbps(말소리 처리) — 누르면 고음질 256kbps 스테레오로. 작업물을 들려줄 때 써요 · 이어폰 권장"});
   hq.onclick=()=>setHQ(!cur.hq);
   const out=el("button",{type:"button",className:"vb end",textContent:"나가기"});out.onclick=()=>leave();
-  b.replaceChildren(el("div",{className:"vhd"},[el("b",{textContent:"🎙 "+cur.label}),el("span",{className:"note",textContent:st+" · "+list.length+"명"})]),ps,el("div",{className:"vbs"},[mic,spk,hq,out]));
+  b.replaceChildren(el("div",{className:"vhd"},[el("b",{textContent:""+cur.label}),el("span",{className:"note",textContent:st+" · "+list.length+"명"})]),ps,el("div",{className:"vbs"},[mic,spk,hq,out]));
   paintSpeak()}
 
 /* ── 화면: 채팅 왼쪽 위 회의실 카드 ── */
@@ -128,26 +128,26 @@ function drawHall(){
   const h=$v("vhall");if(!h)return;const inHall=cur&&cur.topic==="voice:hall";
   const names=hallState.map(p=>p.email===A().me?"나":(p.name||nm(p.email)));
   const b=el("button",{type:"button",className:"btn small"+(inHall?" ghost":""),textContent:inHall?"나가기":"참여"});b.onclick=()=>inHall?leave():join("voice:hall","회의실");
-  h.replaceChildren(el("div",{className:"vht"},[el("b",{textContent:"🎙 회의실"}),el("span",{className:"note",textContent:names.length?names.join(", "):"아무도 없어요 · 들어가면 바로 말할 수 있어요"})]),b)}
+  h.replaceChildren(el("div",{className:"vht"},[el("b",{textContent:"회의실"}),el("span",{className:"note",textContent:names.length?names.join(", "):"아무도 없어요 · 들어가면 바로 말할 수 있어요"})]),b)}
 
 /* ── 채팅 위쪽 버튼: 전체 → 회의실 · 채팅방 → 방 음성 · 1:1 → 통화 ── */
 let lastHead=null,lastCtx=null;
 function decorate(head,ctx){
   if(!head)return;lastHead=head;lastCtx=ctx;head.querySelectorAll(".vgo").forEach(x=>x.remove());let b;
-  if(ctx.room){const tp="voice:room:"+ctx.room.id,on=cur&&cur.topic===tp;b=el("button",{type:"button",className:"ob2 vgo",textContent:on?"🎙 음성 나가기":"🎙 음성 참여"});b.onclick=()=>on?leave():join(tp,"👥 "+ctx.room.name)}
-  else if(ctx.to&&ctx.to!==A().me){const tp=dmTopic(ctx.to),on=cur&&cur.topic===tp;b=el("button",{type:"button",className:"ob2 vgo",textContent:on?"📞 통화 끊기":"📞 음성 통화"});b.onclick=()=>on?leave():call(ctx.to)}
-  else{const on=cur&&cur.topic==="voice:hall";b=el("button",{type:"button",className:"ob2 vgo",textContent:on?"🎙 회의실 나가기":"🎙 회의실 참여"});b.onclick=()=>on?leave():join("voice:hall","회의실")}
+  if(ctx.room){const tp="voice:room:"+ctx.room.id,on=cur&&cur.topic===tp;b=el("button",{type:"button",className:"ob2 vgo",textContent:on?"음성 나가기":"음성 참여"});b.onclick=()=>on?leave():join(tp,""+ctx.room.name)}
+  else if(ctx.to&&ctx.to!==A().me){const tp=dmTopic(ctx.to),on=cur&&cur.topic===tp;b=el("button",{type:"button",className:"ob2 vgo",textContent:on?"통화 끊기":"음성 통화"});b.onclick=()=>on?leave():call(ctx.to)}
+  else{const on=cur&&cur.topic==="voice:hall";b=el("button",{type:"button",className:"ob2 vgo",textContent:on?"회의실 나가기":"회의실 참여"});b.onclick=()=>on?leave():join("voice:hall","회의실")}
   head.append(b)}
 
 /* ── 1:1 통화 · 통화 알림 ── */
 let callT=null;
 async function call(to){const tp=dmTopic(to);if(!(await join(tp,nm(to)+" 님과 통화")))return;
   try{ringCh.send({type:"broadcast",event:"ring",payload:{to:String(to).toLowerCase(),from:A().me,name:A().myName||nm(A().me),topic:tp}})}catch(_){}
-  t("📞 "+nm(to)+" 님에게 거는 중…");clearTimeout(callT);
+  t(""+nm(to)+" 님에게 거는 중…");clearTimeout(callT);
   callT=setTimeout(()=>{if(cur&&cur.topic===tp&&!(cur.list||[]).some(p=>p.key!==KEY())){leave(true);t(nm(to)+" 님이 받지 않았어요")}},45000)}
 function onRing(p){
   if(!p||p.to!==A().me)return;if(cur&&cur.topic===p.topic)return;hideRing();
-  const box=el("div",{className:"vring",role:"alertdialog"},[el("b",{textContent:"📞 "+(p.name||nm(p.from))+" 님의 음성 통화"}),el("div",{className:"vbs"},[])]);
+  const box=el("div",{className:"vring",role:"alertdialog"},[el("b",{textContent:""+(p.name||nm(p.from))+" 님의 음성 통화"}),el("div",{className:"vbs"},[])]);
   const ok=el("button",{type:"button",className:"btn small p",textContent:"받기"}),no=el("button",{type:"button",className:"btn small ghost",textContent:"거절"});
   ok.onclick=()=>{hideRing();join(p.topic,(p.name||nm(p.from))+" 님과 통화")};
   no.onclick=()=>{hideRing();try{ringCh.send({type:"broadcast",event:"decline",payload:{to:p.from,from:A().me,topic:p.topic}})}catch(_){}};

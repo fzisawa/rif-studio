@@ -23,14 +23,14 @@ new MutationObserver(inSync).observe(box,{attributes:true,attributeFilter:["hidd
 let sheet=null;
 const closeSheet=()=>{if(sheet){sheet.remove();sheet=null}};
 function openSheet(){closeSheet();
-  const row=(ic,t,fn,cls)=>{const b=mk("button",{type:"button",className:"ash-row "+(cls||"")},[mk("span",{className:"ash-ic",textContent:ic}),mk("span",{textContent:t})]);b.onclick=()=>{closeSheet();fn()};return b};
+  const row=(ic,t,fn,cls)=>{const b=mk("button",{type:"button",className:"ash-row "+(cls||"")},[...(ic?[mk("span",{className:"ash-ic",textContent:ic})]:[]),mk("span",{textContent:t})]);b.onclick=()=>{closeSheet();fn()};return b};
   const go=t=>()=>{const b=tabs.querySelector('button[data-t="'+t+'"]');if(b)b.click();scrollTo(0,0)};
   const who=($("who")||{}).textContent||"",items=[];
-  const qb=tabs.querySelector('button[data-t="q"]');if(qb&&!qb.hidden)items.push(row("📮","문의 게시판",go("q")));
-  items.push(row("📝","작업 배정서 · 단가표",go("k")),row("💰","정산",go("m")),row("👥","사원 정보",go("e")),row("🙂","내 프로필",go("s")));
-  const adm=$("admlink");if(adm&&!adm.hidden)items.push(row("⚙️","관리자 페이지",()=>{location.href=adm.href}));
-  if(!sa)items.push(row("📱","앱으로 설치하기",()=>{const d=document.querySelector("details.inst");if(!d)return;const pm=$("pm"),pb=$("pmb");if(pm&&pb){pb.replaceChildren(mk("h2",{textContent:"앱으로 설치하기"}),d.querySelector(".instb").cloneNode(true));pm.hidden=false}}));
-  items.push(row("🌐","RIF STUDIO 사이트",()=>{location.href="../"}),row("↩","로그아웃",()=>{const o=$("out");if(o&&confirm("로그아웃할까요?"))o.click()},"out"));
+  const qb=tabs.querySelector('button[data-t="q"]');if(qb&&!qb.hidden)items.push(row("","문의 게시판",go("q")));
+  items.push(row("","작업 배정서 · 단가표",go("k")),row("","ERP",go("m")),row("","사원 정보",go("e")),row("","내 프로필",go("s")));
+  const adm=$("admlink");if(adm&&!adm.hidden)items.push(row("","관리자 페이지",()=>{location.href=adm.href}));
+  if(!sa)items.push(row("","앱으로 설치하기",()=>{const d=document.querySelector("details.inst");if(!d)return;const pm=$("pm"),pb=$("pmb");if(pm&&pb){pb.replaceChildren(mk("h2",{textContent:"앱으로 설치하기"}),d.querySelector(".instb").cloneNode(true));pm.hidden=false}}));
+  items.push(row("","RIF STUDIO 사이트",()=>{location.href="../"}),row("↩","로그아웃",()=>{const o=$("out");if(o&&confirm("로그아웃할까요?"))o.click()},"out"));
   const pa=mk("span",{className:"ash-av big"});pa.style.backgroundImage=av.style.backgroundImage;pa.textContent=av.textContent;
   sheet=mk("div",{className:"ash-sheet"},[mk("div",{className:"ash-sbox"},[mk("div",{className:"ash-grip"}),mk("div",{className:"ash-me"},[pa,mk("div",{},[mk("b",{textContent:"RIF Intranet"}),mk("span",{textContent:who})])]),...items])]);
   sheet.onclick=e=>{if(e.target===sheet)closeSheet()};document.body.append(sheet)}

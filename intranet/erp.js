@@ -15,7 +15,7 @@ const toast=t=>{try{RIFAPP.toast(t)}catch(_){}};
 const CAT_OUT=["외주비(프리랜서)","스토어 환불","장비·소프트웨어","광고·홍보","임차료(사무실)","통신비","수수료(결제·플랫폼)","소모품","교통·출장","식대·접대","세금·공과금","기타 지출"];
 const CAT_IN=["스토어 매출","용역 매출(외주 의뢰)","유튜브·플랫폼 수익","기타 수입"];
 const EVID=["세금계산서","카드","현금영수증","계좌이체","간이영수증","없음"];
-let ROLE={owner:false,boss:false,mgmt:false},AU=[],RL={granted:[],roster:[]},auTbl="";let mgmt=null,view="sum",month=today().slice(0,7),PO=[],LG=[],DIR=[],busy=false;let SO=[],SP=[];
+let ROLE={owner:false,boss:false,mgmt:false},AU=[],RL={granted:[],roster:[]},auTbl="";let FL={lots:[],loose:[],mine:[]},fstep="";let mgmt=null,view="flow",month=today().slice(0,7),PO=[],LG=[],DIR=[],busy=false;let SO=[],SP=[];
 const css=`#perp .ebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}#perp .ebar .sp{flex:1}
 #perp .mon{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:16px}#perp .mon button{border:1px solid var(--ln2);background:var(--bg);color:var(--fg);width:32px;height:32px;cursor:pointer;font:inherit}
 #perp .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:0 0 18px}
@@ -23,6 +23,8 @@ const css=`#perp .ebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;ma
 #perp .card small{display:block;color:var(--mut);font-size:12px;margin-bottom:4px}#perp .card b{font-size:22px;letter-spacing:-.01em}
 #perp .card i{display:block;font-style:normal;color:var(--mut);font-size:12px;margin-top:4px;line-height:1.5}
 #perp .card.in b{color:var(--ok)}#perp .card.out b{color:var(--fg)}#perp .card.warn{border-top-color:var(--ac)}
+#perp .flc{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}#perp .flc .card{text-align:left;cursor:pointer;font:inherit;color:inherit}#perp .flc .card.sel{outline:2px solid var(--fg);outline-offset:-2px}
+#perp .flt td,#perp .flt th{white-space:nowrap}#perp .flt small{display:block;color:var(--mut);font-size:11.5px;font-weight:400}#perp .fc{text-align:center;font-size:13px}#perp .fc.done{background:rgba(47,133,90,.16)}#perp .fc.run{background:rgba(214,158,46,.26);font-weight:700}#perp .fc.wait{color:var(--mut)}#perp .fc.na{color:var(--ln2)}#perp .flt td.late{color:#c0392b;font-weight:700}
 #perp .ehint{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.6;padding:10px 14px;border:1px dashed var(--ln2)}
 #perp td.n{text-align:right;font-variant-numeric:tabular-nums;max-width:none}#perp td.ac{white-space:normal;max-width:none;min-width:150px}#perp td.ac .act{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}#perp td.ac .btn{margin:0!important}#perp td.wd{max-width:220px}
 #perp .st{display:inline-block;padding:1px 9px;font-size:12px;font-weight:700;background:var(--hv);white-space:nowrap}
@@ -53,16 +55,17 @@ async function load(){const box=$("perp");if(!box||busy)return;busy=true;sty();
     if(a.error)throw a.error;if(b.error)throw b.error;PO=a.data||[];LG=b.data||[];
     /* 경영지원 · 대표: 스토어 주문과 입금 기록도 같이 읽어요 (받을 돈 · 장부에 안 적힌 입금을 보여 주려고) */
     if(mgmt){const [c,d]=await Promise.all([db.from("store_orders").select("id,no,name,total,deposit,paid_amount,status"),db.from("store_payments").select("id,order_id,method,status,krw_amount,created_at").in("status",["paid","refund"])]);SO=c.data||[];SP=d.data||[]}
+    {const fr=await db.rpc("erp_flow");if(fr.data)FL=fr.data}
     if(ROLE.boss){const [x,y]=await Promise.all([db.from("audit_log").select("*").order("id",{ascending:false}).limit(300),db.rpc("roles_list")]);AU=x.data||[];RL=y.data||RL}
     draw()}
   catch(e){box.replaceChildren(el("p",{className:"note err",textContent:"정산 정보를 불러오지 못했어요: "+(e.message||e)}))}
   busy=false}
 
 function draw(){const box=$("perp");
-  if(!mgmt)return box.replaceChildren(el("h2",{textContent:"내 정산"}),mine());
-  const tabs=el("div",{className:"sub"},[["sum","이번 달 한눈에"],["po","프리랜서 지급"],["lg","장부 (입출금)"],...(ROLE.boss?[["au","변경 기록"],["ro","권한"]]:[])].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.setAttribute("aria-pressed",String(view===k));b.onclick=()=>{view=k;draw()};return b}));
+  if(!mgmt)return box.replaceChildren(el("h2",{textContent:"내 공정"}),flowMine(),el("h2",{textContent:"내 정산",style:"margin-top:28px"}),mine());
+  const tabs=el("div",{className:"sub"},[["flow","공정 현황"],["sum","이번 달 한눈에"],["po","프리랜서 지급"],["lg","장부 (입출금)"],...(ROLE.boss?[["au","변경 기록"],["ro","권한"]]:[])].map(([k,t])=>{const b=el("button",{type:"button",textContent:t});b.setAttribute("aria-pressed",String(view===k));b.onclick=()=>{view=k;draw()};return b}));
   const mon=el("span",{className:"mon"},[el("button",{type:"button",textContent:"◀",ariaLabel:"지난달",onclick:()=>{month=shift(month,-1);draw()}}),el("span",{textContent:mname(month)}),el("button",{type:"button",textContent:"▶",ariaLabel:"다음 달",onclick:()=>{month=shift(month,1);draw()}})]);
-  box.replaceChildren(el("h2",{textContent:"정산"}),tabs,...(view==="sum"||view==="lg"?[el("div",{className:"ebar"},[mon])]:[]),view==="sum"?summary():view==="po"?payouts():view==="au"?audit():view==="ro"?roles():ledger())}
+  box.replaceChildren(el("h2",{textContent:"ERP"}),tabs,...(view==="sum"||view==="lg"?[el("div",{className:"ebar"},[mon])]:[]),view==="flow"?flow():view==="sum"?summary():view==="po"?payouts():view==="au"?audit():view==="ro"?roles():ledger())}
 
 /* ── 변경 기록 (대표만): 금액 · 상태 · 권한을 누가 언제 바꿨는지 서버가 자동으로 적어요. 화면에서는 고칠 수 없어요 ── */
 const TB={store_orders:"스토어 주문",store_payments:"입금 · 환불",store_order_parts:"파트별 정산",work_orders:"작업 배정서",erp_payouts:"프리랜서 지급",erp_ledger:"장부",partner_contracts:"파트너 계약",app_roles:"권한",pkg_plans:"패키지",pkg_lines:"패키지 배분",store_coupons:"쿠폰",store_settings:"스토어 설정",staff_roster:"직원 명부"};
@@ -88,6 +91,43 @@ function roles(){const w=el("div");
     w.append(el("div",{className:"ef"},[lab("직원",who),lab("권한",ro),lab("메모",nt),el("div",{className:"row"},[ok])]))}
   w.append(el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["이름","계정","권한","어디서 온 권한인지",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},rows)])]));return w}
 
+/* ── 공정 현황: 주문 한 건을 Lot으로 보고, 수주 → 입금 → 믹싱 · 일러스트 · 영상 → 검수 · 출하 → 정산 공정을 어디까지 지났는지 보여 줘요.
+   대표 · 경영지원은 전체 Lot을, 파트너는 본인 배정서(내 공정)만 봐요. 금액과 손님 정보는 파트너 화면에 내려오지 않아요 (서버에서 걸러요). ── */
+const PF=[["sale","수주"],["pay","입금"],["mix","믹싱"],["art","일러스트"],["video","영상"],["ship","검수 · 출하"],["settle","정산"]];
+const partKey=f=>/영상|video/i.test(f)?"video":/일러|illust|그림/i.test(f)?"art":"mix";
+const dleft=d=>d?Math.round((new Date(d+"T00:00:00")-new Date(new Date().toDateString()))/864e5):null;
+const dchip=d=>{const n=dleft(d);return n===null?"-":d.slice(5).replace("-",".")+" ("+(n<0?(-n)+"일 지남":n===0?"오늘":"D-"+n)+")"};
+function lotCells(o){const c={},ps={};(o.parts||[]).forEach(p=>{ps[partKey(p.field||"")]=p});
+  c.sale=o.status==="new"?["run","상담 중"]:["done","완료"];
+  c.pay=o.status==="new"?["wait","대기"]:o.status==="deposit"?["run","입금 대기"]:["done",o.paid>=o.total?"완납":"착수금"];
+  ["mix","art","video"].forEach(k=>{const p=ps[k];if(!p){c[k]=["na","-"];return}const st=+p.stage||0;
+    c[k]=st>=100||p.wo_status==="done"?["done","완료"]:st>0?["run",st+"%"]:!p.wo?["wait","배정 전"]:p.wo_status==="offered"?["wait","동의 대기"]:["wait","착수 전"];c[k].push(p.who||"",p.wo||"")});
+  const act=["mix","art","video"].filter(k=>c[k][0]!=="na"),allDone=act.length>0&&act.every(k=>c[k][0]==="done");
+  c.ship=["shipped","paid","done"].includes(o.status)?["done","완료"]:o.status==="working"&&allDone?["run","출하 대기"]:["wait","대기"];
+  c.settle=["paid","done"].includes(o.status)?(o.unpaid>0?["run","지급 대기 "+o.unpaid+"건"]:["done","완료"]):o.status==="shipped"?["run","잔금 대기"]:["wait","대기"];
+  const cur=PF.find(([k])=>c[k][0]==="run")||PF.find(([k])=>c[k][0]==="wait"),dues=(o.parts||[]).filter(p=>p.due&&(+p.stage||0)<100).map(p=>p.due).sort();
+  return {c,cur:cur?cur[0]:"end",due:dues[0]||null}}
+const fcell=x=>el("td",{className:"fc "+x[0]},[x[1],...(x[2]?[el("small",{textContent:x[2]})]:[])]);
+function flow(){const w=el("div"),L=FL.lots.map(o=>({o,...lotCells(o)})),cnt=k=>L.filter(x=>x.cur===k).length;
+  const cards=el("div",{className:"cards flc"},[...PF,["end","완료"]].map(([k,t])=>{const b=el("button",{type:"button",className:"card"+(fstep===k?" sel":"")},[el("small",{textContent:t+" 공정"}),el("b",{textContent:cnt(k)+"건"})]);b.onclick=()=>{fstep=fstep===k?"":k;draw()};return b}));
+  const list=L.filter(x=>!fstep||x.cur===fstep),late=L.filter(x=>x.due&&dleft(x.due)<0).length;
+  const rows=list.map(x=>el("tr",{},[el("td",{},[el("b",{textContent:x.o.no}),el("small",{textContent:String(x.o.created_at).slice(0,10)})]),el("td",{},[x.o.item||"-",el("small",{textContent:x.o.name||""})]),...PF.map(([k])=>fcell(x.c[k])),
+    el("td",{className:x.due&&dleft(x.due)<0?"late":"",textContent:x.due?dchip(x.due):"-"}),el("td",{},[el("b",{textContent:x.cur==="end"?"완료":(PF.find(p=>p[0]===x.cur)||["",""])[1]})])]));
+  w.append(el("p",{className:"ehint",textContent:"주문 한 건을 Lot 하나로 보고 공정을 따라 흘려 보내요. 공정 카드를 누르면 그 공정에 머물러 있는 Lot만 보여요. 칸 색: 초록 = 지남, 노랑 = 지금 머무는 공정, 흐림 = 아직. 믹싱 · 일러스트 · 영상 칸은 주문의 '파트별 정산'에 배정서를 연결하면 파트너가 고른 단계가 그대로 나와요."}),
+    cards,...(late?[el("p",{className:"note err",textContent:"마감이 지난 Lot "+late+"건"})]:[]),
+    list.length?el("div",{className:"mtw"},[el("table",{className:"mt flt"},[el("thead",{},[el("tr",{},["Lot (주문)","품목 · 고객",...PF.map(p=>p[1]),"가장 빠른 마감","현재 공정"].map(t=>el("th",{textContent:t})))]),el("tbody",{},rows)])]):el("p",{className:"note",textContent:FL.lots.length?"이 공정에 머물러 있는 Lot이 없어요.":"진행 중인 주문이 없어요. 스토어 주문이 들어오면 여기에 Lot으로 나타나요."}));
+  if(FL.loose.length)w.append(el("h3",{textContent:"주문에 연결되지 않은 배정서",style:"margin-top:22px"}),woFlow(FL.loose,true));
+  return w}
+function woCells(o){const st=+o.stage||0,ac=o.status!=="offered";
+  if(o.status==="stopped")return [["done","동의"],[st>=30?"done":"na",st>=30?"완료":"-"],[st>=60?"done":"na",st>=60?"완료":"-"],["na","중도 종료"],["na","-"],[o.paid?"done":"run",o.paid?"지급 완료":"정산 "+st+"%"]];
+  return [ac?["done","동의"]:["run","동의 대기"],st>=30?["done","완료"]:ac?["run","작업 중"]:["wait","대기"],st>=60?["done","완료"]:st>=30?["run","작업 중"]:["wait","대기"],st>=100?["done","완료"]:st>=60?["run","작업 중"]:["wait","대기"],
+    o.status==="done"?["done","승인"]:st>=100?["run","승인 대기"]:["wait","대기"],o.paid?["done","지급 완료"]:o.status==="done"?["run",o.payout?"지급 예정":"정산 등록 전"]:["wait","대기"]]}
+function woFlow(arr,who){const rows=arr.map(o=>el("tr",{},[el("td",{},[el("b",{textContent:o.no}),...(who&&o.who?[el("small",{textContent:o.who})]:[])]),el("td",{textContent:o.title||""}),...woCells(o).map(fcell),
+    el("td",{className:o.due&&st100(o)&&dleft(o.due)<0?"late":"",textContent:o.due?dchip(o.due):"-"}),...(who?[]:[el("td",{textContent:(o.rev_used||0)+" / "+(o.revisions||0)})])]));
+  return el("div",{className:"mtw"},[el("table",{className:"mt flt"},[el("thead",{},[el("tr",{},["배정서","작업","배정","1단계","2단계","최종","납품 승인","지급","마감",...(who?[]:["수정"])].map(t=>el("th",{textContent:t})))]),el("tbody",{},rows)])])}
+const st100=o=>(+o.stage||0)<100&&o.status==="accepted";
+function flowMine(){return FL.mine.length?el("div",{},[el("p",{className:"ehint",textContent:"내가 맡은 배정서가 공정을 어디까지 지났는지 보여 줘요. 단계는 '작업·단가' 탭의 배정서에서 직접 고르고, 납품 승인과 지급은 회사가 처리해요."}),woFlow(FL.mine,false)]):el("p",{className:"note",textContent:"맡은 배정서가 없어요."})}
+
 /* ── 이번 달 한눈에 ── */
 function summary(){const L=LG.filter(r=>ym(r.d)===month),sIn=L.filter(r=>r.kind==="in").reduce((s,r)=>s+r.amount,0),sOut=L.filter(r=>r.kind==="out").reduce((s,r)=>s+r.amount,0);
   const live=PO.filter(p=>!p.cancelled),due=live.filter(p=>!p.paid_on&&ym(p.due_on)===month),late=live.filter(p=>!p.paid_on&&p.due_on&&p.due_on<today());
@@ -106,7 +146,7 @@ function summary(){const L=LG.filter(r=>ym(r.d)===month),sIn=L.filter(r=>r.kind=
     card("in","손님에게 지금 받을 돈",won(dueNow.reduce((s,o)=>s+dueOf(o),0)),dueNow.length+"건 (착수금 · 납품 뒤 잔금)"+(later?" · 제작 중 주문의 잔금 "+won(later)+"은 납품 뒤":"")),
     ...(unposted().length?[card("warn","장부에 안 적힌 스토어 입금 · 환불",unposted().length+"건","'장부' 탭 › '스토어 입금 · 환불 가져오기'를 눌러 주세요")]:[])])]);
   /* 원천징수 신고 자료: 지난달 지급분을 표로 만들어 문서 보관함에 5년 보존으로 넣어요 (주민등록번호는 넣지 않아요) */
-  if(mgmt&&window.RIFVAULT){const pm=shift(month,-1),wb=el("button",{type:"button",className:"btn ghost",textContent:"📄 "+Number(pm.slice(5))+"월 지급분 원천징수 자료를 문서 보관함에 저장"});
+  if(mgmt&&window.RIFVAULT){const pm=shift(month,-1),wb=el("button",{type:"button",className:"btn ghost",textContent:""+Number(pm.slice(5))+"월 지급분 원천징수 자료를 문서 보관함에 저장"});
     wb.onclick=async()=>{if(!paidPrev.length)return alert(Number(pm.slice(5))+"월에 지급 완료한 건이 없어요.");if(!confirm(pm+" 지급분 "+paidPrev.length+"건의 원천징수 자료를 문서 보관함에 저장할까요?\n5년 보존으로 저장되며, 같은 달 자료가 이미 있으면 개정판으로 올라가요."))return;
       const qv=v=>{const t=String(v==null?"":v);return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t},it=p=>Math.floor(p.gross*0.03),rowsW=[...paidPrev].sort((a,b)=>String(a.paid_on).localeCompare(String(b.paid_on))).map(p=>[p.paid_on,p.worker_name||name(p.worker_email,""),p.worker_email||"",p.title,p.gross,p.tax?it(p):0,p.tax?p.tax-it(p):0,p.tax,p.net,p.tax?"사업소득 3.3% 원천징수":"원천징수 없음 (세금계산서 등)"]);
       const sum=k=>paidPrev.reduce((t,p)=>t+(p[k]||0),0),txt="\ufeff"+[["리후 스튜디오 원천징수 신고 자료",pm+" 지급분","작성 "+today()],[],["지급일","소득자","이메일","작업","지급액(세전)","소득세","지방소득세","원천세 합계","실지급액","구분"],...rowsW,[],["합계",paidPrev.length+"건","","",sum("gross"),"","",sum("tax"),sum("net"),""],[],["※ 주민등록번호는 이 자료에 넣지 않습니다. 신고할 때 정산용 서식에서 확인합니다."]].map(r=>r.map(qv).join(",")).join("\r\n");
@@ -224,5 +264,5 @@ function mine(){const rows=PO.filter(p=>p.worker_email===me()&&!p.cancelled),y=t
 
 function start(){const tb=document.querySelector('#tabs button[data-t="m"]');if(tb)tb.addEventListener("click",load)}
 start();
-return {load,reset(){mgmt=null;PO=[];LG=[];DIR=[];view="sum"}};
+return {load,reset(){mgmt=null;PO=[];LG=[];DIR=[];view="flow";FL={lots:[],loose:[],mine:[]}}};
 })();

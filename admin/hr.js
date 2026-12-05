@@ -8,7 +8,7 @@ const dleft=s=>{const m=DRE.exec(String(s||""));if(!m)return null;const n=new Da
 const dday=d=>d<0?"만료 "+(-d)+"일 지남":d===0?"오늘 만료":"D-"+d;
 const expired=r=>!r.used_at&&Date.now()-new Date(r.issued_at).getTime()>DAYS*86400000;
 const live=r=>r.status!=="left",soon=r=>live(r)&&!!ymd(r.contract_end)&&dleft(r.contract_end)<=SOON;
-const lock=()=>{PIN=null;rows=[];view=[];owners={};edit=null;filt="all";OPEN.clear();clearTimeout(tm);$("hr-body").hidden=true;$("hmod").hidden=true;$("hrq").value="";$("hrcnt").textContent="";$("hsum").replaceChildren();$("hrtb").replaceChildren();$("hrlock").textContent="🔒 대표 잠금 해제"};
+const lock=()=>{PIN=null;rows=[];view=[];owners={};edit=null;filt="all";OPEN.clear();clearTimeout(tm);$("hr-body").hidden=true;$("hmod").hidden=true;$("hrq").value="";$("hrcnt").textContent="";$("hsum").replaceChildren();$("hrtb").replaceChildren();$("hrlock").textContent="대표 잠금 해제"};
 const err=e=>{const m=String((e&&e.message)||e||"");return /bad pin/.test(m)?"비밀번호가 맞지 않아요":/only unused/.test(m)?"이미 가입한 사번은 삭제할 수 없어요 (퇴사 처리를 쓰세요)":/8 digits|emp_no invalid/.test(m)?"사번은 공백 없이 1~20자여야 해요":/already used/.test(m)?"이미 있는 사번이에요":/bad division|bad team/.test(m)?"본부/부 값이 올바르지 않아요":/bad email/.test(m)?"이메일 형식이 올바르지 않아요":/bad kind/.test(m)?"계약 형태 값이 올바르지 않아요":/bad contract dates/.test(m)?"계약 만료일이 입사일보다 빨라요":/ceo account/.test(m)?"대표님 계정은 퇴사 처리할 수 없어요":/admin only/.test(m)?"대표 계정으로 로그인해 주세요":m};
 const fnErr=async(data,error)=>{if(error){try{return (await error.context.json()).error}catch(_){return error.message}}return data&&data.ok?"":(data&&data.error)||"알 수 없는 오류"};
 async function load(){
@@ -171,7 +171,7 @@ $("hpo").onclick=async()=>{const p=$("hpi").value;if(!p)return;
   const {data,error}=await db.rpc("check_ceo_pin",{p_pin:p});
   if(error&&/permission denied|JWT|401/i.test(error.message||"")){$("hpe").textContent="로그인이 풀렸어요. 로그아웃 후 다시 로그인해 주세요";try{await db.auth.signOut({scope:"local"})}catch(_){}setTimeout(()=>location.reload(),1500);return}
   if(error||!data){$("hpe").textContent="비밀번호가 맞지 않아요";return}
-  PIN=p;$("hpi").value="";pm.hidden=true;$("hr-body").hidden=false;$("hrlock").textContent="🔓 잠금 (열림)";clearTimeout(tm);tm=setTimeout(lock,10*60*1000);load();drawOrgU()};
+  PIN=p;$("hpi").value="";pm.hidden=true;$("hr-body").hidden=false;$("hrlock").textContent="잠금 (열림)";clearTimeout(tm);tm=setTimeout(lock,10*60*1000);load();drawOrgU()};
 $("hpi").onkeydown=e=>{if(e.key==="Enter")$("hpo").click()};
 $("out").addEventListener("click",lock);
 /* 로그아웃되면(다른 탭에서 로그아웃 포함) 바로 잠가요 */

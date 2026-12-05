@@ -18,16 +18,16 @@ function ask({title,rows,warn,kind,o,okText,opt}){return new Promise(res=>{
   mod.onclick=e=>{if(e.target===mod)done(null)};
   const sent=kind&&(mails[o.id]||[]).some(m=>m.kind===kind);
   let cb=null,mailPart;
-  if(!kind)mailPart=el("p",{className:"note",textContent:"✉ 이 변경으로는 손님에게 메일이 가지 않아요."});
-  else if(!o.email)mailPart=el("p",{className:"note",textContent:"📵 이메일이 없는 주문이라 메일이 가지 않아요. 디스코드"+(o.discord?" ("+o.discord+")":"")+"로 직접 연락해 주세요."});
-  else if(sent)mailPart=el("p",{className:"note",textContent:"✉ 「"+(MK[kind]||kind)+"」 메일은 이미 보낸 적이 있어 다시 가지 않아요. (필요하면 아래 메일 기록에서 다시 보내기)"});
+  if(!kind)mailPart=el("p",{className:"note",textContent:"이 변경으로는 손님에게 메일이 가지 않아요."});
+  else if(!o.email)mailPart=el("p",{className:"note",textContent:"이메일이 없는 주문이라 메일이 가지 않아요. 디스코드"+(o.discord?" ("+o.discord+")":"")+"로 직접 연락해 주세요."});
+  else if(sent)mailPart=el("p",{className:"note",textContent:"「"+(MK[kind]||kind)+"」 메일은 이미 보낸 적이 있어 다시 가지 않아요. (필요하면 아래 메일 기록에서 다시 보내기)"});
   else{cb=el("input",{type:"checkbox",checked:true});mailPart=el("label",{style:"display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;cursor:pointer;font-size:14px"},[cb,el("span",{},[el("b",{textContent:"손님에게 「"+(MK[kind]||kind)+"」 메일 보내기"}),el("br"),el("small",{className:"note",textContent:o.email+" 로 보내요. 체크를 풀면 메일 없이 바꾸기만 해요."})])])}
   const no=el("button",{type:"button",className:"mbtn",textContent:"취소"}),go=el("button",{type:"button",className:"mbtn p",textContent:okText||"확인"});
   const ob=opt?el("input",{type:"checkbox",checked:true}):null;
   no.onclick=()=>done(null);go.onclick=()=>done({mail:cb?cb.checked:false,opt:ob?ob.checked:false});
   box.append(el("h3",{textContent:title,style:"margin:0 0 10px"}),
     el("dl",{style:"display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 12px;font-size:14px"},rows.flatMap(([k,v])=>[el("dt",{textContent:k,style:"color:var(--mut)"}),el("dd",{textContent:v,style:"margin:0;font-weight:600"})])),
-    ...(warn?[el("p",{textContent:"⚠ "+warn,style:"margin:0 0 12px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad,#d64545) 10%,transparent);color:var(--bad,#d64545);font-size:13px"})]:[]),
+    ...(warn?[el("p",{textContent:"주의: "+warn,style:"margin:0 0 12px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--bad,#d64545) 10%,transparent);color:var(--bad,#d64545);font-size:13px"})]:[]),
     ...(ob?[el("label",{style:"display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;cursor:pointer;font-size:14px;margin-bottom:8px"},[ob,el("span",{textContent:opt})])]:[]),
     mailPart,el("div",{style:"display:flex;gap:8px;justify-content:flex-end;margin-top:14px"},[no,go]));
   mod.append(box);document.body.append(mod);go.focus()})}
@@ -46,11 +46,11 @@ function badge(n){[document.querySelector('#tabs button[data-t="t"] .bd'),docume
 /* 손님이 주문 · 취소하거나 결제가 들어오면 바로 알려요 (목록을 펼쳐 고치는 중이면 숫자만 바꾸고 알림만 띄워요) */
 let feedCh=null;
 function goLive(){if(feedCh)return;try{feedCh=db.channel("store-feed").on("postgres_changes",{event:"INSERT",schema:"public",table:"erp_feed"},p=>{const r=p.new||{};if(r.scope!=="store")return;
-  try{window.RIFAPP&&RIFAPP.toast("🛒 "+r.title)}catch(_){}count();const pn=$("pso");if(pn&&!pn.hidden&&started&&!open)load()}).subscribe()}catch(_){}}
+  try{window.RIFAPP&&RIFAPP.toast(""+r.title)}catch(_){}count();const pn=$("pso");if(pn&&!pn.hidden&&started&&!open)load()}).subscribe()}catch(_){}}
 async function count(){goLive();try{const {count:n,error}=await db.from("store_orders").select("id",{count:"exact",head:true}).eq("status","deposit");if(!error)badge(n||0)}catch(_){}}
 /* 결제 수단: 지금은 계좌 · PayPal, 카드 PG를 붙이면 card / easy(간편결제)로 같은 표에 들어와요 */
-const PM={bank:"🏦 계좌 입금",paypal:"🅿 PayPal",card:"💳 카드",easy:"📱 간편결제",other:"기타"};
-const REG=cc=>!cc?["❔","확인 불가","x"]:cc==="KR"?["🇰🇷","한국","kr"]:cc==="JP"?["🇯🇵","일본","jp"]:["🌐","해외 · "+cc,"ov"];
+const PM={bank:"계좌 입금",paypal:"PayPal",card:"카드",easy:"간편결제",other:"기타"};
+const REG=cc=>!cc?["?","확인 불가","x"]:cc==="KR"?["KR","한국","kr"]:cc==="JP"?["JP","일본","jp"]:["GL","해외 · "+cc,"ov"];
 const regKey=cc=>!cc?"unknown":cc==="KR"?"kr":cc==="JP"?"jp":"ov";
 const css=`.sod .sumr{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.sod .sumr span{padding:6px 12px;border:1px solid var(--ln);border-radius:99px;font-size:13px;background:var(--bg)}.sod .sumr b{margin-left:4px}
 .sod .rg{white-space:nowrap}.sod .pmb{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:var(--hv);white-space:nowrap}.sod .pmb.no{color:var(--mut)}
@@ -65,7 +65,7 @@ function pane(){
   return el("div",{id:"pso",className:"sod",hidden:true},[
     el("div",{className:"mbar"},[el("b",{id:"soc"}),
       sel("sos",[["","전체 상태"],...Object.entries(ST).map(([k,[t]])=>[k,t])],"상태"),
-      sel("sor",[["","전체 지역"],["kr","🇰🇷 한국"],["jp","🇯🇵 일본"],["ov","🌐 해외"],["unknown","❔ 확인 불가"]],"지역"),
+      sel("sor",[["","전체 지역"],["kr","한국"],["jp","일본"],["ov","해외"],["unknown","확인 불가"]],"지역"),
       sel("sop",[["","전체 결제"],["none","미결제"],...Object.entries(PM)],"결제 수단"),
       el("input",{id:"soq",placeholder:"검색 (주문번호·이름·이메일·상품)"}),el("button",{className:"mbtn",type:"button",id:"sorf",textContent:"새로고침"}),
       el("span",{className:"mnote",textContent:"지역은 주문할 때 접속한 IP 기준이에요. 줄을 누르면 연락처 · 배송지 · 결제 기록이 열려요."})]),
@@ -93,7 +93,7 @@ function draw(){
   const live=orders.filter(o=>o.status!=="cancel"),cnt=k=>live.filter(o=>regKey(o.country)===k).length;
   const byM={};orders.forEach(o=>(pays[o.id]||[]).filter(p=>p.status==="paid").forEach(p=>{byM[p.method]=(byM[p.method]||0)+(p.krw_amount||0)}));
   $("sosum").replaceChildren(...[["상담 중",live.filter(o=>o.status==="new").length+"건"],["착수금 대기",live.filter(o=>o.status==="deposit").length+"건"+(live.some(o=>waitDays(o)>=3)?" (3일 경과 "+live.filter(o=>waitDays(o)>=3).length+")":""),"hot"],["제작 중",live.filter(o=>o.status==="working").length+"건"],["잔금 · 결제 대기",live.filter(o=>o.status==="shipped").length+"건"],
-    ["🇰🇷 한국",cnt("kr")+"건"],["🇯🇵 일본",cnt("jp")+"건"],["🌐 해외",cnt("ov")+"건"],
+    ["한국",cnt("kr")+"건"],["일본",cnt("jp")+"건"],["해외",cnt("ov")+"건"],
     ...Object.entries(byM).map(([m,v])=>[(PM[m]||m)+" 받은 금액",won(v)])].map(([k,v,c])=>el("span",{className:c||""},[document.createTextNode(k),el("b",{textContent:v})])));
   badge(live.filter(o=>o.status==="deposit").length);
   tb.replaceChildren();
@@ -127,7 +127,7 @@ function draw(){
     if(open===o.id)tb.append(detail(o))})}
 /* 손님 메일: 상태를 바꿀 때 확인 팝업에서 보내기를 고르면 서버가 보내요 (주문 접수 · 재안내 · 손님 취소는 자동). 실패하면 여기서 다시 보내요. 이메일 없이 디스코드만 적은 주문은 직접 연락해 주세요 */
 function mailBox(o){
-  if(!o.email)return el("p",{className:"note",textContent:"📵 이메일 없음 — 디스코드"+(o.discord?" ("+o.discord+")":"")+"로 직접 연락해 주세요. 자동 메일은 가지 않아요."});
+  if(!o.email)return el("p",{className:"note",textContent:"이메일 없음 — 디스코드"+(o.discord?" ("+o.discord+")":"")+"로 직접 연락해 주세요. 자동 메일은 가지 않아요."});
   const M=mails[o.id]||[];if(!M.length)return el("p",{className:"note",textContent:"아직 보낸 메일이 없어요."});
   return el("ul",{className:"pyl"},M.map(m=>{const li=el("li",{textContent:(m.sent_at?"✓ ":"✕ ")+(MK[m.kind]||m.kind)+" · "+new Date(m.sent_at||m.created_at).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"})+(m.sent_at?"":" · 보내지 못함"+(m.error?" ("+m.error+")":""))});
     if(!m.sent_at){const b=el("button",{type:"button",className:"mbtn",textContent:"다시 보내기",style:"margin-left:6px"});b.onclick=async e=>{e.stopPropagation();b.disabled=true;const {error}=await db.rpc("store_mail_retry",{p_id:m.id});if(error){b.disabled=false;return alert("다시 보내지 못했어요: "+error.message)}setTimeout(load,2500)};li.append(b)}
@@ -138,7 +138,7 @@ function detail(o){
   const P=pays[o.id]||[];
   const list=el("ul",{className:"pyl"},P.length?P.map(p=>el("li",{textContent:[new Date(p.created_at).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"}),PM[p.method]||p.method,p.provider,(p.status==="refund"?"↩ 환불 −":"")+(p.currency==="KRW"?won(p.amount):p.currency+" "+Number(p.amount).toFixed(2)+(p.krw_amount?" (≈"+won(p.krw_amount)+")":"")),p.status==="paid"||p.status==="refund"?"":p.status,p.ref?"참조 "+p.ref:"",p.memo||"",p.created_by&&p.created_by!=="paypal"?"기록 "+p.created_by.split("@")[0]:""].filter(Boolean).join(" · ")})):[el("li",{className:"note",textContent:"아직 결제 기록이 없어요."})]);
   /* 계좌 입금 확인 (카드 PG가 붙으면 PG 결제는 서버가 자동으로 기록해요) */
-  const m=el("select",{},[["bank","🏦 계좌 입금"],["card","💳 카드 (수기)"],["other","기타"]].map(([v,t])=>el("option",{value:v,textContent:t})));
+  const m=el("select",{},[["bank","계좌 입금"],["card","카드 (수기)"],["other","기타"]].map(([v,t])=>el("option",{value:v,textContent:t})));
   const amt=el("input",{type:"number",min:0,step:1,value:dueOf(o)||o.total,title:"받은 금액 (원)"}),ref=el("input",{placeholder:"입금자명 · 거래번호"}),memo=el("input",{placeholder:"메모 (선택)"});
   const ok=el("button",{type:"button",className:"mbtn p",textContent:"✓ 결제 확인 기록"});
   ok.onclick=async e=>{e.stopPropagation();const a=Math.round(Number(amt.value)||0);if(a<=0)return alert("받은 금액을 넣어 주세요.");
@@ -159,7 +159,7 @@ function detail(o){
     if(!r)return;rq.disabled=true;
     const {error}=await db.rpc("store_request_deposit",{p_id:o.id,p_total:T,p_deposit:D,p_mail:r.mail});rq.disabled=false;if(error)return alert("요청하지 못했어요: "+error.message);try{window.RIFAPP&&RIFAPP.toast("착수금을 요청했어요 ✓")}catch(_){}load()};
   /* 환불 기록: 실제 송금은 직접 하고, 여기에 적으면 받은 금액에서 빠져요 (정산 장부에는 '스토어 입금 · 환불 가져오기'로 들어가요) */
-  const rAmt=el("input",{type:"number",min:0,step:100,placeholder:"환불한 금액 (원)",title:"환불한 금액 (원)"}),rM=el("select",{title:"환불 방법"},[["bank","🏦 계좌 이체"],["paypal","🅿 PayPal"],["other","기타"]].map(([v,t])=>el("option",{value:v,textContent:t}))),
+  const rAmt=el("input",{type:"number",min:0,step:100,placeholder:"환불한 금액 (원)",title:"환불한 금액 (원)"}),rM=el("select",{title:"환불 방법"},[["bank","계좌 이체"],["paypal","PayPal"],["other","기타"]].map(([v,t])=>el("option",{value:v,textContent:t}))),
     rMemo=el("input",{placeholder:"메모 (선택)",maxLength:200}),rOk=el("button",{type:"button",className:"mbtn",textContent:"환불 기록"});
   rOk.onclick=async e=>{e.stopPropagation();const a=Math.round(Number(rAmt.value)||0),paid=o.paid_amount||0;if(a<=0)return alert("환불한 금액을 넣어 주세요.");if(a>paid)return alert("받은 금액("+won(paid)+")보다 많이 환불할 수 없어요.");
     const r=await ask({title:"환불 기록",o,kind:null,okText:"환불 기록",rows:[["주문",o.no+" · "+o.name],["받은 금액",won(paid)],["환불 금액",won(a)],["환불 뒤 남는 금액",won(paid-a)]],

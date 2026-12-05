@@ -26,7 +26,7 @@ document.addEventListener("drop",e=>{if(!hasFiles(e))return;mark(null);
   if(!fs.length){say("이 칸에는 이 종류의 파일을 넣을 수 없어요.");return}
   if(!inp.multiple)fs=fs.slice(0,1);
   try{const dt=new DataTransfer();fs.forEach(f=>dt.items.add(f));inp.files=dt.files}catch(_){say("이 브라우저에서는 끌어다 놓기가 안 돼요. 첨부 버튼을 눌러 주세요.");return}
-  inp.dispatchEvent(new Event("change",{bubbles:true}));say("📎 "+(fs.length>1?fs.length+"개 파일":fs[0].name)+" 첨부했어요")});
+  inp.dispatchEvent(new Event("change",{bubbles:true}));say(""+(fs.length>1?fs.length+"개 파일":fs[0].name)+" 첨부했어요")});
 document.addEventListener("dragend",()=>mark(null));
 const st=document.createElement("style");
 st.textContent=".dropok{outline:2px dashed var(--ac,#7c5cd6)!important;outline-offset:4px;border-radius:12px}.droptip{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;padding:10px 18px;border-radius:99px;background:#1d1b22;color:#fff;font-size:13px;box-shadow:0 8px 24px #0005}.droptip[hidden]{display:none}";

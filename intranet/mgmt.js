@@ -92,30 +92,30 @@ function drawJ(){
     const dup=!!r.reapply; /* 같은 이메일로 예전에 지원한 적이 있으면(서버 판단, 비공개 지원서 포함) 빨간 음영 */
     const nick=cell(r.nickname||r.name);if(dup)nick.append(el("span",{className:"mdupb",textContent:"재지원"}));
     const mkMail=(k,t,cls)=>{
-      const bo=k==="mail_reject"||k==="mail_hire",no=bo&&!boss;const c=el("input",{type:"checkbox",checked:!!r[k],disabled:lk||no,title:no?"거절·채용 메일은 대표만 처리해요":lk?"대표가 결정한 지원서라 수정할 수 없어요":t+" 메일 보냄 표시 (✉로 보내면 자동 체크)"});
+      const bo=k==="mail_reject"||k==="mail_hire",no=bo&&!boss;const c=el("input",{type:"checkbox",checked:!!r[k],disabled:lk||no,title:no?"거절·채용 메일은 대표만 처리해요":lk?"대표가 결정한 지원서라 수정할 수 없어요":t+" 메일 보냄 표시 (메일 버튼으로 보내면 자동 체크)"});
       c.onclick=e=>e.stopPropagation();
       c.onchange=async()=>{const v=c.checked;c.disabled=true;const ok=await rpcSet("jr_set_check",{p_id:r.id,p_field:k,p_val:v},null,()=>{c.checked=!v});if(ok){r[k]=v;sb.hidden=!canSend();sd.hidden=!v}c.disabled=lk||no};
-      // ✉ 보내기: support@ 이름으로 지원자 출신 언어에 맞춰 발송 → 누른 사람의 보낸 편지함에 기록, 성공하면 자동 체크
+      // 보내기: support@ 이름으로 지원자 출신 언어에 맞춰 발송 → 누른 사람의 보낸 편지함에 기록, 성공하면 자동 체크
       const canSend=()=>!r[k]&&!no&&(!lk||bo);
       const sd=el("span",{className:"msent",textContent:"발송됨",title:t+" 메일을 보냈어요",hidden:!r[k]});
-      const sb=el("button",{type:"button",className:"msend",textContent:"✉",hidden:!canSend(),title:t+" 메일 보내기 (support@)"});
+      const sb=el("button",{type:"button",className:"msend",textContent:"메일",hidden:!canSend(),title:t+" 메일 보내기 (support@)"});
       sb.onclick=async e=>{e.stopPropagation();
         const lang={korea:"한국어",japan:"일본어",english:"영어",other:"영어"}[r.region]||"한국어·일본어·영어 한 통";
         if(!confirm((r.nickname||r.name)+" 님("+r.email+")에게 '"+t+"' 메일을 보낼까요?\n\n· 보내는 주소: support@rif-studio.com\n· 언어: "+lang+"\n· 내 보낸 편지함에 기록되고, 상대가 열면 '읽음'으로 표시돼요"))return;
         sb.disabled=true;sb.textContent="…";
         const {data,error}=await db.functions.invoke("send-applicant-mail",{body:{type:TYPE2[k],id:r.id}});
         let msg=data&&data.error;if(error&&!msg){try{msg=(await error.context.json()).error}catch(_){msg="보내지 못했어요"}}
-        if(msg){alert(msg);sb.disabled=false;sb.textContent="✉";return}
+        if(msg){alert(msg);sb.disabled=false;sb.textContent="메일";return}
         r[k]=true;c.checked=true;sb.hidden=true;sd.hidden=false;if(data&&data.warn)alert(data.warn)};
       return el("td",{className:"mk"+(cls?" "+cls:"")},[c,sb,sd])};
     const MC=[["mail_thanks","감사"],["mail_interview","면접"]].map(([k,t])=>mkMail(k,t));
-    /* 대표 채용 / 대표 거절 = 결정 체크 + 그 결정의 메일(✉)을 한 칸에 합침 */
+    /* 대표 채용 / 대표 거절 = 결정 체크 + 그 결정의 메일을 한 칸에 합침 */
     const CK=[["ceo_hire","mail_hire","채용"],["ceo_reject","mail_reject","거절"]].map(([k,mk,t],i)=>{
-      const c=el("input",{className:"cb b"+(i+2),type:"checkbox",checked:!!r[k],disabled:!boss||lk,title:lk?"결정된 지원서는 잠겨 있어요 (🔒 잠긴 지원서에서 풀 수 있어요)":"대표 "+t+" · 체크하면 이 지원서가 잠겨요"});c.onclick=e=>e.stopPropagation();
+      const c=el("input",{className:"cb b"+(i+2),type:"checkbox",checked:!!r[k],disabled:!boss||lk,title:lk?"결정된 지원서는 잠겨 있어요 (잠긴 지원서에서 풀 수 있어요)":"대표 "+t+" · 체크하면 이 지원서가 잠겨요"});c.onclick=e=>e.stopPropagation();
       c.onchange=async()=>{const v=c.checked;c.disabled=true;const ok=await rpcSet("jr_set_ceo_flag",{p_id:r.id,p_field:k,p_val:v},null,()=>{c.checked=!v});if(ok){r[k]=v;r.locked=!!(r.ceo_hire||r.ceo_reject);drawJ()}else c.disabled=false};
-      const done=el("span",{className:"msent",textContent:"✉ 발송됨",title:"지원자에게 "+t+" 메일을 보냈어요",hidden:!r[mk]});
+      const done=el("span",{className:"msent",textContent:"발송됨",title:"지원자에게 "+t+" 메일을 보냈어요",hidden:!r[mk]});
       const hire=mk==="mail_hire";
-      const sb=el("button",{type:"button",className:"msend",textContent:"✉ "+t+" 메일",hidden:!!r[mk],title:"지원자에게 "+t+" 메일 보내기 (support@)"+(hire?" · 사번도 함께 발급돼요":"")});
+      const sb=el("button",{type:"button",className:"msend",textContent:""+t+" 메일",hidden:!!r[mk],title:"지원자에게 "+t+" 메일 보내기 (support@)"+(hire?" · 사번도 함께 발급돼요":"")});
       sb.onclick=async e=>{e.stopPropagation();
         const lang={korea:"한국어",japan:"일본어",english:"영어",other:"영어"}[r.region]||"한국어·일본어·영어 한 통";
         const body={type:TYPE2[mk],id:r.id};
@@ -124,7 +124,7 @@ function drawJ(){
         sb.disabled=true;sb.textContent="보내는 중…";
         const {data,error}=await db.functions.invoke("send-applicant-mail",{body});
         let msg=data&&data.error;if(error&&!msg){try{msg=(await error.context.json()).error}catch(_){msg="보내지 못했어요"}}
-        if(msg){alert(msg);sb.disabled=false;sb.textContent="✉ "+t+" 메일";return}
+        if(msg){alert(msg);sb.disabled=false;sb.textContent=""+t+" 메일";return}
         r[mk]=true;sb.hidden=true;done.hidden=false;
         if(hire&&data)alert(data.emp_used?"채용 메일을 보냈어요.\n\n이미 인트라넷에 가입한 분이라 사번은 새로 발급하지 않았어요.":data.emp_no?"채용 메일을 보냈어요.\n\n· 사번 "+data.emp_no+(data.emp_reused?" (이미 발급돼 있던 사번을 다시 안내했어요)":" 을 발급해 메일에 함께 안내했어요")+"\n· 14일 안에 가입하면 돼요\n· 가입 대기 중인 사번은 관리자 › 인사정보에서 볼 수 있어요":"채용 메일을 보냈어요.");
         if(data&&data.warn)alert(data.warn)};
@@ -189,9 +189,9 @@ function openJD(r,lk){const old=$("mjd");if(old)old.remove();
   const links=el("div",{className:"jdl"},[["YouTube",r.youtube],["X (Twitter)",r.twitter],["Discord",r.discord]].map(([k,v])=>el("div",{},[el("b",{textContent:k}),lnk(v)||el("span",{className:"note",textContent:"-"})])));
   const x=el("button",{type:"button",className:"mx",textContent:"×",ariaLabel:"닫기"});x.onclick=closeJD;
   const head=el("div",{className:"jdh"},[el("div",{},[el("h2",{textContent:r.nickname||r.name||"-"}),el("p",{className:"note",textContent:[r.nickname?r.name:"",r.email,"#"+r.no+" · "+dt(r.created_at)].filter(Boolean).join("  ·  ")})]),x]);
-  const tags=el("div",{className:"jdt"},[el("span",{className:"chip",textContent:"출신 "+(R[r.region]||"-")}),...(flds(r)||"-").split(/,\s*/).filter(Boolean).map(f=>el("span",{className:"chip on",textContent:f})),...(r.reapply?[el("span",{className:"mdupb",textContent:"재지원"})]:[]),...(lk?[el("span",{className:"chip",textContent:"🔒 대표 결정됨"})]:[])]);
+  const tags=el("div",{className:"jdt"},[el("span",{className:"chip",textContent:"출신 "+(R[r.region]||"-")}),...(flds(r)||"-").split(/,\s*/).filter(Boolean).map(f=>el("span",{className:"chip on",textContent:f})),...(r.reapply?[el("span",{className:"mdupb",textContent:"재지원"})]:[]),...(lk?[el("span",{className:"chip",textContent:"대표 결정됨"})]:[])]);
   /* 지원서 ↔ 지원자 메일: 이 지원자와 주고받은 메일 대화로 바로 이동 */
-  const mb=el("button",{className:"mbtn",type:"button",textContent:"✉ 이 지원자와 주고받은 메일 보기"});
+  const mb=el("button",{className:"mbtn",type:"button",textContent:"이 지원자와 주고받은 메일 보기"});
   mb.onclick=async()=>{const k=jkey(r.email);closeJD();if(showSub)showSub("a");openQ=k;await loadQ();const th=threads.find(x=>x.key===k);
     if(!th){openQ=null;alert("이 지원자와 주고받은 메일이 아직 없어요.");return}
     openQ=k;drawQ();markRead(th);const d=[...document.querySelectorAll("#mqb tr.d")].find(x=>!x.hidden);if(d&&d.previousSibling)d.previousSibling.scrollIntoView({block:"center"})};
@@ -253,7 +253,7 @@ function subBadges(){[["a","join"],["q","inq"]].forEach(([k,ch])=>{const b=docum
   const n=threads.filter(t=>((ch==="join")===!!t.join)&&isNew(t)).length;b.hidden=!n;b.textContent=n})}
 const who2=e=>label(e)||e||"";
 const rdOf=t=>{const m=t.ins[t.ins.length-1];return m&&m.first_read_at?who2(m.first_read_by)+" · "+dt(m.first_read_at).slice(5):"-"};
-const rdText=m=>m.first_read_at?"👁 "+who2(m.first_read_by)+" 님이 먼저 확인 · "+dt(m.first_read_at):"👁 아직 아무도 확인하지 않았어요";
+const rdText=m=>m.first_read_at?""+who2(m.first_read_by)+" 님이 먼저 확인 · "+dt(m.first_read_at):"아직 아무도 확인하지 않았어요";
 function paint(t){const [k,s]=tstatus(t);if(t.ui){t.ui.bd.className="mbadge "+k;t.ui.bd.textContent=s;t.ui.rd.textContent=rdOf(t)}
   (t.ins||[]).forEach(m=>{const e=t.rds&&t.rds[m.id];if(e){e.textContent=rdText(m);e.className="mrd"+(m.first_read_at?" on":"")}});subBadges()}
 async function markRead(t){
@@ -303,13 +303,13 @@ function showBody(m,box){
       else{const t=h?toText(h):(showFull?txt:txtCut);body.append(el("div",{className:"mbody",textContent:t||txt||"(내용 없음)"}))}};
     draw();
     if(canToggle){tg.onclick=()=>{showFull=!showFull;tg.textContent=showFull?"이전 내용 접기":"이전 내용 보기";draw()};box.append(tg)}
-    if((m.attachments||[]).length)box.append(el("div",{className:"mnote",style:"display:flex;flex-wrap:wrap;gap:8px"},m.attachments.map((x,i)=>{const b=el("button",{type:"button",className:"mbtn",textContent:"📎 "+x.filename+(x.size?" ("+(x.size>=1048576?(x.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(x.size/1024))+" KB")+")":"")});
+    if((m.attachments||[]).length)box.append(el("div",{className:"mnote",style:"display:flex;flex-wrap:wrap;gap:8px"},m.attachments.map((x,i)=>{const b=el("button",{type:"button",className:"mbtn",textContent:""+x.filename+(x.size?" ("+(x.size>=1048576?(x.size/1048576).toFixed(1)+" MB":Math.max(1,Math.round(x.size/1024))+" KB")+")":"")});
       b.onclick=async()=>{b.disabled=true;const {data:d,error}=await db.functions.invoke("mail-file",{body:{inbox_id:m.id,index:i}});b.disabled=false;if(error||!d||!d.url)return alert("파일을 가져오지 못했어요"+(d&&d.error?": "+d.error:""));window.open(d.url,"_blank","noopener")};return b})))})}
 function buildQ(t,box){
   box.replaceChildren();
   box.append(el("p",{className:"mnote",textContent:"대화 "+t.ev.length+"건 · 받은 메일 "+t.ins.length+"통 · 보낸 메일 "+t.outs.length+"건 · "+(t.join?"이 지원자와 주고받은 메일(접수 알림 · 안내 메일 · 답장)을 모두 한 대화로 묶었어요":"같은 사람이 같은 제목(Re: 제외)으로 보낸 메일은 한 대화로 이어져요")}));
   const sj=v=>t.join?[el("div",{className:"msj",textContent:v||"(제목 없음)"})]:[];
-  if(t.join){const ab=el("button",{className:"mbtn",type:"button",textContent:"📄 이 지원자의 지원서 보기"});
+  if(t.join){const ab=el("button",{className:"mbtn",type:"button",textContent:"이 지원자의 지원서 보기"});
     ab.onclick=async e=>{e.stopPropagation();if(!rows.length)await loadJ();const em=String(t.from||"").trim().toLowerCase(),ap=rows.find(z=>(z.email||"").trim().toLowerCase()===em);
       if(!ap){alert("지원서를 찾을 수 없어요. 삭제됐거나, 대표 결정으로 잠긴 지원서일 수 있어요.");return}openJ=ap.id;openJD(ap,isLk(ap))};
     box.append(el("div",{className:"jdm"},[ab]))}
@@ -317,10 +317,10 @@ function buildQ(t,box){
   t.ev.forEach((e,i)=>{
     const ind="margin-left:"+Math.min(i,5)*18+"px";
     if(e.k==="in"){const m=e.m,body=el("div",{className:"mbd"},[el("span",{className:"mnote",textContent:"본문 불러오는 중…"})]);
-      tl.append(el("div",{className:"mmsg in",style:ind},[el("div",{className:"h"},[el("span",{className:"mwho in",textContent:"📩 "+(m.from_name||m.from_addr)}),el("span",{textContent:" <"+m.from_addr+"> → "+(m.to_addrs||"support@rif-studio.com")+" · "+dt(m.received_at)}),(()=>{const r=el("span",{className:"mrd"+(m.first_read_at?" on":""),textContent:rdText(m)});(t.rds=t.rds||{})[m.id]=r;return r})()]),...sj(m.subject),body]));
+      tl.append(el("div",{className:"mmsg in",style:ind},[el("div",{className:"h"},[el("span",{className:"mwho in",textContent:""+(m.from_name||m.from_addr)}),el("span",{textContent:" <"+m.from_addr+"> → "+(m.to_addrs||"support@rif-studio.com")+" · "+dt(m.received_at)}),(()=>{const r=el("span",{className:"mrd"+(m.first_read_at?" on":""),textContent:rdText(m)});(t.rds=t.rds||{})[m.id]=r;return r})()]),...sj(m.subject),body]));
       showBody(m,body)}
     else{const r=e.r;
-      tl.append(el("div",{className:"mmsg out",style:ind},[el("div",{className:"h"},[el("span",{className:"mwho out",textContent:"✉ "+(label(r.author_email)||r.author_name||r.author_email)}),el("span",{textContent:" 님이 보냄 → "+r.to_email+" · "+dt(r.created_at)})]),...sj(r.subject),el("div",{className:"t",textContent:r.body})]))}});
+      tl.append(el("div",{className:"mmsg out",style:ind},[el("div",{className:"h"},[el("span",{className:"mwho out",textContent:""+(label(r.author_email)||r.author_name||r.author_email)}),el("span",{textContent:" 님이 보냄 → "+r.to_email+" · "+dt(r.created_at)})]),...sj(r.subject),el("div",{className:"t",textContent:r.body})]))}});
   const li=t.ins[t.ins.length-1]||null,to0=li?li.from_addr:t.from;
   /* 답장 제목: 지원자 대화에서는 접수 알림([Join Us] …)이 아닌 가장 최근 메일 제목을 이어 써요 */
   let sub0=li?li.subject:(t.outs[0]||{}).subject;
@@ -366,7 +366,7 @@ function drawS(){const q=$("msq").value.trim().toLowerCase(),f=$("mss").value,ch
   if(!v.length)tb.append(el("tr",{},[el("td",{colSpan:7,className:"mnote",textContent:"보낸 메일이 없어요."})]))}
 function buildS(r,box){
   box.append(el("p",{className:"mnote",textContent:"보낸 사원: "+(label(r.author_email)||r.author_name||r.author_email)+" · 받는 사람: "+r.to_email+(r.cc_email?" · 참조: "+r.cc_email:"")+" · "+(r.opened_at?"처음 읽음 "+dt(r.opened_at):"아직 안 읽음")}),
-    el("div",{className:"mmsg out"},[el("div",{className:"h"},[el("span",{className:"mwho out",textContent:"✉ "+(r.subject||"")})]),el("div",{className:"t",textContent:r.body||""})]));
+    el("div",{className:"mmsg out"},[el("div",{className:"h"},[el("span",{className:"mwho out",textContent:""+(r.subject||"")})]),el("div",{className:"t",textContent:r.body||""})]));
   const to=String(r.to_email||"").split(",")[0].trim(),sub=/^re:/i.test(r.subject||"")?r.subject:"Re: "+(r.subject||"");
   const ta=el("textarea",{placeholder:to+" 에게 이어서 보낼 내용 (support@ 이름으로, 제목: "+sub+")",maxLength:20000}),send=el("button",{className:"mbtn p",type:"button",textContent:"이어서 보내기"}),note=el("span",{className:"mnote"});
   send.onclick=async()=>{const b=ta.value.trim();if(!b){note.className="mnote err";note.textContent="내용을 써 주세요.";return}
@@ -400,7 +400,7 @@ function drawB(){const tb=$("mbb");if(!tb)return;const k=($("mbq").value||"").tr
   $("mbc").textContent="문의 "+inq.length+"건 · 미답변 "+inq.filter(x=>!x.reply&&!x.hidden).length+"건";
   inq.filter(r=>!k||[r.name,r.email,r.title,r.body].join(" ").toLowerCase().includes(k)).forEach(r=>{
     const st=r.hidden?"숨김":r.reply?"답변 완료":"미답변";
-    const tr=el("tr",{className:"r"},[el("td",{className:"no",textContent:r.id}),el("td",{className:"dt",textContent:dt(r.created_at)}),el("td",{textContent:r.name}),el("td",{textContent:r.email}),el("td",{textContent:(r.secret?"🔒 ":"")+r.title}),el("td",{textContent:st,style:"white-space:nowrap;font-weight:700;color:"+(r.hidden?"var(--mut)":r.reply?"var(--ok)":"var(--ac)")})]);
+    const tr=el("tr",{className:"r"},[el("td",{className:"no",textContent:r.id}),el("td",{className:"dt",textContent:dt(r.created_at)}),el("td",{textContent:r.name}),el("td",{textContent:r.email}),el("td",{textContent:(r.secret?"":"")+r.title}),el("td",{textContent:st,style:"white-space:nowrap;font-weight:700;color:"+(r.hidden?"var(--mut)":r.reply?"var(--ok)":"var(--ac)")})]);
     tr.onclick=()=>{openB=openB===r.id?null:r.id;drawB()};tb.append(tr);
     if(openB!==r.id)return;
     const ta=el("textarea",{value:r.reply||"",rows:5,maxLength:3000,placeholder:"답변을 쓰면 비밀글이 아닌 글은 게시판에 공개돼요. 비밀글은 공개되지 않으니 아래 '메일로 답장'을 이용해 주세요.",style:"width:100%;box-sizing:border-box;padding:10px;border:1px solid #7775;border-radius:6px;font:inherit;background:var(--bg);color:var(--fg)"});
@@ -411,25 +411,25 @@ function drawB(){const tb=$("mbb");if(!tb)return;const k=($("mbq").value||"").tr
     hd.onclick=async()=>{const {error}=await db.from("inquiries").update({hidden:!r.hidden}).eq("id",r.id);if(error)return alert("바꾸지 못했어요");r.hidden=!r.hidden;drawB()};
     const dl=el("button",{className:"mbtn",type:"button",textContent:"삭제"});
     dl.onclick=async()=>{if(!confirm("이 문의 글을 삭제할까요?\n되돌릴 수 없어요."))return;const {error}=await db.from("inquiries").delete().eq("id",r.id);if(error)return alert("삭제하지 못했어요");inq=inq.filter(x=>x.id!==r.id);openB=null;drawB()};
-    const ml=el("a",{className:"mbtn",textContent:"✉ 메일로 답장",href:"mailto:"+encodeURIComponent(r.email).replace(/%40/g,"@")+"?subject="+encodeURIComponent("Re: "+r.title),style:"text-decoration:none;display:inline-block"});
+    const ml=el("a",{className:"mbtn",textContent:"메일로 답장",href:"mailto:"+encodeURIComponent(r.email).replace(/%40/g,"@")+"?subject="+encodeURIComponent("Re: "+r.title),style:"text-decoration:none;display:inline-block"});
     tb.append(el("tr",{},[el("td",{colSpan:6,style:"background:#7771;padding:14px 18px"},[el("div",{textContent:r.body,style:"white-space:pre-wrap;line-height:1.7;margin-bottom:12px"}),ta,el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"},[sv,ml,hd,dl,msg])])]))})}
 /* ---------- 탭 틀 ---------- */
 function build(){
   const pt=$("pt");if(!pt||$("msub"))return;
   const w=el("div",{id:"ptw"});[...pt.childNodes].forEach(n=>w.append(n));pt.append(w);
   const bar=el("div",{className:"msub",id:"msub"});
-  const defs=[["w","할 일"],["j","지원서"],["a","지원자 메일"],["q","고객 문의 메일"],["s","보낸 메일"],...(window.RIFSTORE?[["o","🛒 스토어 주문"]]:[])];
+  const defs=[["w","할 일"],["j","지원서"],["a","지원자 메일"],["q","고객 문의 메일"],["s","보낸 메일"],...(window.RIFSTORE?[["o","스토어 주문"]]:[])];
   const pj=el("div",{id:"pj",hidden:true},[
     el("div",{className:"mbar"},[el("b",{id:"mjc"}),
       el("select",{id:"mju",title:"분야"},[["","전체 분야"],["vocal","Vocal · 보컬"],["sound","Sound · 작곡·믹싱"],["art","Art · 일러스트·디자인"],["content","Content · 작가·영상"],["etc","기타"]].map(([v,t])=>el("option",{value:v,textContent:t}))),
       el("select",{id:"mjs",title:"상태"},[["","전체 상태"],["nothanks","감사 메일 전"],["interview","면접 안내함"],...(boss?[["open","검토 중"],["hire","대표 채용"],["reject","대표 거절"]]:[])].map(([v,t])=>el("option",{value:v,textContent:t}))),
-      el("input",{id:"mjq",placeholder:"검색 (이름·이메일·분야·메모)"}),el("button",{className:"mbtn",type:"button",id:"mjlk",textContent:"🔒 잠긴 지원서",hidden:!boss}),el("button",{className:"mbtn",type:"button",id:"mjop",textContent:"모집 상태 확인 중…",hidden:!isCeo(),title:"홈페이지 Join Us 지원서 접수를 열고 닫아요"}),el("span",{className:"mnote",textContent:"줄을 누르면 오른쪽에 지원서 전체가 열려요 · ✉ 버튼을 누르면 메일이 나가고 자동으로 체크돼요"})]),
+      el("input",{id:"mjq",placeholder:"검색 (이름·이메일·분야·메모)"}),el("button",{className:"mbtn",type:"button",id:"mjlk",textContent:"잠긴 지원서",hidden:!boss}),el("button",{className:"mbtn",type:"button",id:"mjop",textContent:"모집 상태 확인 중…",hidden:!isCeo(),title:"홈페이지 Join Us 지원서 접수를 열고 닫아요"}),el("span",{className:"mnote",textContent:"줄을 누르면 오른쪽에 지원서 전체가 열려요 · 메일 버튼을 누르면 메일이 나가고 자동으로 체크돼요"})]),
     el("div",{className:"mtw"},[el("table",{className:"mt mtj"},[el("thead",{},[
       el("tr",{className:"gh"},[["기본 정보",6,""],["경영지원부 체크",2,"gt"],["대표 전용 · 대표만 보고 수정",3,"gb"],["경영지원부 메모",1,""]].filter(x=>boss||x[2]!=="gb").map(([t,n,c])=>c==="gb"?bossHead(t):el("th",{textContent:t,colSpan:n,className:c}))),
-      el("tr",{},[["No.",""],["접수일시",""],["닉네임",""],["성명",""],["출신",""],["분야",""],["감사","mk"],["면접","mk"],["대표 채용 · 채용 메일","mk bs b2 bl",1],["대표 거절 · 거절 메일","mk bs b3",1],["대표 메모 🔒","bs bm br",1],["","bsx",1],["경영지원부 메모",""]].filter(x=>boss||!x[2]).map(([t,c])=>el("th",{textContent:t,className:c})))]),el("tbody",{id:"mjb"})])])]);
+      el("tr",{},[["No.",""],["접수일시",""],["닉네임",""],["성명",""],["출신",""],["분야",""],["감사","mk"],["면접","mk"],["대표 채용 · 채용 메일","mk bs b2 bl",1],["대표 거절 · 거절 메일","mk bs b3",1],["대표 메모 (대표만)","bs bm br",1],["","bsx",1],["경영지원부 메모",""]].filter(x=>boss||!x[2]).map(([t,c])=>el("th",{textContent:t,className:c})))]),el("tbody",{id:"mjb"})])])]);
   const sel=el("select",{id:"mqs"},[["all","전체"],["new","읽지 않음"],["chk","확인함"],["rep","답장함"],["done","완료"]].map(([v,t])=>el("option",{value:v,textContent:t})));
   const pq=el("div",{id:"pq",hidden:true},[
-    el("div",{className:"mbar"},[el("b",{id:"mqc"}),sel,el("input",{id:"mqq",placeholder:"검색 (제목·보낸 사람·내용)"}),el("button",{className:"mbtn",type:"button",id:"mqr",textContent:"새로고침"}),el("button",{className:"mbtn p",type:"button",id:"mqn",textContent:"✉ 새 메일"}),el("span",{className:"mnote",id:"mqnote",textContent:QT.inq.note})]),
+    el("div",{className:"mbar"},[el("b",{id:"mqc"}),sel,el("input",{id:"mqq",placeholder:"검색 (제목·보낸 사람·내용)"}),el("button",{className:"mbtn",type:"button",id:"mqr",textContent:"새로고침"}),el("button",{className:"mbtn p",type:"button",id:"mqn",textContent:"새 메일"}),el("span",{className:"mnote",id:"mqnote",textContent:QT.inq.note})]),
     el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["No.","상태","제목","상대","담당","먼저 확인","답장한 사원","최근 활동"].map(t=>el("th",{textContent:t})))]),el("tbody",{id:"mqb"})])])]);
   const pbq=el("div",{id:"pbq",hidden:true},[
     el("div",{className:"mbar"},[el("b",{id:"mbc"}),el("input",{id:"mbq",placeholder:"검색 (이름·이메일·제목·내용)"}),el("button",{className:"mbtn",type:"button",id:"mbr",textContent:"새로고침"}),el("span",{className:"mnote",textContent:"사이트의 공개 문의 게시판(rif-studio.com/board/)에 올라온 글이에요. 이메일은 운영진만 볼 수 있어요."})]),
@@ -467,7 +467,7 @@ function openUnlock(){
   /* 1단계: 대표 비밀번호 */
   const pin=el("input",{type:"password",inputMode:"numeric",autocomplete:"off",maxLength:20,className:"pin",ariaLabel:"대표 비밀번호"});
   const er=el("p",{className:"note err lkerr"}),ok=el("button",{type:"button",className:"btn",textContent:"잠긴 지원서 보기"});
-  body.append(el("div",{className:"lkgate"},[el("div",{className:"lkico",textContent:"🔒",ariaHidden:"true"}),el("h2",{textContent:"잠긴 지원서"}),
+  body.append(el("div",{className:"lkgate"},[el("div",{className:"lkico",textContent:"잠김",ariaHidden:"true"}),el("h2",{textContent:"잠긴 지원서"}),
     el("p",{className:"note",textContent:"대표 채용 · 대표 거절을 누른 지원서는 경영지원부에게 보이지 않게 잠겨요. 대표 비밀번호를 넣으면 목록을 보고 잠금을 풀 수 있어요."}),pin,er,ok]));
   pin.focus();
   let P=null,rows=[],tab="all",q="";
@@ -506,7 +506,7 @@ function openUnlock(){
 /* Join Us 모집 열기 · 닫기 (대표만). 닫으면 홈페이지 지원서 대신 '모집 마감' 안내가 나오고 서버에서도 접수를 막아요 */
 const isCeo=()=>!!(window.RIFAPP&&window.RIFAPP.ceo);
 async function joinToggle(){const b=$("mjop");if(!b)return;
-  const paint=on=>{b.textContent=on?"🟢 모집 중 · 누르면 마감":"⛔ 모집 마감 · 누르면 다시 열기";b.classList.toggle("on",!!on);b.dataset.on=on?"1":""};
+  const paint=on=>{b.textContent=on?"모집 중 · 누르면 마감":"모집 마감 · 누르면 다시 열기";b.classList.toggle("on",!!on);b.dataset.on=on?"1":""};
   const {data}=await db.rpc("join_is_open");paint(data!==false);
   b.onclick=async()=>{const open=!b.dataset.on;if(!confirm(open?"Join Us 지원서 접수를 다시 열까요?":"Join Us 지원서 접수를 마감할까요?\n홈페이지에 '모집 마감' 안내가 나오고, 새 지원서를 받지 않아요."))return;
     b.disabled=true;const {error}=await db.rpc("set_join_open",{p_open:open});b.disabled=false;if(error)return alert("바꾸지 못했어요");paint(open)}}

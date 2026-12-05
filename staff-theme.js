@@ -10,7 +10,7 @@
   var label=function(){return get()==="dark"?"밝은 화면으로":"다크 모드"};
   var set=function(t){try{localStorage.setItem(KEY,t)}catch(_){}paint(t);
     document.querySelectorAll("[data-thm]").forEach(function(b){b.textContent=label()});
-    document.querySelectorAll("[data-thmi]").forEach(function(b){b.textContent=get()==="dark"?"☀️":"🌙"})};
+    document.querySelectorAll("[data-thmi]").forEach(function(b){b.textContent=get()==="dark"?"밝게":"어둡게"})};
   var flip=function(){set(get()==="dark"?"light":"dark")};
   paint(get());
   /* 다른 탭에서 바꾸면 같이 바뀌어요 */
@@ -27,7 +27,7 @@
     new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){
       if(!n.classList||!n.classList.contains("ash-sheet"))return;var box=n.querySelector(".ash-sbox");if(!box||box.querySelector("[data-thm]"))return;
       var b=document.createElement("button"),i=document.createElement("span"),s=document.createElement("span");b.type="button";b.className="ash-row";
-      i.className="ash-ic";i.setAttribute("data-thmi","");i.textContent=get()==="dark"?"☀️":"🌙";s.setAttribute("data-thm","");s.textContent=label();b.append(i,s);
+      i.className="ash-ic";i.setAttribute("data-thmi","");i.textContent=get()==="dark"?"밝게":"어둡게";s.setAttribute("data-thm","");s.textContent=label();b.append(i,s);
       b.addEventListener("click",flip);
       var last=box.querySelector(".ash-row.out");if(last)box.insertBefore(b,last);else box.append(b)})})}).observe(document.body,{childList:true})});
 })();
