@@ -37,17 +37,24 @@ async function load(){const box=$("pv");if(!box)return;
   if(error)return box.replaceChildren(el("p",{className:"note err",textContent:"문서를 불러오지 못했어요: "+error.message}));
   rows=data||[];draw()}
 function form(prev){const f=el("div",{className:"vf"}),kind=sel(Object.entries(KIND),prev?prev.kind:"standard"),ti=el("input",{maxLength:200,placeholder:"문서 제목 (예: 표준 견적서 양식)",value:prev?prev.title:""}),nt=el("input",{maxLength:500,placeholder:prev?"무엇이 바뀌었는지 (선택)":"메모 (선택)"}),
-    vis=sel(Object.entries(VIS).filter(([k])=>k!=="boss"||ROLE.boss),prev?prev.visibility:"staff"),keep=sel([["","보존 기한 없음"],["3","3년 보존"],["5","5년 보존"],["10","10년 보존"]],prev?(prev.keep_until?"5":""):""),file=el("input",{type:"file"}),
+    vis=sel(Object.entries(VIS).filter(([k])=>k!=="boss"||ROLE.boss),prev?prev.visibility:"staff"),keep=sel([["","보존 기한 없음"],["3","3년 보존"],["5","5년 보존"],["10","10년 보존"]],prev?(prev.keep_until?"5":""):""),file=el("input",{type:"file",multiple:!prev}),
     ok=el("button",{type:"button",className:"btn",textContent:prev?"개정판 올리기":"올리고 번호 받기"}),no=el("button",{type:"button",className:"btn ghost",textContent:"닫기"});
   if(prev)kind.disabled=true;else kind.onchange=()=>{keep.value=KEEP[kind.value];vis.value=kind.value==="standard"||kind.value==="policy"?"staff":ROLE.boss&&kind.value==="contract"?"boss":"mgmt"};
   const L=(t,x,c)=>el("label",{className:c||""},[el("span",{textContent:t}),x]);
   no.onclick=()=>$("vform").replaceChildren();
-  ok.onclick=async()=>{const fl=file.files[0];if(!ti.value.trim()||!fl)return alert("제목과 파일을 모두 넣어 주세요.");if(busy)return;
+  ok.onclick=async()=>{const fl=file.files[0],many=[...file.files];if(busy)return;
+    /* 여러 파일을 한꺼번에: 제목은 파일 이름으로 붙이고, 종류 · 볼 수 있는 사람 · 보존은 위에서 고른 대로 모두에게 적용해요 */
+    if(many.length>1){if(!confirm(many.length+"개 파일을 한꺼번에 올릴까요?\n제목은 파일 이름으로 붙고, 종류("+KIND[kind.value]+") · 볼 수 있는 사람("+VIS[vis.value]+")"+(keep.value?" · "+keep.value+"년 보존":"")+"이 모두에게 적용돼요."+(keep.value?"\n보존 기간에는 대표도 지울 수 없어요.":"")))return;
+      busy=true;ok.disabled=true;const done=[],fail=[];
+      for(const f of many){ok.textContent="올리는 중… "+(done.length+fail.length+1)+" / "+many.length;
+        try{const r=await put({blob:f,filename:f.name,title:f.name.replace(/\.[^.]+$/,"").replace(/_/g," "),note:nt.value.trim(),kind:kind.value,visibility:vis.value,keep_years:keep.value});done.push(r.doc_no)}catch(e){fail.push(f.name+": "+e.message)}}
+      busy=false;toast(done.length+"개를 올렸어요");if(fail.length)alert("올리지 못한 파일:\n"+fail.join("\n"));$("vform").replaceChildren();return load()}
+    if(!ti.value.trim()||!fl)return alert("제목과 파일을 모두 넣어 주세요.");
     if(keep.value&&!confirm(keep.value+"년 보존으로 올리면 그 기간에는 대표도 지울 수 없어요. 올릴까요?"))return;
     busy=true;ok.disabled=true;ok.textContent="올리는 중…";
     try{const r=await put({blob:fl,filename:fl.name,title:ti.value.trim(),note:nt.value.trim(),kind:kind.value,visibility:vis.value,keep_years:keep.value,prev_id:prev?prev.id:""});toast("문서 번호 "+r.doc_no+" ✓");$("vform").replaceChildren();load()}
     catch(e){alert(e.message);ok.disabled=false;ok.textContent=prev?"개정판 올리기":"올리고 번호 받기"}busy=false};
-  f.append(...(prev?[el("p",{className:"w2",style:"margin:0;font-size:13px",textContent:"'"+prev.doc_no+" · "+prev.title+"'의 개정판을 올려요. 번호의 개정번호만 올라가고, 이전 판은 그대로 남아요."})]:[]),L("종류",kind),L("제목",ti),L("볼 수 있는 사람",vis),L("보존",keep),L(prev?"바뀐 내용":"메모",nt,"w2"),L("파일 (30MB 이하)",file,"w2"),el("div",{className:"vbar w2",style:"margin:0"},[ok,no]));
+  f.append(...(prev?[el("p",{className:"w2",style:"margin:0;font-size:13px",textContent:"'"+prev.doc_no+" · "+prev.title+"'의 개정판을 올려요. 번호의 개정번호만 올라가고, 이전 판은 그대로 남아요."})]:[]),L("종류",kind),L("제목",ti),L("볼 수 있는 사람",vis),L("보존",keep),L(prev?"바뀐 내용":"메모",nt,"w2"),L(prev?"파일 (30MB 이하)":"파일 (30MB 이하 · 여러 개를 고르면 파일 이름을 제목으로 한꺼번에 올려요)",file,"w2"),el("div",{className:"vbar w2",style:"margin:0"},[ok,no]));
   $("vform").replaceChildren(f)}
 function draw(){const box=$("pv"),t0=today(),latest={};rows.forEach(r=>{if(!latest[r.code]||latest[r.code]<r.rev)latest[r.code]=r.rev});
   const list=rows.filter(r=>(!fk||r.kind===fk)&&(old||latest[r.code]===r.rev)&&(!q||(r.doc_no+" "+r.title+" "+r.note+" "+r.filename).toLowerCase().includes(q)));
