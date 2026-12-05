@@ -40,6 +40,8 @@ ko:{mustT:"주문 전 확인 사항",all:"→ 이용 안내 · 취소 · 환불 
   ai:"모든 결과물은 사람이 직접 제작합니다. 결과물은 AI 학습 및 생성형 AI 입력에 사용하실 수 없습니다.",
   use:"유튜브 · 방송 · SNS 등 고객 활동에서의 상업적 이용이 포함됩니다. 판매용 굿즈 제작 및 저작권 양도는 별도 옵션입니다.",
   lim:"런칭 한정 수량 상품입니다. 취소된 수량은 다시 판매됩니다.",
+  payP:"런칭 프로모션 상품은 상담으로 금액이 확정되면 전액(100%)을 먼저 결제하십니다. 잔금은 없으며, 원본 파일은 최종 납품 시 함께 전달해 드립니다.",
+  cancelPP:"취소: 작업 착수 전에는 결제하신 금액을 전액 환불해 드립니다. 착수 후에는 파트(믹싱 · 일러스트 · 영상)별로 1단계 결과물 전달 후 30%, 2단계 후 60%, 최종 전달 후 100%의 취소 수수료를 합산 공제하고 나머지를 환불해 드립니다.",
   pub:"런칭 프로모션 작품은 최종 납품일부터 3개월 이내에 공개하시는 것을 원칙으로 합니다. 일정상 어려우신 경우 미리 알려 주시기 바랍니다.",
   g1:"수령일로부터 7일 이내에 교환 · 반품을 신청하실 수 있습니다. 단순 변심의 경우 왕복 배송비는 고객 부담입니다.",g2:"불량 · 오배송 상품은 배송비 없이 교환 또는 환불해 드립니다.",
   agreeC:"맞춤 제작 상품은 작업 착수 후 진행 단계별 취소 수수료가 적용되며(청약철회 제한), 결과물을 AI 학습에 사용하지 않는 것에 동의합니다. (필수)",read:"규정 보기"},
@@ -51,6 +53,8 @@ ja:{mustT:"ご注文前の確認事項",all:"→ ご利用案内・キャンセ�
   ai:"すべての成果物は人の手で制作しております。成果物をAIの学習および生成AIへの入力に使用することはできません。",
   use:"YouTube・放送・SNSなど、お客様の活動における商用利用を含みます。販売用グッズの制作および著作権の譲渡は別オプションです。",
   lim:"ローンチ限定数量の商品です。キャンセル分は再販売いたします。",
+  payP:"ローンチプロモーション商品は、ご相談で金額が確定した後、全額（100%）を先にお支払いいただきます。残金はなく、元データは最終納品時にあわせてお渡しします。",
+  cancelPP:"キャンセル：制作着手前はお支払い金額を全額返金いたします。着手後はパート（ミックス・イラスト・映像）ごとに、第1段階の成果物お渡し後30%、第2段階後60%、最終納品後100%のキャンセル料を合算して差し引き、残額を返金いたします。",
   pub:"ローンチプロモーションの作品は、最終納品日から3か月以内に公開していただくことを原則としております。ご都合が難しい場合は、事前にお知らせください。",
   g1:"受け取り日から7日以内に交換・返品をお申し込みいただけます。お客様のご都合による場合、往復送料はお客様のご負担となります。",g2:"不良品・誤配送の場合は、送料無料で交換または返金いたします。",
   agreeC:"オーダーメイド商品は制作着手後に段階ごとのキャンセル料が適用されること（申込みの撤回の制限）、および成果物をAIの学習に使用しないことに同意いたします。（必須）",read:"規定を見る"},
@@ -62,12 +66,14 @@ en:{mustT:"Before you order",all:"→ Full Terms, Cancellations & Refunds",st:{m
   ai:"All work is created by people. The work may not be used to train AI or as input to generative AI.",
   use:"Includes commercial use in your own activities (YouTube, broadcasts, social media). Merchandise for sale and copyright transfer are available as separate options.",
   lim:"Limited launch quantity. Cancelled orders are returned to stock.",
+  payP:"Launch promotion items are paid in full (100%) in advance once the price is confirmed. There is no balance payment, and source files are delivered together with the final work.",
+  cancelPP:"Cancellation: full refund of the amount paid before work begins. After that, a cancellation fee is calculated per part (mixing / illustration / video) at 30% after the first-stage deliverable, 60% after the second, and 100% after final delivery, and the remainder is refunded.",
   pub:"Works made under the launch promotion are, as a rule, to be published within three months of final delivery. If that timing is difficult, please let us know in advance.",
   g1:"Exchanges and returns may be requested within 7 days of receipt. For returns due to a change of mind, round-trip shipping is at the customer's expense.",g2:"Defective or incorrect items are exchanged or refunded at no shipping cost.",
   agreeC:"I agree that stage-based cancellation fees apply once production of custom work begins (withdrawal is limited), and that I will not use the work to train AI. (Required)",read:"View terms"}};
 const polOf=p=>{const q=POL[L]||POL.ko,pk=p.pack||{};if(p.kind==="goods")return [q.g1,q.g2];
   const st=q.st[p.kind]||(p.kind==="plan"&&/original/i.test(p.name_en||p.name||"")?q.st.mix:null);
-  return [q.pay,st?q.cancel(st[0],st[1]):q.cancelP,q.rev,q.ai,q.use,...(pk.limit?[q.lim,q.pub]:[])]};
+  return [pk.limit?q.payP:q.pay,st?q.cancel(st[0],st[1]):pk.limit?q.cancelPP:q.cancelP,q.rev,q.ai,q.use,...(pk.limit?[q.lim,q.pub]:[])]};
 
 const won=n=>"₩"+Number(n||0).toLocaleString("ko-KR");
 const nm=p=>(L==="ja"&&p.name_ja)||(L==="en"&&p.name_en)||p.name;

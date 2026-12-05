@@ -77,9 +77,11 @@ async function load(){
   $("soc").textContent="불러오는 중…";
   const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at,deposit_requested_at").order("created_at",{ascending:false}).limit(500),
     db.from("store_payments").select("id,order_id,method,provider,status,amount,currency,krw_amount,ref,memo,created_by,created_at").order("created_at")]);
+  try{const pp=await db.from("store_products").select("id,name,pack");PROMO=new Set();(pp.data||[]).filter(p=>p.pack&&p.pack.limit).forEach(p=>{PROMO.add(p.id);PROMO.add(p.name)})}catch(_){}
   const mq=await db.from("store_mail_queue").select("id,order_id,kind,created_at,sent_at,error").order("id");mails={};(mq.data||[]).forEach(m=>(mails[m.order_id]=mails[m.order_id]||[]).push(m));
   if(a.error){$("soc").textContent="주문을 불러오지 못했어요 (권한: 대표 · 경영지원부)";return}
   orders=a.data||[];pays={};(b.data||[]).forEach(p=>(pays[p.order_id]=pays[p.order_id]||[]).push(p));draw()}
+let PROMO=new Set();/* 한정 수량(런칭 프로모션) 상품: 착수금 대신 전액 선결제 */
 const itemsTx=o=>(o.items||[]).map(i=>i.name+(Object.keys(i.opts||{}).length?"("+Object.values(i.opts).join("/")+")":"")+" ×"+i.qty).join(", ");
 const payOf=o=>{const P=(pays[o.id]||[]).filter(p=>p.status!=="failed"&&p.status!=="refund");return P.length?P[P.length-1]:null};
 function draw(){
@@ -148,12 +150,12 @@ function detail(o){
     if(error)return alert("기록하지 못했어요: "+error.message);try{window.RIFAPP&&RIFAPP.toast("결제를 기록했어요 ✓")}catch(_){}load()};
   const form=el("div",{className:"pyf"},[m,amt,ref,memo,ok]);[m,amt,ref,memo].forEach(x=>x.onclick=e=>e.stopPropagation());
   /* 착수금 요청: 상담으로 최종 금액이 정해지면 합계를 확정하고 착수금(기본 50%)을 요청해요 → 손님 주문 조회에 착수금 결제 안내가 떠요 */
-  const tot=el("input",{type:"number",min:0,step:100,value:o.total,title:"최종 합계 (원)"}),dep=el("input",{type:"number",min:0,step:100,value:Math.round((o.deposit||o.total*0.5)/100)*100,title:"착수금 (원)"});
-  tot.oninput=()=>{dep.value=Math.round((Number(tot.value)||0)*0.5/100)*100};
+  const tot=el("input",{type:"number",min:0,step:100,value:o.total,title:"최종 합계 (원)"}),promo=(o.items||[]).some(i=>PROMO.has(i.id)||PROMO.has(i.name)),rate=promo?1:0.5,dep=el("input",{type:"number",min:0,step:100,value:Math.round((o.deposit||o.total*rate)/100)*100,title:promo?"선결제 금액 (원) · 런칭 프로모션은 100%":"착수금 (원)"});
+  tot.oninput=()=>{dep.value=Math.round((Number(tot.value)||0)*rate/100)*100};
   const rq=el("button",{type:"button",className:"mbtn p",textContent:"착수금 요청"});
   rq.onclick=async e=>{e.stopPropagation();const T=Math.round(Number(tot.value)||0),D=Math.round(Number(dep.value)||0);if(D<=0||D>T)return alert("착수금은 0보다 크고 합계 이하여야 해요.");
-    const r=await ask({title:"착수금 요청",o,kind:o.status==="new"?"deposit":null,okText:"착수금 요청",rows:[["주문",o.no+" · "+o.name],["최종 합계",won(T)],["착수금",won(D)+" ("+Math.round(D/T*100)+"%)"]],
-      warn:o.status==="deposit"?"이미 착수금을 요청한 주문이에요. 금액만 고쳐지고 메일은 다시 가지 않아요.":""});
+    const r=await ask({title:"착수금 요청",o,kind:o.status==="new"?"deposit":null,okText:"착수금 요청",rows:[["주문",o.no+" · "+o.name],["최종 합계",won(T)],[promo?"선결제 (런칭 프로모션)":"착수금",won(D)+" ("+Math.round(D/T*100)+"%)"]],
+      warn:o.status==="deposit"?"이미 착수금을 요청한 주문이에요. 금액만 고쳐지고 메일은 다시 가지 않아요.":promo&&D<T?"런칭 프로모션 상품은 전액(100%) 선결제가 원칙이에요. 지금 금액은 합계보다 적어요.":!promo&&D>=T?"일반 상품의 착수금은 50%가 원칙이에요. 지금은 전액을 요청하고 있어요.":""});
     if(!r)return;rq.disabled=true;
     const {error}=await db.rpc("store_request_deposit",{p_id:o.id,p_total:T,p_deposit:D,p_mail:r.mail});rq.disabled=false;if(error)return alert("요청하지 못했어요: "+error.message);try{window.RIFAPP&&RIFAPP.toast("착수금을 요청했어요 ✓")}catch(_){}load()};
   /* 환불 기록: 실제 송금은 직접 하고, 여기에 적으면 받은 금액에서 빠져요 (정산 장부에는 '스토어 입금 · 환불 가져오기'로 들어가요) */
