@@ -15,7 +15,8 @@ const sz=n=>!n?"":n<1024*1024?Math.max(1,Math.round(n/1024))+"KB":(n/1048576).to
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const dt=s=>{if(!s)return "";const d=new Date(s);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 const nm=(n,e)=>n||(e||"").split("@")[0];
-let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false;
+const who=(v,sc)=>(VIS[v]||v)+(sc?(v==="staff"?" 중 "+sc+"만":" · "+sc):"");
+let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false;
 const css=`#pv .vbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 14px}#pv .vbar .sp{flex:1}
 #pv .vhint{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.6;padding:10px 14px;border:1px dashed var(--ln2)}
 #pv .vno{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap;font-weight:600}
@@ -48,10 +49,10 @@ async function put({blob,filename,title,note,kind,visibility,keep_years,ref_type
   if(error){await db.storage.from("doc-vault").remove([path]);throw new Error(error.message)}
   return data}
 /* 결재 대상 문서의 변경 기안. 파일이 있으면 올리고 지문(SHA-256)을 함께 적어요. 문서에는 승인된 뒤에야 반영돼요 */
-async function draft({action,doc_id,blob,filename,kind,title,note,visibility,keep_years,reason,reviewer_email,rcpt}){
+async function draft({action,doc_id,blob,filename,kind,title,note,visibility,scope,keep_years,reason,reviewer_email,rcpt}){
   let path="",h="";
   if(blob){if(!(window.crypto&&crypto.subtle))throw new Error("이 브라우저에서는 파일 지문을 만들 수 없어요");h=await sha(blob);path=await upload(blob,filename)}
-  const {data,error}=await db.rpc("doc_change_request",{p:{action,doc_id:doc_id||"",kind:kind||"",title:title||"",note:note||"",visibility:visibility||"",keep_years:keep_years?String(keep_years):"",path,filename:filename||"",sha256:h,reason:reason||"",reviewer_email:reviewer_email||"",rcpt:rcpt||"all",by_name:(window.RIFAPP&&RIFAPP.myName)||""}});
+  const {data,error}=await db.rpc("doc_change_request",{p:{action,doc_id:doc_id||"",kind:kind||"",title:title||"",note:note||"",visibility:visibility||"",scope:scope||"",keep_years:keep_years?String(keep_years):"",path,filename:filename||"",sha256:h,reason:reason||"",reviewer_email:reviewer_email||"",rcpt:rcpt||"all",by_name:(window.RIFAPP&&RIFAPP.myName)||""}});
   if(error){if(path)await db.storage.from("doc-vault").remove([path]);throw new Error(error.message)}
   return data}
 async function load(){const box=$("pv");if(!box)return;
@@ -66,16 +67,18 @@ const todoOf=c=>(c.status==="review"&&c.rev_email===ME)||(c.status==="pending"&&
 const myRcp=()=>rcp.filter(r=>r.email===ME&&!r.ack_at&&(chg.find(c=>c.id===r.change_id)||{}).status==="approved");
 function badge(){const n=ROLE?chg.filter(todoOf).length+myRcp().length:0,b=$("vb");if(b){b.hidden=!n;b.textContent=n||""}}
 async function count(){try{const {data}=await db.rpc("doc_todo");const n=data?(data.approve||0)+(data.review||0)+(data.receipt||0):0,b=$("vb");if(b){b.hidden=!n;b.textContent=n||""}}catch(_){}}
+async function labList(){if(labs)return labs;const {data}=await db.rpc("doc_labs");labs=Array.isArray(data)?data:[];return labs}
 async function reviewers(){if(revs)return revs;const {data}=await db.rpc("doc_reviewers");revs=Array.isArray(data)?data:[];return revs}
 /* 올리기 · 기안 폼. mode: new(새 문서) / revise(개정) / meta(제목 · 볼 수 있는 사람) / retire(폐기) */
 async function form(mode,prev){const f=el("div",{className:"vf"}),L=(t,x,c)=>el("label",{className:c||""},[el("span",{textContent:t}),x]);
   const kind=sel(Object.entries(KIND),prev?prev.kind:"standard"),ti=el("input",{maxLength:200,placeholder:"문서 제목 (예: 표준 견적서 양식)",value:prev?prev.title:""}),nt=el("input",{maxLength:500,placeholder:"문서 목록에 보일 메모 (선택)"}),
     vis=sel(Object.entries(VIS).filter(([k])=>k!=="boss"||ROLE.boss),prev?prev.visibility:"staff"),keep=sel([["","보존 기한 "+(mode==="revise"?"그대로":"없음")],["3","3년 보존"],["5","5년 보존"],["10","10년 보존"]],""),file=el("input",{type:"file",multiple:mode==="new"}),
+    lab=sel([["","전체 공통 (공방 구분 없음)"],...[...new Set([...(await labList()),...(prev&&prev.scope?[prev.scope]:[])])].map(x=>[x,x+"만"])],prev&&prev.scope?prev.scope:""),
     why=el("textarea",{rows:2,maxLength:1000,placeholder:mode==="new"?"기안 사유 (선택)":"변경 사유 (꼭 적어 주세요. 무엇을 왜 바꾸는지)"}),
     rv=sel([["","검토 없이 바로 승인 요청"],...(await reviewers()).map(r=>[r.email,"검토: "+nm(r.name,r.email)])],""),rc=sel([["all","볼 수 있는 사람 모두에게 수신 확인 받기"],["none","수신 확인 받지 않기"]],"all"),
     ok=btn("","",null),no=btn("닫기","ghost",()=>$("vform").replaceChildren()),tip=el("p",{className:"w2",style:"margin:0;font-size:13px;line-height:1.6"});
-  const sync=()=>{const c=mode!=="new"||CTRL(kind.value);[why,rv,rc].forEach(x=>x.parentNode&&(x.parentNode.style.display=c?"":"none"));ok.textContent=!c?"올리고 번호 받기":"기안 올리기";
-    tip.textContent=mode==="revise"?"'"+prev.doc_no+" · "+prev.title+"'의 개정 기안이에요. 승인되면 개정번호가 올라간 새 판이 등록되고, 이전 판은 그대로 남아요.":mode==="meta"?"'"+prev.doc_no+"'의 제목과 볼 수 있는 사람을 바꾸는 기안이에요. 파일은 그대로예요.":mode==="retire"?"'"+prev.doc_no+" · "+prev.title+"'를 폐기하는 기안이에요. 승인되면 폐기 표시가 붙고 계약에 쓸 수 없게 돼요. 파일은 남아요.":c?"표준 문서 · 규정 · 기타 문서는 결재를 거쳐야 등록돼요. 기안을 올리면 승인된 뒤에 문서 번호가 붙어요.":"계약서 · 세무 자료는 기록 문서라 결재 없이 바로 등록돼요."};
+  const sync=()=>{const c=mode!=="new"||CTRL(kind.value);[why,rv,rc,lab].forEach(x=>x.parentNode&&(x.parentNode.style.display=c?"":"none"));ok.textContent=!c?"올리고 번호 받기":"기안 올리기";
+    tip.textContent=mode==="revise"?"'"+prev.doc_no+" · "+prev.title+"'의 개정 기안이에요. 승인되면 개정번호가 올라간 새 판이 등록되고, 이전 판은 그대로 남아요.":mode==="meta"?"'"+prev.doc_no+"'의 제목 · 볼 수 있는 사람 · 공방을 바꾸는 기안이에요. 파일은 그대로예요.":mode==="retire"?"'"+prev.doc_no+" · "+prev.title+"'를 폐기하는 기안이에요. 승인되면 폐기 표시가 붙고 계약에 쓸 수 없게 돼요. 파일은 남아요.":c?"표준 문서 · 규정 · 기타 문서는 결재를 거쳐야 등록돼요. 기안을 올리면 승인된 뒤에 문서 번호가 붙어요.":"계약서 · 세무 자료는 기록 문서라 결재 없이 바로 등록돼요."};
   if(mode==="new")kind.onchange=()=>{keep.value=KEEP[kind.value];vis.value=kind.value==="standard"||kind.value==="policy"?"staff":ROLE.boss&&kind.value==="contract"?"boss":"mgmt";sync()};
   ok.onclick=async()=>{if(busy)return;const many=[...file.files],fl=many[0],ctrl=mode!=="new"||CTRL(kind.value),reason=why.value.trim();
     if(mode!=="new"&&reason.length<2)return alert("변경 사유를 적어 주세요.");
@@ -86,13 +89,13 @@ async function form(mode,prev){const f=el("div",{className:"vf"}),L=(t,x,c)=>el(
     busy=true;ok.disabled=true;const done=[],fail=[],list=many.length?many:[null];
     for(const x of list){ok.textContent="올리는 중… "+(done.length+fail.length+1)+" / "+list.length;const t=many.length>1?x.name.replace(/\.[^.]+$/,"").replace(/_/g," "):ti.value.trim();
       try{if(!ctrl){const r=await put({blob:x,filename:x.name,title:t,note:nt.value.trim(),kind:kind.value,visibility:vis.value,keep_years:keep.value});done.push(r.doc_no)}
-        else{const r=await draft({action:mode,doc_id:prev?prev.id:"",blob:mode==="new"||mode==="revise"?x:null,filename:x?x.name:"",kind:kind.value,title:t,note:nt.value.trim(),visibility:vis.value,keep_years:keep.value,reason,reviewer_email:rv.value,rcpt:rc.value});done.push(r.no)}}
+        else{const r=await draft({action:mode,doc_id:prev?prev.id:"",blob:mode==="new"||mode==="revise"?x:null,filename:x?x.name:"",kind:kind.value,title:t,note:nt.value.trim(),visibility:vis.value,scope:lab.value,keep_years:keep.value,reason,reviewer_email:rv.value,rcpt:rc.value});done.push(r.no)}}
       catch(e){fail.push((x?x.name+": ":"")+e.message)}}
     busy=false;if(fail.length){alert("처리하지 못했어요:\n"+fail.join("\n"));ok.disabled=false;sync();if(!done.length)return}
     toast(ctrl?"기안을 올렸어요 · "+done.join(", "):"문서 번호 "+done.join(", "));$("vform").replaceChildren();if(ctrl){tab="flow";cf="all"}load()};
   const parts=[tip];
   if(mode==="new")parts.push(L("종류",kind));
-  if(mode!=="retire")parts.push(L("제목",ti),L("볼 수 있는 사람",vis));
+  if(mode!=="retire")parts.push(L("제목",ti),L("볼 수 있는 사람",vis),L("공방 (직원은 자기 공방 문서만 볼 수 있어요)",lab));
   if(mode==="new"||mode==="revise")parts.push(L("보존",keep),L("메모",nt,"w2"),L(mode==="new"?"파일 (30MB 이하 · 여러 개를 고르면 파일 이름을 제목으로 한꺼번에 올려요)":"새 판 파일 (30MB 이하)",file,"w2"));
   parts.push(L(mode==="new"?"기안 사유":"변경 사유",why,"w2"),L("결재선",rv),L("수신",rc),el("div",{className:"vbar w2",style:"margin:0"},[ok,no]));
   f.append(...parts);$("vform").replaceChildren(f);sync();f.scrollIntoView({block:"nearest"})}
@@ -109,9 +112,9 @@ function drawList(box){const t0=today(),latest={},openBy={};rows.forEach(r=>{if(
         const {data,error}=await db.rpc("doc_delete",{p_id:r.id});if(error)return alert("삭제하지 못했어요: "+error.message);if(data&&data.bucket==="doc-vault")await db.storage.from("doc-vault").remove([data.path]);toast("삭제했어요");load()}));
     return el("tr",{},[el("td",{},[el("span",{className:"vno",textContent:r.doc_no}),...chips.flatMap(c=>[" ",el("span",{className:"chip old",textContent:c})]),...(oc2&&!isOld?[el("br"),el("span",{className:"chip lock",textContent:(oc2.status==="approved"?"수신 확인 중 ":"결재 중 ")+oc2.no})]:[])]),el("td",{textContent:KIND[r.kind]||r.kind}),
       el("td",{},[el("b",{textContent:r.title}),...(r.note?[el("br"),el("small",{textContent:r.note})]:[]),el("br"),el("small",{textContent:r.filename+(r.size?" · "+sz(r.size):"")})]),
-      el("td",{},r.keep_until?[el("span",{className:"chip"+(locked?" lock":""),textContent:(locked?"보존 ":"")+r.keep_until+" 까지"})]:["-"]),el("td",{textContent:VIS[r.visibility]||r.visibility}),
+      el("td",{},r.keep_until?[el("span",{className:"chip"+(locked?" lock":""),textContent:(locked?"보존 ":"")+r.keep_until+" 까지"})]:["-"]),el("td",{textContent:who(r.visibility,r.scope)}),
       el("td",{},[r.created_by_name||(r.created_by||"").split("@")[0],el("br"),el("small",{textContent:String(r.created_at).slice(0,10)})]),el("td",{className:"ac"},acts)])});
-  box.append(el("p",{className:"vhint",textContent:"문서에 번호를 붙여 모아 두는 곳이에요. 표준 문서 · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인)를 거쳐야 올리거나 바꿀 수 있고, 결재가 걸린 문서는 끝날 때까지 다른 변경이나 계약에 쓸 수 없어요. 계약서 · 세무 자료는 기록 문서라 바로 등록되고, 서명이 끝난 작업 배정서와 원천징수 자료는 자동으로 모여요. 보존 기한이 남은 문서는 누구도 지울 수 없어요."+(ROLE.mgmt?"":" 올리기와 기안은 대표 · 경영지원만 할 수 있어요.")}),
+  box.append(el("p",{className:"vhint",textContent:"문서에 번호를 붙여 모아 두는 곳이에요. 표준 문서 · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인)를 거쳐야 올리거나 바꿀 수 있고, 결재가 걸린 문서는 끝날 때까지 다른 변경이나 계약에 쓸 수 없어요. 계약서 · 세무 자료는 기록 문서라 바로 등록되고, 서명이 끝난 작업 배정서와 원천징수 자료는 자동으로 모여요. 보존 기한이 남은 문서는 누구도 지울 수 없어요. 공방이 정해진 문서는 그 공방 사람과 대표 · 경영지원에게만 보여요."+(ROLE.mgmt?"":" 올리기와 기안은 대표 · 경영지원만 할 수 있어요.")}),
     el("div",{className:"vbar"},[...(ROLE.mgmt?[btn("＋ 문서 올리기 · 기안","",()=>form("new"))]:[]),kf,sq,el("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},[oc,"이전 판 · 폐기 문서도 보기"]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),el("div",{id:"vform"}),
     list.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["문서 번호","종류","제목","보존","볼 수 있는 사람","올린 사람",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},trs)])]):el("p",{className:"note",textContent:rows.length?"조건에 맞는 문서가 없어요.":"아직 보관한 문서가 없어요."}))}
 /* 결재선을 공정처럼: 기안 → 검토 → 승인 → 수신 확인 → 종결 */
@@ -130,8 +133,8 @@ async function openFile(c){const p=c.payload||{};if(!p.path)return;
   save(data,c.no+"_"+(p.filename||"file"))}
 function card(c){const p=c.payload||{},o=p.old||null,rs=rcp.filter(r=>r.change_id===c.id),hasFile=!!p.path,seen=!!(c.views&&c.views[ME]),acts=[],msg=[];
   const meta=[["대상",o?o.doc_no+" · "+o.title:"새 문서 ("+(KIND[p.kind]||p.kind)+")"]];
-  if(c.action==="meta"&&o)meta.push(["바꿀 내용",(o.title!==p.title?"제목: "+o.title+" → "+p.title+"  ":"")+(o.visibility!==p.visibility?"볼 수 있는 사람: "+VIS[o.visibility]+" → "+VIS[p.visibility]:"")||"바뀌는 내용 없음"]);
-  else if(c.action!=="retire")meta.push(["볼 수 있는 사람",VIS[p.visibility]||p.visibility]);
+  if(c.action==="meta"&&o)meta.push(["바꿀 내용",(o.title!==p.title?"제목: "+o.title+" → "+p.title+"  ":"")+(o.visibility!==p.visibility||(o.scope||"")!==(p.scope||"")?"볼 수 있는 사람: "+who(o.visibility,o.scope)+" → "+who(p.visibility,p.scope):"")||"바뀌는 내용 없음"]);
+  else if(c.action!=="retire")meta.push(["볼 수 있는 사람",who(p.visibility,p.scope)]);
   if(hasFile)meta.push(["파일",p.filename+" · "+sz(p.size)+" · 지문 "+String(p.sha256||"").slice(0,12)+"…"]);
   if(p.keep_years)meta.push(["보존",p.keep_years+"년"]);
   if(c.reason)meta.push(["사유",c.reason]);
@@ -180,5 +183,5 @@ function draw(){const box=$("pv"),nt=chg.filter(todoOf).length,nr=myRcp().length
   (tab==="flow"?drawFlow:tab==="inbox"?drawInbox:drawList)(box)}
 function start(){const tb=document.querySelector('#tabs button[data-t="v"]');if(tb)tb.addEventListener("click",load);setTimeout(count,2800)}
 start();
-return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;tab="list"}};
+return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list"}};
 })();
