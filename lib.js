@@ -10,6 +10,9 @@ const shrink=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),i=new Image
 const isStaffUser=async()=>{const s=(await db.auth.getSession()).data.session;if(!s)return false;try{const {data}=await db.rpc("is_staff");return data===true}catch(_){return false}};
 const isAdmin=async()=>{const s=(await db.auth.getSession()).data.session;return !!s&&(s.user.email||"").toLowerCase()==="takanashi@rif-studio.com"};
 const MAXMB=50,isAud=f=>/\.(mp3|wav)$/i.test(f.name)||/^audio\//.test(f.type);
+/* 올리는 음원의 길이(초)를 내 컴퓨터의 파일에서 바로 재요 (서버에 저장해 두면 방문자 화면이 음원 파일을 미리 열어 볼 필요가 없어요). 못 재면 null */
+const audDur=f=>new Promise(ok=>{let u="";const done=v=>{try{u&&URL.revokeObjectURL(u)}catch(_){}ok(v)};
+  try{u=URL.createObjectURL(f);const a=new Audio();a.preload="metadata";a.onloadedmetadata=()=>done(isFinite(a.duration)&&a.duration>0?Math.max(1,Math.floor(a.duration)):null);a.onerror=()=>done(null);setTimeout(()=>done(null),8000);a.src=u}catch(_){done(null)}});
 async function addItem(page,file,ytUrl,cap,section){
   const v=ytid(ytUrl||"");if(!file&&!v)throw new Error("유튜브 링크, 사진, 음원 중 하나를 입력해 주십시오");
   let row;
@@ -18,6 +21,7 @@ async function addItem(page,file,ytUrl,cap,section){
     const ext=/\.wav$/i.test(file.name)?"wav":"mp3",path=page+"/"+Date.now()+"."+ext;
     const {error}=await db.storage.from(B).upload(path,file,{contentType:ext==="wav"?"audio/wav":"audio/mpeg"});if(error)throw error;
     row={kind:"audio",url:db.storage.from(B).getPublicUrl(path).data.publicUrl,path};
+    {const d=await audDur(file);if(d&&d<86400)row.dur=d}
     cap=cap||file.name.replace(/\.[^.]+$/,"");
   }else if(file){if(!/^image\//.test(file.type)&&!/\.(jpe?g|png|webp|gif|heic|heif|bmp|avif)$/i.test(file.name))throw new Error("사진(JPG · PNG) 또는 음원(mp3 · wav)만 올릴 수 있습니다");const path=page+"/"+Date.now()+".jpg";const {error}=await db.storage.from(B).upload(path,await shrink(file),{contentType:"image/jpeg"});if(error)throw error;
     row={kind:"image",url:db.storage.from(B).getPublicUrl(path).data.publicUrl,path}}

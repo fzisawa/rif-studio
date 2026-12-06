@@ -258,7 +258,7 @@ const getSeenMap=()=>{let m={};try{m=JSON.parse(localStorage.getItem(seenKey())|
 const setSeenFor=(k,n)=>{n=Number(n)||0;const cur=Number(getSeenMap()[k])||0;if(n<=cur)return;
   try{const m=getSeenMap();m[k]=n;localStorage.setItem(seenKey(),JSON.stringify(m))}catch(_){}
   srvSeen[k]=n;db.rpc("chat_seen_set",{p_conv:k,p_id:n}).then(()=>{},()=>{})};
-async function loadSeen(){const {data,error}=await db.from("chat_seen").select("conv,last_id");if(error||!data)return;const m={};data.forEach(r=>m[r.conv]=Number(r.last_id)||0);srvSeen=m}
+async function loadSeen(){const {data,error}=await db.from("chat_seen").select("conv,last_id");if(error||!data)return false;const m={};data.forEach(r=>m[r.conv]=Number(r.last_id)||0);srvSeen=m;return true}
 const dispName=e=>{const r=dir.find(x=>x.email.toLowerCase()===String(e).toLowerCase());return r?(r.nickname||r.name):e};
 const dayStr=s=>new Date(s).toLocaleDateString("ko-KR",{year:"numeric",month:"long",day:"numeric",weekday:"short"});
 const convKey=m=>{if(m.room_id)return "room:"+m.room_id;if(!m.to_email)return "";return m.author_email.toLowerCase()===me?m.to_email.toLowerCase():m.author_email.toLowerCase()};
@@ -306,8 +306,8 @@ function drawChat(stick){const box=$("cl"),near=box.scrollHeight-box.scrollTop-b
 const curRoom=()=>chatTo.startsWith("room:")?rooms.find(r=>"room:"+r.id===chatTo)||null:null;
 const canLead=()=>ceo||(dir.find(x=>x.email.toLowerCase()===me)||{}).pos==="부장"||(dir.find(x=>x.email.toLowerCase()===me)||{}).pos==="팀장"||(dir.find(x=>x.email.toLowerCase()===me)||{}).pos==="대표이사";
 async function loadRooms(){const [a,b]=await Promise.all([db.from("chat_rooms").select("id,name,owner_email").order("id"),db.from("chat_room_members").select("room_id,email")]);
-  if(a.error)return;rooms=a.data||[];roomMem={};(b.data||[]).forEach(x=>(roomMem[x.room_id]=roomMem[x.room_id]||[]).push(x.email));
-  if(chatTo.startsWith("room:")&&!curRoom())chatTo=""}
+  if(a.error)return false;rooms=a.data||[];roomMem={};(b.data||[]).forEach(x=>(roomMem[x.room_id]=roomMem[x.room_id]||[]).push(x.email));
+  if(chatTo.startsWith("room:")&&!curRoom())chatTo="";return !b.error}
 function roomDlg(rm){
   const old=document.getElementById("rmdlg");if(old)old.remove();
   const sel=new Set(rm?(roomMem[rm.id]||[]).map(e=>e.toLowerCase()):[]);
@@ -328,14 +328,25 @@ function roomDlg(rm){
     const {data,error}=await db.rpc("chat_room_save",{p_id:rm?rm.id:null,p_name:n,p_members:[...sel]});ok.disabled=false;
     if(error){msgx.textContent="저장하지 못했어요 (권한을 확인해 주세요)";return}wrap.remove();await loadRooms();if(!rm)chatTo="room:"+data;drawPeople();await loadChat(true)};
   document.body.append(wrap);nm.focus()}
-async function loadChat(stick){if(!chatStarted||!me)return;await Promise.all([loadRooms(),loadSeen()]);const {data}=await db.from("chat_messages").select("id,author_email,author_name,body,created_at,to_email,room_id").order("id",{ascending:false}).limit(500);
-  if(!data)return;chatMsgs=data.reverse();if(chatOpen)markSeen();drawPeople();drawChat(stick)}
+async function loadChat(stick){if(!chatStarted||!me)return false;chatFull=Date.now();const [okR,okS]=await Promise.all([loadRooms(),loadSeen()]);const {data}=await db.from("chat_messages").select("id,author_email,author_name,body,created_at,to_email,room_id").order("id",{ascending:false}).limit(500);
+  if(!data)return false;chatMsgs=data.reverse();if(chatOpen)markSeen();drawPeople();drawChat(stick);return okR&&okS}
+/* 8초마다 전체(방 · 읽은 위치 · 최근 500개)를 다시 받지 않고, 먼저 "바뀐 게 있는지"만 한 줄로 물어봐요 (서버의 chat_sig).
+   값이 달라졌을 때만 전체를 다시 받아요. 창이 가려져 있으면 1분에 한 번만 물어보고, 다시 보이면 바로 확인해요.
+   확인이 실패하면(함수 없음 · 통신 오류) 예전 방식으로 1분에 한 번은 전체를 받아요. */
+let chatSig="",chatAsk=0,chatFull=0,chatBusy=false;
+async function chatTick(force){if(!chatStarted||!me||chatBusy)return;const now=Date.now();
+  if(force!==true&&document.hidden&&now-chatAsk<60000)return;chatAsk=now;chatBusy=true;
+  try{let sig=null;try{const r=await db.rpc("chat_sig");if(!r.error&&typeof r.data==="string")sig=r.data}catch(_){}
+    if(sig===null){if(now-chatFull>=60000)await loadChat(false);return}
+    if(sig!==chatSig&&await loadChat(false))chatSig=sig}
+  catch(_){}finally{chatBusy=false}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)chatTick(true)});
 /* 로그아웃 · 로그인 만료 때: 8초마다 돌던 채팅 새로 고침, 실시간 구독, 음성 연결을 모두 멈춰요
    (안 멈추면 로그인 화면에서도 계속 서버에 실패하는 요청을 보내요) */
-function stopLive(){clearInterval(chatTimer);chatTimer=null;try{chatSub&&db.removeChannel(chatSub)}catch(_){}chatSub=null;chatStarted=false;chatOpen=false;try{window.RIFVOICE&&RIFVOICE.stop()}catch(_){}}
+function stopLive(){clearInterval(chatTimer);chatTimer=null;try{chatSub&&db.removeChannel(chatSub)}catch(_){}chatSub=null;chatStarted=false;chatOpen=false;chatSig="";try{window.RIFVOICE&&RIFVOICE.stop()}catch(_){}}
 function startChat(){if(chatStarted)return;chatStarted=true;loadChat(true);try{window.RIFVOICE&&RIFVOICE.start()}catch(_){}
   try{chatSub=db.channel("chat-room").on("postgres_changes",{event:"*",schema:"public",table:"chat_messages"},()=>loadChat(false)).subscribe()}catch(_){}
-  chatTimer=setInterval(()=>loadChat(false),8000)}
+  chatTimer=setInterval(chatTick,8000)}
 function openChat(){chatOpen=true;markSeen();drawPeople();drawChat(true);chatBadge();const b=$("cl");setTimeout(()=>{b.scrollTop=b.scrollHeight},30);$("ci").focus()}
 document.querySelectorAll("#tabs button").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.t!=="c"){chatOpen=false;chatBadge()}}));
 $("cq").oninput=drawPeople;

@@ -10,9 +10,15 @@
   /* 올린 음원은 RIF 페이지의 Tracks 와 같은 디자인으로 (사진·영상 아래 한 줄씩) */
   const tl=el("ol"),tw=el("div",{className:"tracks up",hidden:true},[tl]);g.after(tw);
   const fmt=x=>Math.floor(x/60)+":"+String(Math.floor(x%60)).padStart(2,"0");
-  const trow=it=>{const du=el("span",{className:"du",textContent:"–:––"}),li=el("li",{},[el("button",{className:"pl",type:"button",textContent:"▶",ariaLabel:(window.T?window.T("a.play","재생"):"재생")}),el("div",{className:"ti"},[el("b",{textContent:it.caption||"Untitled"}),el("i",{className:"bar"},[el("u")])]),du]);
+  /* 곡 길이는 올릴 때 한 번 재서 저장해 둔 값(items.dur)을 써요. 방문자가 페이지를 열 때마다 음원 파일을 건드리지 않아요.
+     저장된 값이 없는 예전 곡만 한 번 재고, 고칠 수 있는 계정(대표 · 채널 주인)이 보면 그 값을 저장해서 다음부터는 재지 않아요. */
+  const DUR={};
+  const trow=it=>{const known=it.dur>0?fmt(it.dur):(DUR[it.id]||""),du=el("span",{className:"du",textContent:known||"–:––"}),li=el("li",{},[el("button",{className:"pl",type:"button",textContent:"▶",ariaLabel:(window.T?window.T("a.play","재생"):"재생")}),el("div",{className:"ti"},[el("b",{textContent:it.caption||"Untitled"}),el("i",{className:"bar"},[el("u")])]),du]);
     li.dataset.src=it.url;
-    const m=new Audio();m.preload="metadata";m.onloadedmetadata=()=>{if(isFinite(m.duration)){li.dataset.dur=fmt(m.duration);if(!li.classList.contains("on"))du.textContent=li.dataset.dur}m.removeAttribute("src");m.load()};m.src=it.url;
+    if(known)li.dataset.dur=known;
+    else{const m=new Audio();m.preload="metadata";m.onloadedmetadata=()=>{if(isFinite(m.duration)&&m.duration>0){const sec=Math.max(1,Math.floor(m.duration));DUR[it.id]=li.dataset.dur=fmt(sec);if(!li.classList.contains("on"))du.textContent=li.dataset.dur;
+        if(admin&&it.id){it.dur=sec;db.from("items").update({dur:sec}).eq("id",it.id).then(()=>{},()=>{})}}
+      m.removeAttribute("src");m.load()};m.src=it.url}
     if(admin){const x=el("button",{className:"tdel2",type:"button",textContent:"×",ariaLabel:"삭제",title:"이 음원 삭제"});x.onclick=async()=>{if(confirm("'"+(it.caption||"Untitled")+"' 음원을 삭제하시겠습니까?")){try{await delItem(it)}catch(e){alert("삭제하지 못했습니다: "+e.message)}load()}};li.append(x);li.classList.add("ed")}
     return li};
   const fill=its=>{const au=its.filter(i=>i.kind==="audio"),vs=its.filter(i=>i.kind!=="audio");

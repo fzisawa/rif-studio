@@ -2,7 +2,7 @@
    app.js 가 RIFMAIL.init(컨텍스트) 를 불러 주면 시작해요. (db · el · fmtPhone 은 lib.js 의 전역 값) */
 window.RIFMAIL=(()=>{
 const $=id=>document.getElementById(id);
-let X=null,started=false,poll=null;
+let X=null,started=false,poll=null,mailSig=null,ticking=false,lastTick=0,wake=false;
 let inbox=[],outbox=[],boxes=[],bmem={},stars=new Set(),drafts=[],tpls=[],irds=new Set(),bodies={},notes={};
 /* 방금 읽음 처리한 메일 — 서버 저장이 끝나기 전에 자동 새로고침이 돌아도 다시 안 읽음으로 돌아가지 않게 붙잡아 둬요 */
 const pend=new Set();
@@ -41,13 +41,14 @@ async function load(){
     D.from("mail_boxes").select("id,addr,name,from_name,descr,private").order("id"),
     D.from("mail_box_members").select("box_id,email"),
     D.from("mail_templates").select("id,owner_email,shared,title,subject,body").order("title")]);
-  inbox=(a.data||[]).map(m=>(m._t=new Set(tok(m.to_addrs)),m));
-  irds=new Set((b.data||[]).map(r=>r.msg_id));pend.forEach(i=>{if(irds.has(i))pend.delete(i);else irds.add(i)});
-  outbox=c.data||[];stars=new Set((s.data||[]).map(r=>r.msg_id));drafts=dr.data||[];
-  boxes=bx.data||[];bmem={};(bm.data||[]).forEach(r=>(bmem[r.box_id]=bmem[r.box_id]||[]).push(lc(r.email)));
-  tpls=tp.data||[];
-  if(fold.startsWith("box:")&&!boxes.some(x=>"box:"+x.id===fold)){fold="in";if(mode==="list")sub="open"}
-  title()}
+  /* 통신이 잠깐 끊겨 실패한 목록은 비우지 않고 직전 내용을 그대로 둬요 (목록이 통째로 사라졌다가 "새 메일" 알림이 잘못 뜨던 것 방지) */
+  if(!a.error)inbox=(a.data||[]).map(m=>(m._t=new Set(tok(m.to_addrs)),m));
+  if(!b.error){irds=new Set((b.data||[]).map(r=>r.msg_id));pend.forEach(i=>{if(irds.has(i))pend.delete(i);else irds.add(i)})}
+  if(!c.error)outbox=c.data||[];if(!s.error)stars=new Set((s.data||[]).map(r=>r.msg_id));if(!dr.error)drafts=dr.data||[];
+  if(!bx.error)boxes=bx.data||[];if(!bm.error){bmem={};(bm.data||[]).forEach(r=>(bmem[r.box_id]=bmem[r.box_id]||[]).push(lc(r.email)))}
+  if(!tp.error)tpls=tp.data||[];
+  if(!bx.error&&fold.startsWith("box:")&&!boxes.some(x=>"box:"+x.id===fold)){fold="in";if(mode==="list")sub="open"}
+  title();return ![a,b,c,s,dr,bx,bm,tp].some(r=>r.error)}
 /* 완료 처리한 메일은 이미 다룬 메일이라 안 읽음 숫자에 넣지 않아요 (배지 · 폴더 숫자 · 굵은 글씨 모두 같은 기준) */
 const unreadIn=m=>!m.deleted_at&&!m.done&&!irds.has(m.id);
 /* 배지 숫자 = 내 폴더(받은 편지함 · 내 공용 메일함 · 경영지원부이면 미분류)에 보이는 안 읽은 메일 수
@@ -493,7 +494,16 @@ function init(ctx){
   X=ctx;if(started)return;started=true;
   $("of").replaceChildren();$("om").replaceChildren();
   load().then(()=>{render();loadUsage();newCount=title()});
-  poll=setInterval(()=>{if(document.hidden||!X)return;if(mode==="compose")return;const prev=newCount;load().then(()=>{const n=title();if(mode==="list"){drawFolders();fillRows();bulk()}else drawFolders();newCount=n;if(prev>=0&&n>prev)X.toast("새 메일이 왔어요")})},60000)}
-function reset(){started=false;X=null;clearInterval(poll);inbox=[];outbox=[];boxes=[];drafts=[];tpls=[];bodies={};notes={};picked.clear();compose=null;mode="list";fold="in";selId=null;document.title="Intranet · RIF STUDIO";const t=$("ib");if(t)t.hidden=true}
+  /* 1분마다: 먼저 "바뀐 게 있는지"만 한 줄로 물어보고(서버의 mail_sig), 달라졌을 때만 목록 8가지를 다시 받아요.
+     확인이 실패하면(함수 없음 · 통신 오류) 예전처럼 그때마다 다시 받아요. 창이 가려져 있는 동안은 쉬고, 다시 보이면 바로 확인해요. */
+  const tick=async()=>{if(document.hidden||!X||ticking)return;if(mode==="compose")return;ticking=true;lastTick=Date.now();
+    try{let sig=null;try{const r=await db.rpc("mail_sig");if(!r.error&&typeof r.data==="string")sig=r.data}catch(_){}
+      if(!X||mode==="compose"||(sig!==null&&sig===mailSig))return;
+      const prev=newCount,ok=await load();if(!X)return;if(ok)mailSig=sig;
+      const n=title();if(mode==="list"){drawFolders();fillRows();bulk()}else drawFolders();newCount=n;if(prev>=0&&n>prev)X.toast("새 메일이 왔어요")}
+    catch(_){}finally{ticking=false}};
+  poll=setInterval(tick,60000);
+  if(!wake){wake=true;document.addEventListener("visibilitychange",()=>{if(!document.hidden&&started&&Date.now()-lastTick>55000)tick()})}}
+function reset(){started=false;X=null;clearInterval(poll);mailSig=null;inbox=[];outbox=[];boxes=[];drafts=[];tpls=[];bodies={};notes={};picked.clear();compose=null;mode="list";fold="in";selId=null;document.title="Intranet · RIF STUDIO";const t=$("ib");if(t)t.hidden=true}
 return{init,reset,refresh,show:()=>{if(X&&mode==="list")fillRows()}}
 })();

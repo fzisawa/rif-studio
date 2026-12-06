@@ -100,7 +100,9 @@ function draw(){const box=$("pa"),nm=e=>{const r=DIR.find(x=>x.email.toLowerCase
   box.replaceChildren(el("p",{className:"ahint",textContent:ROLE.boss?"파트너 약속서와 공방 특약을 여기서 보내고 전자서명으로 맺어요. 문서 보관함에 올린 문서를 골라 대표가 먼저 서명해 보내면, 파트너가 문서를 모두 읽고 서명해요. 보낸 뒤에는 내용을 바꿀 수 없고, 서명이 끝나면 '작업·단가 › 파트너 계약' 대장에 기간이 자동으로 적혀요.":"회사가 보낸 계약을 여기서 확인하고 서명해요. 문서를 모두 열어 읽은 뒤 동의 항목에 체크하고 이름과 서명을 남기면 계약이 맺어져요. 서명한 계약은 언제든 다시 보고 인쇄할 수 있어요."}),
     ...(ROLE.boss?[el("div",{className:"abar"},[add]),el("div",{id:"aform"})]:[]),...(cur?[detail(cur)]:[]),
     rows.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["번호","계약",...(ROLE.boss?["파트너"]:[]),"문서","기간","상태","날짜"].map(t=>el("th",{textContent:t})))]),el("tbody",{},trs)])]):el("p",{className:"note",textContent:ROLE.boss?"아직 보낸 계약이 없어요.":"받은 계약이 없어요."}))}
-function start(){const tb=document.querySelector('#tabs button[data-t="a"]');if(tb)tb.addEventListener("click",load);setTimeout(count,2500)}
+function start(){const tb=document.querySelector('#tabs button[data-t="a"]');if(tb)tb.addEventListener("click",load);
+  /* 배지 숫자는 로그인한 뒤에만 물어봐요 (로그인 화면에서 실패하는 요청을 보내지 않게). 다른 계정으로 다시 로그인해도 새로 세요. */
+  let who="";setInterval(()=>{const m=((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();if(m===who)return;who=m;if(m)count();else{const b=$("ab");if(b)b.hidden=true}},1500)}
 start();
 return {load,count,reset(){ROLE=null;rows=[];DIR=[];VD=[];open=null}};
 })();

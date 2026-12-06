@@ -181,7 +181,9 @@ function draw(){const box=$("pv"),nt=chg.filter(todoOf).length,nr=myRcp().length
   const tb=(k,t,n)=>{const b=el("button",{type:"button"},[t,...(n?[el("span",{className:"n",textContent:n})]:[])]);b.setAttribute("aria-pressed",String(tab===k));b.onclick=()=>{tab=k;draw()};return b};
   box.replaceChildren(el("div",{className:"vtabs"},[tb("list","문서 목록",0),...(ROLE.mgmt?[tb("flow","결재함",nt)]:[]),tb("inbox","수신함",nr)]));
   (tab==="flow"?drawFlow:tab==="inbox"?drawInbox:drawList)(box)}
-function start(){const tb=document.querySelector('#tabs button[data-t="v"]');if(tb)tb.addEventListener("click",load);setTimeout(count,2800)}
+function start(){const tb=document.querySelector('#tabs button[data-t="v"]');if(tb)tb.addEventListener("click",load);
+  /* 배지 숫자는 로그인한 뒤에만 물어봐요 (로그인 화면에서 실패하는 요청을 보내지 않게). 다른 계정으로 다시 로그인해도 새로 세요. */
+  let who="";setInterval(()=>{const m=((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();if(m===who)return;who=m;if(m)count();else{const b=$("vb");if(b)b.hidden=true}},1500)}
 start();
 return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list"}};
 })();
