@@ -222,12 +222,18 @@ $("fncsv").onclick=()=>{if(!fans.length)return alert("내보낼 회원이 없어
   const a=el("a",{href:URL.createObjectURL(new Blob(["\ufeff"+rows.map(l=>l.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"})),download:"RIF_스토어_회원.csv"});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)};
 /* 설정 */
 const BZ=["name","ceo","reg","mail_order","addr","contact"];
-function fillS(){$("sopen").checked=!!set.open;$("sship").value=set.ship_fee??3000;$("sfree").value=set.free_over??"";$("sppon").checked=set.pp_on!==false;$("sprate").value=set.pp_rate??1450;$("sprt").value=set.point_rate??1;$("spmin").value=set.point_min??1000;$("spbon").value=set.signup_bonus??0;$("spay").value=set.pay_guide||"";$("spol").value=set.policy||"";BZ.forEach(k=>$("sb_"+k).value=(set.biz||{})[k]||"")}
+/* 환율: 서버가 하루 4번 받아 와서 store_settings 에 넣어 둬요. usd_rate · jpy_rate 가 지금 실제로 적용되는 값이에요 (자동이면 받아 온 환율, 직접 입력이면 아래 칸의 값) */
+function fxNow(){const n=$("sfxnow");if(!n)return;const f=x=>Number(x).toLocaleString("ko-KR",{maximumFractionDigits:2}),at=set.fx_at?new Date(set.fx_at):null,auto=set.fx_auto!==false;
+  const when=at&&!isNaN(at)?at.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+  const now=set.usd_rate?"지금 적용 중: 1달러 = "+f(set.usd_rate)+"원"+(set.jpy_rate?" · 100엔 = "+f(set.jpy_rate*100)+"원":""):"";
+  const mk=set.fx_usd?"시장 환율 1달러 = "+f(set.fx_usd)+"원"+(when?" ("+when+"에 받아 옴)":""):"아직 환율을 받아 오지 못했어요";
+  n.textContent=(now?now+(auto?(when?" ("+when+"에 받아 옴)":""):" (직접 입력 · 엔은 달러 환율에 맞춰 계산)")+". ":"")+(auto&&set.fx_usd?"":mk+". ")+"스토어의 일본어 화면은 엔, 영어 화면은 달러로 보이고, PayPal 결제 금액도 이 환율로 계산돼요."}
+function fillS(){$("sopen").checked=!!set.open;$("sship").value=set.ship_fee??3000;$("sfree").value=set.free_over??"";$("sppon").checked=set.pp_on!==false;$("sprate").value=set.pp_rate??1450;if($("sfxauto"))$("sfxauto").value=set.fx_auto===false?"0":"1";fxNow();$("sprt").value=set.point_rate??1;$("spmin").value=set.point_min??1000;$("spbon").value=set.signup_bonus??0;$("spay").value=set.pay_guide||"";$("spol").value=set.policy||"";BZ.forEach(k=>$("sb_"+k).value=(set.biz||{})[k]||"")}
 $("ssf").onsubmit=async e=>{e.preventDefault();const m=$("ssmsg");
   if($("sopen").checked&&!set.open&&!confirm("주문 받기를 켤까요?\n\n· 손님이 이 사이트에서 바로 주문을 넣을 수 있게 돼요\n· 사업자등록 · 통신판매업 신고와 입금 안내 문구를 먼저 준비해 주세요"))return;
   const biz={};BZ.forEach(k=>{const x=$("sb_"+k).value.trim();if(x)biz[k]=x});
-  const row={open:$("sopen").checked,ship_fee:Math.max(0,Math.round(Number($("sship").value)||0)),free_over:$("sfree").value===""?null:Math.max(0,Math.round(Number($("sfree").value))),pp_on:$("sppon").checked,pp_rate:Math.min(5000,Math.max(500,Number($("sprate").value)||1450)),point_rate:Math.min(50,Math.max(0,Number($("sprt").value)||0)),point_min:Math.max(0,Math.round(Number($("spmin").value)||0)),signup_bonus:Math.max(0,Math.round(Number($("spbon").value)||0)),pay_guide:$("spay").value.trim()||null,policy:$("spol").value.trim()||null,biz,updated_at:new Date().toISOString()};
-  $("ssave").disabled=true;const {error}=await db.from("store_settings").update(row).eq("id",1);$("ssave").disabled=false;
-  if(error){m.className="note err";m.textContent="저장하지 못했어요: "+error.message;return}m.className="note";m.textContent="저장했어요 ✓";set={...set,...row};stat()};
+  const row={open:$("sopen").checked,ship_fee:Math.max(0,Math.round(Number($("sship").value)||0)),free_over:$("sfree").value===""?null:Math.max(0,Math.round(Number($("sfree").value))),pp_on:$("sppon").checked,pp_rate:Math.min(5000,Math.max(500,Number($("sprate").value)||1450)),fx_auto:$("sfxauto")?$("sfxauto").value!=="0":set.fx_auto!==false,point_rate:Math.min(50,Math.max(0,Number($("sprt").value)||0)),point_min:Math.max(0,Math.round(Number($("spmin").value)||0)),signup_bonus:Math.max(0,Math.round(Number($("spbon").value)||0)),pay_guide:$("spay").value.trim()||null,policy:$("spol").value.trim()||null,biz,updated_at:new Date().toISOString()};
+  $("ssave").disabled=true;const {data:srow,error}=await db.from("store_settings").update(row).eq("id",1).select().maybeSingle();$("ssave").disabled=false;
+  if(error){m.className="note err";m.textContent="저장하지 못했어요: "+error.message;return}m.className="note";m.textContent="저장했어요 ✓";set=srow||{...set,...row};fxNow();stat()};
 const ap=$("app");const go=()=>{if(!ap.hidden)load()};new MutationObserver(go).observe(ap,{attributes:true,attributeFilter:["hidden"]});go();
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pmod").hidden)closeP()})})();
