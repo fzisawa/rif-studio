@@ -16,8 +16,8 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const dt=s=>{if(!s)return "";const d=new Date(s);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 const nm=(n,e)=>n||(e||"").split("@")[0];
 const who=(v,sc)=>(VIS[v]||v)+(sc?(v==="staff"?" 중 "+sc+"만":" · "+sc):"");
-let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false;
-const css=`#pv .vbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 14px}#pv .vbar .sp{flex:1}
+let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false,selId=null,shown=null;
+const css=`#pv .vbar{position:static;transform:none;z-index:auto;max-width:none;padding:0;border:0;border-radius:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 14px}#pv .vbar .sp{flex:1}
 #pv .vhint{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.6;padding:10px 14px;border:1px dashed var(--ln2)}
 #pv .vno{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap;font-weight:600}
 #pv .vf{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 14px;align-items:end;margin:0 0 16px;padding:14px;border:1px solid var(--ln)}
@@ -30,7 +30,11 @@ const css=`#pv .vbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center
 #pv .dc .meta{font-size:13px;color:var(--mut);line-height:1.7;margin:0 0 8px}#pv .dc .meta b{color:inherit;font-weight:600}
 #pv .steps{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 10px}#pv .steps span{font-size:12px;padding:3px 10px;border:1px solid var(--ln2);color:var(--mut);position:relative}
 #pv .steps span.done{border-color:#2f855a;color:#2f855a}#pv .steps span.now{border-color:#b7791f;color:#b7791f;font-weight:600}#pv .steps span.bad{border-color:#c53030;color:#c53030;font-weight:600}
-#pv .dc .lockmsg{font-size:13px;color:#b7791f;margin:0 0 8px}#pv .rl{font-size:13px;line-height:1.8;margin:8px 0 0;padding:8px 12px;border:1px dashed var(--ln2)}`;
+#pv .dc .lockmsg{font-size:13px;color:#b7791f;margin:0 0 8px}
+#pv .dcw{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:14px;align-items:start}#pv .dcl{display:flex;flex-direction:column;gap:6px;position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto}
+#pv .dci{text-align:left;background:none;border:1px solid var(--ln);padding:10px 12px;font:inherit;color:inherit;cursor:pointer;display:grid;gap:5px;border-radius:0}#pv .dci .tp{display:flex;justify-content:space-between;align-items:center;gap:6px}#pv .dci b{font-size:14px;font-weight:600;line-height:1.4}#pv .dci small{color:var(--mut);font-size:12px}
+#pv .dci.on{border-color:currentColor;box-shadow:inset 4px 0 0 currentColor}#pv .dcd .dc{margin:0}
+@media(max-width:900px){#pv .dcw{grid-template-columns:1fr}#pv .dcl{position:static;max-height:none}}#pv .rl{font-size:13px;line-height:1.8;margin:8px 0 0;padding:8px 12px;border:1px dashed var(--ln2)}`;
 const sel=(opts,v)=>{const s=el("select",{},opts.map(([a,b])=>el("option",{value:a,textContent:b})));s.value=v==null?opts[0][0]:v;return s};
 const btn=(t,c,f)=>{const b=el("button",{type:"button",className:"btn "+(c||""),textContent:t});b.onclick=f;return b};
 async function sess(){const {data}=await db.auth.getSession();return data&&data.session?data.session.user:null}
@@ -39,21 +43,22 @@ function save(blob,name){const u=URL.createObjectURL(blob),a=el("a",{href:u,down
 /* 화면에서 바로 보기: PDF는 쪽마다 그려서 보여 주고, 그림은 그대로 보여 줘요. 다른 형식은 내려받기만 돼요 */
 const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";let pdfP=null;
 function pdfjs(){return pdfP||(pdfP=import(PDFJS+"build/pdf.min.mjs").then(m=>{m.GlobalWorkerOptions.workerSrc=PDFJS+"build/pdf.worker.min.mjs";return m}).catch(e=>{pdfP=null;throw e}))}
-function vcss(){if($("vvcss"))return;document.head.append(el("style",{id:"vvcss",textContent:".vv{position:fixed;inset:0;z-index:1000;background:rgba(20,18,26,.92);display:flex;flex-direction:column}.vv-h{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--card,#fff);color:var(--ink,#1b1a1f);border-bottom:1px solid rgba(0,0,0,.12)}.vv-h b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.vv-h small{opacity:.65;white-space:nowrap}.vv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 10px 40px;text-align:center}.vv-b canvas,.vv-b img{display:block;margin:0 auto 12px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.35)}.vv-m{color:#fff;padding:40px 16px;line-height:1.7}"}))}
-async function view(blob,title,name){vcss();
-  const body=el("div",{className:"vv-b"}),pg=el("small",{textContent:""}),box=el("div",{className:"vv"});let alive=true,doc=null;
-  const close=()=>{alive=false;box.remove();document.removeEventListener("keydown",key);document.documentElement.style.overflow="";try{doc&&doc.destroy()}catch(_){}};
-  const key=e=>{if(e.key==="Escape")close()};
+function vcss(){if($("vvcss"))return;document.head.append(el("style",{id:"vvcss",textContent:".vv{position:fixed;top:0;right:0;bottom:0;width:min(760px,56vw);z-index:1000;background:#2b2932;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.28)}@media(max-width:900px){.vv{width:100%}}.vv-h{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--bg,#fff);color:var(--fg,#1b1a1f);border-bottom:1px solid rgba(0,0,0,.14)}.vv-h b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.vv-h small{opacity:.65;white-space:nowrap}.vv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 10px 40px;text-align:center}.vv-b canvas,.vv-b img{display:block;margin:0 auto 12px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.3)}.vv-m{color:#fff;padding:40px 16px;line-height:1.7}.vv.vv-in{position:static;width:auto;z-index:auto;box-shadow:none;margin-top:12px;border:1px solid rgba(128,128,128,.4)}.vv-in .vv-b{flex:none;max-height:80vh}"}))}
+/* host를 주면 그 자리에 붙여서 보여 주고, 없으면 화면 오른쪽에 붙여요. 한 번에 하나만 열려요 */
+async function view(blob,title,name,host,onClose){vcss();
+  const body=el("div",{className:"vv-b"}),pg=el("small",{textContent:""}),box=el("div",{className:"vv"+(host?" vv-in":"")});let alive=true,doc=null;
+  const close=()=>{alive=false;box.remove();document.removeEventListener("keydown",key);try{doc&&doc.destroy()}catch(_){};if(onClose)onClose()};
+  const key=e=>{if(e.key==="Escape"&&!host)close()};
   box.append(el("div",{className:"vv-h"},[el("b",{textContent:title||name||"문서"}),pg,btn("내려받기","small ghost",()=>save(blob,name||"file")),btn("닫기","small",close)]),body);
-  document.body.append(box);document.addEventListener("keydown",key);document.documentElement.style.overflow="hidden";
+  if(host)host.replaceChildren(box);else{document.querySelectorAll(".vv:not(.vv-in)").forEach(x=>{const b=[...x.querySelectorAll(".vv-h button")].pop();b?b.click():x.remove()});document.body.append(box);document.addEventListener("keydown",key)}
   const msg=s=>{body.textContent="";body.append(el("div",{className:"vv-m",textContent:s}))};
   const ext=String(name||"").split(".").pop().toLowerCase(),ty=blob.type||"";
   if(/^image\//.test(ty)||["png","jpg","jpeg","gif","webp"].includes(ext)){const u=URL.createObjectURL(blob),im=el("img",{src:u,alt:title||""});im.onload=()=>URL.revokeObjectURL(u);body.append(im);return}
   if(ty!=="application/pdf"&&ext!=="pdf")return msg("이 형식은 화면에서 볼 수 없어요. 위의 내려받기를 눌러 주세요.");
   msg("문서를 불러오는 중이에요.");
-  try{const lib=await pdfjs();doc=await lib.getDocument({data:await blob.arrayBuffer(),cMapUrl:PDFJS+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS+"standard_fonts/"}).promise;if(!alive)return;
-    body.textContent="";const n=doc.numPages,w=Math.min(body.clientWidth-20,980),dpr=Math.min(window.devicePixelRatio||1,2);pg.textContent=n+"쪽";
-    for(let i=1;i<=n&&alive;i++){const page=await doc.getPage(i),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:w/v0.width*dpr}),cv=el("canvas",{width:Math.floor(vp.width),height:Math.floor(vp.height)});cv.style.width=Math.floor(vp.width/dpr)+"px";body.append(cv);await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
+  try{const lib=await pdfjs();doc=await lib.getDocument({data:await blob.arrayBuffer(),cMapUrl:PDFJS+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS+"standard_fonts/"}).promise;if(!alive||!box.isConnected)return;
+    body.textContent="";const n=doc.numPages,w=Math.max(280,Math.min(body.clientWidth-20,980)),dpr=Math.min(window.devicePixelRatio||1,2);pg.textContent=n+"쪽";
+    for(let i=1;i<=n&&alive&&box.isConnected;i++){const page=await doc.getPage(i),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:w/v0.width*dpr}),cv=el("canvas",{width:Math.floor(vp.width),height:Math.floor(vp.height)});cv.style.width=Math.floor(vp.width/dpr)+"px";body.append(cv);await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
   }catch(e){if(alive)msg("화면에 그리지 못했어요. 위의 내려받기를 눌러 주세요.")}}
 async function upload(blob,filename){const u=await sess();if(!u)throw new Error("로그인이 필요해요");
   if(blob.size>30*1024*1024)throw new Error("30MB 이하 파일만 올릴 수 있어요");
@@ -148,8 +153,8 @@ async function openFile(c){const p=c.payload||{};if(!p.path)return;
   const {data,error}=await db.storage.from("doc-vault").download(p.path);if(error||!data)return alert("파일을 열지 못했어요.");
   /* 인터락: 기안 때 적은 지문과 지금 파일이 같은지 확인하고, 같을 때만 열람으로 기록해요 */
   if(window.crypto&&crypto.subtle&&p.sha256){const h=await sha(data);if(h!==p.sha256)return alert("파일 지문이 기안 때와 달라요. 승인하지 말고 반려해 주세요.")}
-  if(OPEN(c.status)&&c.status!=="approved"&&(ROLE.boss||c.rev_email===ME)){const {error:e}=await db.rpc("doc_change_open",{p_id:c.id});if(!e){c.views=Object.assign({},c.views,{[ME]:"now"});draw()}}
-  view(data,c.no+" · "+(p.title||c.title||""),c.no+"_"+(p.filename||"file"))}
+  if(OPEN(c.status)&&c.status!=="approved"&&(ROLE.boss||c.rev_email===ME)){const {error:e}=await db.rpc("doc_change_open",{p_id:c.id});if(!e)c.views=Object.assign({},c.views,{[ME]:"now"})}
+  shown={id:c.id,blob:data,title:c.no+" · "+(p.title||c.title||""),name:c.no+"_"+(p.filename||"file")};selId=c.id;draw()}
 function card(c){const p=c.payload||{},o=p.old||null,rs=rcp.filter(r=>r.change_id===c.id),hasFile=!!p.path,seen=!!(c.views&&c.views[ME]),acts=[],msg=[];
   const meta=[["대상",o?o.doc_no+" · "+o.title:"새 문서 ("+(KIND[p.kind]||p.kind)+")"]];
   if(c.action==="meta"&&o)meta.push(["바꿀 내용",(o.title!==p.title?"제목: "+o.title+" → "+p.title+"  ":"")+(o.visibility!==p.visibility||(o.scope||"")!==(p.scope||"")?"볼 수 있는 사람: "+who(o.visibility,o.scope)+" → "+who(p.visibility,p.scope):"")||"바뀌는 내용 없음"]);
@@ -184,8 +189,12 @@ function card(c){const p=c.payload||{},o=p.old||null,rs=rcp.filter(r=>r.change_i
     steps(c,rs),el("div",{className:"meta"},meta.flatMap(([k,v])=>[el("b",{textContent:k+" "}),v,el("br")])),...msg.map(t=>el("p",{className:"lockmsg",textContent:t})),...(acts.length?[el("div",{className:"vbar",style:"margin:0"},acts)]:[]),...(rl?[rl]:[])])}
 function drawFlow(box){const f=sel([["todo","내가 처리할 것"],["open","진행 중"],["done","끝난 것"],["all","전체"]],cf);f.onchange=()=>{cf=f.value;draw()};
   const list=chg.filter(c=>cf==="todo"?todoOf(c):cf==="open"?OPEN(c.status):cf==="done"?!OPEN(c.status):true);
+  /* 왼쪽 목록에서 하나를 누르면 오른쪽에 그 결재 한 건만 보여요 */
+  if(!list.some(c=>c.id===selId))selId=list.length?list[0].id:null;if(shown&&shown.id!==selId)shown=null;
+  const cur=list.find(c=>c.id===selId),host=el("div",{}),items=list.map(c=>{const b=el("button",{type:"button",className:"dci"+(c.id===selId?" on":"")},[el("span",{className:"tp"},[el("span",{className:"vno",textContent:c.no}),el("span",{className:"chip"+(c.status==="rejected"?" bad":OPEN(c.status)?" lock":" old"),textContent:ST[c.status]||c.status})]),el("b",{textContent:c.title}),el("small",{textContent:(ACT[c.action]||c.action)+" · "+nm(c.req_name,c.req_email)+" · "+dt(c.req_at)})]);b.onclick=()=>{if(selId!==c.id){selId=c.id;shown=null;draw()}};return b});
   box.append(el("p",{className:"vhint",textContent:"문서 변경 결재함이에요. 기안 → (검토) → 승인 → 수신 확인 → 종결 순서로 흐르고, 앞 단계가 끝나야 다음으로 넘어가요. 승인은 대표 권한만, 기안한 사람은 승인할 수 없어요(대표 본인 기안은 결재 번호를 입력하는 전결). 검토자와 승인자는 파일을 열어 지문을 확인해야 처리할 수 있고, 기안 뒤에 파일이나 문서 판이 바뀌면 승인이 막혀요."}),
-    el("div",{className:"vbar"},[f,el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),...(list.length?list.map(card):[el("p",{className:"note",textContent:cf==="todo"?"지금 처리할 결재가 없어요.":"해당하는 결재 건이 없어요."})]))}
+    el("div",{className:"vbar"},[f,el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),...(list.length?[el("div",{className:"dcw"},[el("div",{className:"dcl"},items),el("div",{className:"dcd"},[card(cur),host])])]:[el("p",{className:"note",textContent:cf==="todo"?"지금 처리할 결재가 없어요.":"해당하는 결재 건이 없어요."})]));
+  if(cur&&shown&&shown.id===cur.id)view(shown.blob,shown.title,shown.name,host,()=>{shown=null})}
 function drawInbox(box){const mineR=rcp.filter(r=>r.email===ME).map(r=>({r,c:chg.find(c=>c.id===r.change_id)})).filter(x=>x.c).sort((a,b)=>(a.r.ack_at?1:0)-(b.r.ack_at?1:0));
   const trs=mineR.map(({r,c})=>{const d=rows.find(x=>x.id===r.doc_id),needOpen=(c.action==="new"||c.action==="revise")&&!r.opened_at,acts=[];
     if(d&&c.action!=="retire")acts.push(btn(r.opened_at?"다시 열기":"문서 열기","small",async()=>{const {data,error}=await db.storage.from(d.bucket).download(d.path);if(error||!data)return alert("파일을 열지 못했어요.");
@@ -204,5 +213,5 @@ function start(){const tb=document.querySelector('#tabs button[data-t="v"]');if(
   /* 배지 숫자는 로그인한 뒤에만 물어봐요 (로그인 화면에서 실패하는 요청을 보내지 않게). 다른 계정으로 다시 로그인해도 새로 세요. */
   let who="";setInterval(()=>{const m=((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();if(m===who)return;who=m;if(m)count();else{const b=$("vb");if(b)b.hidden=true}},1500)}
 start();
-return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list"}};
+return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list";selId=null;shown=null}};
 })();
