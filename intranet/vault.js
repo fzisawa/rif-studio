@@ -16,7 +16,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const dt=s=>{if(!s)return "";const d=new Date(s);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 const nm=(n,e)=>n||(e||"").split("@")[0];
 const who=(v,sc)=>(VIS[v]||v)+(sc?(v==="staff"?" 중 "+sc+"만":" · "+sc):"");
-let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false,selId=null,shown=null,sig=[],mySig=[],sp=false,lc="";
+let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false,selId=null,shown=null,sig=[],mySig=[],sp=false;
 const css=`#pv .vbar{position:static;transform:none;z-index:auto;max-width:none;padding:0;border:0;border-radius:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 14px}#pv .vbar .sp{flex:1}
 #pv .vhint{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.6;padding:10px 14px;border:1px dashed var(--ln2)}
 #pv .vno{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap;font-weight:600}
@@ -32,10 +32,8 @@ const css=`#pv .vbar{position:static;transform:none;z-index:auto;max-width:none;
 #pv .steps span.done{border-color:#2f855a;color:#2f855a}#pv .steps span.now{border-color:#b7791f;color:#b7791f;font-weight:600}#pv .steps span.bad{border-color:#c53030;color:#c53030;font-weight:600}
 #pv .dc .lockmsg{font-size:13px;color:#b7791f;margin:0 0 8px}
 #pv .mtw{overflow:visible}#pv .mt td{white-space:normal;max-width:none;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:anywhere;padding:10px}#pv .mt th{padding:10px;position:static}#pv .mt td.ac{white-space:normal}
-#pv .lg td{vertical-align:top;line-height:1.55}#pv .lg td small{display:block;color:var(--mut);font-size:12px}#pv .lg tr.r{cursor:pointer}#pv .lg .nw{white-space:nowrap}
-@media(max-width:760px){#pv .lg thead{display:none}#pv .lg,#pv .lg tbody,#pv .lg tr,#pv .lg td{display:block;width:auto}#pv .lg tr{border:1px solid var(--ln);padding:10px 12px;margin:0 0 10px}#pv .lg td{border:0;padding:2px 0}#pv .lg td[data-l]:before{content:attr(data-l) ' ';color:var(--mut);font-size:12px;font-weight:600}}
 #pv .stamp{display:flex;width:fit-content;max-width:100%;margin:0 0 10px;border:1px solid var(--ln2)}#pv .stamp div{width:108px;text-align:center}#pv .stamp div+div{border-left:1px solid var(--ln2)}#pv .stamp b{display:block;font-size:12px;padding:3px 0;border-bottom:1px solid var(--ln2);background:rgba(128,128,128,.1)}#pv .stamp i{display:flex;height:66px;align-items:center;justify-content:center;background:#fff}#pv .stamp img{max-height:58px;max-width:96px}#pv .stamp small{display:block;font-size:11px;padding:3px 2px;color:var(--mut);border-top:1px solid var(--ln2);min-height:22px}
-#pv .sgp{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}#pv .sgc{display:flex;flex-direction:column;gap:8px;font-size:13px}#pv .sgc i{display:flex;align-items:center;justify-content:center;height:92px;background:#fff;border:1px solid var(--ln2);font-style:normal;color:#666}#pv .sgc i img{max-height:82px;max-width:90%}#pv .pad{width:100%;max-width:360px;height:auto;border:1px dashed var(--ln2);background:#fff;touch-action:none;cursor:crosshair}
+#pv .dsgp{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}#pv .sgc{display:flex;flex-direction:column;gap:8px;font-size:13px}#pv .sgc i{display:flex;align-items:center;justify-content:center;height:92px;background:#fff;border:1px solid var(--ln2);font-style:normal;color:#666}#pv .sgc i img{max-height:82px;max-width:90%}#pv .pad{width:100%;max-width:360px;height:auto;border:1px dashed var(--ln2);background:#fff;touch-action:none;cursor:crosshair}
 #pv .dcw{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:14px;align-items:start}#pv .dcl{display:flex;flex-direction:column;gap:6px;position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto}
 #pv .dci{text-align:left;background:none;border:1px solid var(--ln);padding:10px 12px;font:inherit;color:inherit;cursor:pointer;display:grid;gap:5px;border-radius:0}#pv .dci .tp{display:flex;justify-content:space-between;align-items:center;gap:6px}#pv .dci b{font-size:14px;font-weight:600;line-height:1.4}#pv .dci small{color:var(--mut);font-size:12px}
 #pv .dci.on{border-color:currentColor;box-shadow:inset 4px 0 0 currentColor}#pv .dcd .dc{margin:0}
@@ -48,23 +46,54 @@ function save(blob,name){const u=URL.createObjectURL(blob),a=el("a",{href:u,down
 /* 화면에서 바로 보기: PDF는 쪽마다 그려서 보여 주고, 그림은 그대로 보여 줘요. 다른 형식은 내려받기만 돼요 */
 const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";let pdfP=null;
 function pdfjs(){return pdfP||(pdfP=import(PDFJS+"build/pdf.min.mjs").then(m=>{m.GlobalWorkerOptions.workerSrc=PDFJS+"build/pdf.worker.min.mjs";return m}).catch(e=>{pdfP=null;throw e}))}
-function vcss(){if($("vvcss"))return;document.head.append(el("style",{id:"vvcss",textContent:".vv{position:fixed;top:0;right:0;bottom:0;width:min(760px,56vw);z-index:1000;background:#2b2932;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.28)}@media(max-width:900px){.vv{width:100%}}.vv-h{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--bg,#fff);color:var(--fg,#1b1a1f);border-bottom:1px solid rgba(0,0,0,.14)}.vv-h b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.vv-h small{opacity:.65;white-space:nowrap}.vv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 10px 40px;text-align:center}.vv-b canvas,.vv-b img{display:block;margin:0 auto 12px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.3)}.vv-m{color:#fff;padding:40px 16px;line-height:1.7}.vv.vv-in{position:static;width:auto;z-index:auto;box-shadow:none;margin-top:12px;border:1px solid rgba(128,128,128,.4)}.vv-in .vv-b{flex:none;max-height:80vh}"}))}
-/* host를 주면 그 자리에 붙여서 보여 주고, 없으면 화면 오른쪽에 붙여요. 한 번에 하나만 열려요 */
-async function view(blob,title,name,host,onClose){vcss();
-  const body=el("div",{className:"vv-b"}),pg=el("small",{textContent:""}),box=el("div",{className:"vv"+(host?" vv-in":"")});let alive=true,doc=null;
+function vcss(){if($("vvcss"))return;document.head.append(el("style",{id:"vvcss",textContent:".vv{position:fixed;top:0;right:0;bottom:0;width:min(760px,56vw);z-index:1000;background:#2b2932;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.28)}@media(max-width:900px){.vv{width:100%}}.vv-h{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--bg,#fff);color:var(--fg,#1b1a1f);border-bottom:1px solid rgba(0,0,0,.14)}.vv-h b{flex:1;min-width:0;font-size:14px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}.vv-h small{opacity:.65;white-space:nowrap}.vv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 10px 40px;text-align:center}.vv-b canvas,.vv-b img{display:block;margin:0 auto 12px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.3)}.vv-m{color:#fff;padding:40px 16px;line-height:1.7}.vv.vv-in{position:static;width:auto;z-index:auto;box-shadow:none;margin-top:12px;border:1px solid rgba(128,128,128,.4)}.vv-in .vv-b{flex:none;max-height:80vh}.vv-r{max-width:980px;margin:0 auto 12px;padding:8px 12px;background:#fff8e8;color:#8a5a12;border:1px solid #b7791f;font-weight:700;font-size:13px;text-align:left;box-sizing:border-box}.vdh{container-type:inline-size;box-sizing:border-box;background:#fff;color:#1b1a1f;max-width:980px;margin:0 auto 14px;padding:24px 26px 18px;text-align:left;box-shadow:0 2px 12px rgba(0,0,0,.3);font-size:13px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}.vdh-t{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;font-size:11px;color:#6b6874}.vdh-t span:first-child{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.14em;color:#1b1a1f;font-size:12px}.vv-b .vdh-t img{display:inline-block;margin:0;height:26px;width:auto;box-shadow:none;background:none}.vdh h3{margin:0 0 2px;font-size:19px;color:#5b3fa6;font-weight:800}.vdh .vdh-dn{font-size:14px;font-weight:700;margin:0 0 12px}.vdh dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px 12px;margin:0 0 12px;padding:10px 12px;border:1px solid #b9a6e6;background:#f8f5fd;border-radius:6px}.vdh dt{font-size:11px;color:#6b6874}.vdh dd{margin:0;font-weight:700}.vdh .vdh-warn{margin:0 0 12px;padding:8px 12px;border:1px solid #b7791f;color:#8a5a12;background:#fff8e8;border-radius:6px;font-weight:600}.vdh table{width:100%;border-collapse:collapse}.vdh th{text-align:left;font-size:11px;color:#5b3fa6;border-bottom:2px solid #5b3fa6;padding:6px 8px;white-space:nowrap}.vdh td{vertical-align:top;padding:9px 8px;border-bottom:1px solid #dcd8e6}.vdh td.vdh-c,.vdh td.vdh-n{white-space:nowrap}.vdh td small{display:block;color:#77747f;font-size:11.5px}.vdh tr.vdh-me td{background:#f6f2ff}.vdh .vdh-hc{display:inline-block;font-size:11.5px;padding:0 8px;border:1px solid #a9a6b3;color:#66636e;border-radius:99px;margin-bottom:3px;white-space:nowrap}.vdh .vdh-hc.on{border-color:#5b3fa6;color:#5b3fa6}.vdh .vdh-hc.bad{border-color:#c53030;color:#c53030}.vdh .vdh-hc.now{border-color:#2f855a;color:#2f855a;margin:0}.vdh button{font:inherit;font-size:12px;font-weight:700;padding:5px 10px;border:1px solid #5b3fa6;background:#fff;color:#5b3fa6;border-radius:6px;cursor:pointer;white-space:nowrap}.vdh button:hover{background:#5b3fa6;color:#fff}.vdh .vdh-ft{margin:12px 0 0;font-size:11.5px;color:#77747f}@container (max-width:520px){.vdh thead{display:none}.vdh table,.vdh tbody,.vdh tr,.vdh td{display:block}.vdh tr{border:1px solid #dcd8e6;border-radius:6px;padding:8px 10px;margin:0 0 8px}.vdh td{border:0;padding:2px 0}.vdh td.vdh-c{display:inline-block;margin-right:10px}.vdh td.vdh-c small{display:inline;margin-left:4px}}"}))}
+/* host를 주면 그 자리에 붙여서 보여 주고, 없으면 화면 오른쪽에 붙여요. 한 번에 하나만 열려요.
+   opt.pre: 문서 앞에 먼저 보여 줄 것(개정 이력) · opt.ribbon: 문서 바로 위에 띠로 보여 줄 말 · opt.jump: 열자마자 문서 쪽으로 내려가기 */
+async function view(blob,title,name,host,onClose,opt){vcss();opt=opt||{};
+  const body=el("div",{className:"vv-b"}),pages=el("div",{className:"vv-p"}),pg=el("small",{textContent:""}),box=el("div",{className:"vv"+(host?" vv-in":"")});let alive=true,doc=null;
   const close=()=>{alive=false;box.remove();document.removeEventListener("keydown",key);try{doc&&doc.destroy()}catch(_){};if(onClose)onClose()};
   const key=e=>{if(e.key==="Escape"&&!host)close()};
+  const rib=opt.ribbon?el("div",{className:"vv-r",textContent:opt.ribbon}):null,toDoc=()=>{try{(rib||pages).scrollIntoView({block:"start",behavior:"smooth"})}catch(_){}},pre=typeof opt.pre==="function"?opt.pre({toDoc}):opt.pre||null;
+  body.append(...[pre,rib,pages].filter(Boolean));
   box.append(el("div",{className:"vv-h"},[el("b",{textContent:title||name||"문서"}),pg,btn("내려받기","small ghost",()=>save(blob,name||"file")),btn("닫기","small",close)]),body);
   if(host)host.replaceChildren(box);else{document.querySelectorAll(".vv:not(.vv-in)").forEach(x=>{const b=[...x.querySelectorAll(".vv-h button")].pop();b?b.click():x.remove()});document.body.append(box);document.addEventListener("keydown",key)}
-  const msg=s=>{body.textContent="";body.append(el("div",{className:"vv-m",textContent:s}))};
+  const msg=s=>{pages.textContent="";pages.append(el("div",{className:"vv-m",textContent:s}))};
   const ext=String(name||"").split(".").pop().toLowerCase(),ty=blob.type||"";
-  if(/^image\//.test(ty)||["png","jpg","jpeg","gif","webp"].includes(ext)){const u=URL.createObjectURL(blob),im=el("img",{src:u,alt:title||""});im.onload=()=>URL.revokeObjectURL(u);body.append(im);return}
+  if(/^image\//.test(ty)||["png","jpg","jpeg","gif","webp"].includes(ext)){const u=URL.createObjectURL(blob),im=el("img",{src:u,alt:title||""});im.onload=()=>{URL.revokeObjectURL(u);if(opt.jump)toDoc()};pages.append(im);return}
   if(ty!=="application/pdf"&&ext!=="pdf")return msg("이 형식은 화면에서 볼 수 없어요. 위의 내려받기를 눌러 주세요.");
   msg("문서를 불러오는 중이에요.");
   try{const lib=await pdfjs();doc=await lib.getDocument({data:await blob.arrayBuffer(),cMapUrl:PDFJS+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS+"standard_fonts/"}).promise;if(!alive||!box.isConnected)return;
-    body.textContent="";const n=doc.numPages,w=Math.max(280,Math.min(body.clientWidth-20,980)),dpr=Math.min(window.devicePixelRatio||1,2);pg.textContent=n+"쪽";
-    for(let i=1;i<=n&&alive&&box.isConnected;i++){const page=await doc.getPage(i),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:w/v0.width*dpr}),cv=el("canvas",{width:Math.floor(vp.width),height:Math.floor(vp.height)});cv.style.width=Math.floor(vp.width/dpr)+"px";body.append(cv);await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
+    pages.textContent="";const n=doc.numPages,w=Math.max(280,Math.min(body.clientWidth-20,980)),dpr=Math.min(window.devicePixelRatio||1,2);pg.textContent=n+"쪽";
+    for(let i=1;i<=n&&alive&&box.isConnected;i++){const page=await doc.getPage(i),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:w/v0.width*dpr}),cv=el("canvas",{width:Math.floor(vp.width),height:Math.floor(vp.height)});cv.style.width=Math.floor(vp.width/dpr)+"px";pages.append(cv);await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;if(i===1&&opt.jump)toDoc()}
   }catch(e){if(alive)msg("화면에 그리지 못했어요. 위의 내려받기를 눌러 주세요.")}}
+const HACT={first:"최초 등록",new:"신규 등록",revise:"개정",rereg:"다시 등록",meta:"정보 변경",retire:"폐기"};
+/* 개정 이력 장: 문서를 열면 맨 앞에 나와요. 이 문서가 몇 판까지 왔는지, 판마다 언제 · 왜 바뀌었는지, 누가 기안하고 승인했는지를 결재 기록에서 가져와 보여 줘요.
+   이전 판도 지우지 않고 남겨 두기 때문에, 여기서 "이 판 보기"를 누르면 그 판을 열 수 있어요 */
+function histSheet(r,list,ctx){
+  const revs=list.filter(x=>x.type==="rev"),cur=revs.reduce((m,x)=>Math.max(m,x.rev||0),0)||r.rev,n=revs.filter(x=>x.rev>1).length,
+    first=revs.length?revs[revs.length-1]:null,last=revs.find(x=>x.rev===cur),retired=list.some(x=>x.act==="retire"),
+    hb=(s,f)=>{const b=el("button",{type:"button",textContent:s});b.onclick=f;return b},fact=(k,v)=>el("div",{},[el("dt",{textContent:k}),el("dd",{textContent:v})]);
+  const row=x=>{const isRev=x.type==="rev",me=isRev&&x.doc_id===r.id,
+      reason=x.reason||(x.act==="first"?"결재 제도가 생기기 전에 등록한 문서":x.act==="new"?"새 문서 등록":x.act==="rereg"?"기록 문서를 다시 등록":"");
+    return el("tr",{className:me?"vdh-me":""},[
+      el("td",{className:"vdh-c"},[el("b",{textContent:isRev?x.rev+"판":"-"})]),
+      el("td",{className:"vdh-c"},[dt(x.at).slice(0,10),el("small",{textContent:dt(x.at).slice(11)})]),
+      el("td",{},[el("span",{className:"vdh-hc"+(x.act==="retire"?" bad":x.act==="revise"?" on":""),textContent:HACT[x.act]||x.act}),el("div",{textContent:reason}),el("small",{textContent:[x.no?"결재 "+x.no:"",isRev?x.doc_no:""].filter(Boolean).join(" · ")})]),
+      el("td",{className:"vdh-n"},[...(x.req?[el("div",{textContent:"기안 "+x.req})]:[]),...(x.apr?[el("div",{textContent:"승인 "+x.apr+(x.self?" (전결)":"")})]:[])]),
+      el("td",{className:"vdh-c"},!isRev?[]:me?[el("span",{className:"vdh-hc now",textContent:"지금 보는 판"})]:[hb("이 판 보기",()=>openDoc({id:x.doc_id,code:r.code,kind:r.kind,bucket:x.bucket,path:x.path,doc_no:x.doc_no,title:x.title,filename:x.filename,rev:x.rev},{jump:true}))])])};
+  return el("div",{className:"vdh"},[
+    el("div",{className:"vdh-t"},[el("span",{},[el("img",{src:"../img/logo-mark-light.png",alt:""}),"RIF STUDIO"]),el("span",{textContent:"문서 개정 이력"})]),
+    el("h3",{textContent:"개정 이력"}),el("p",{className:"vdh-dn",textContent:r.title}),
+    el("dl",{},[fact("지금 쓰는 판",retired?"폐기된 문서":cur+"판"),fact("개정 횟수",n+"회"),fact("처음 등록",first?dt(first.at).slice(0,10):"-"),fact("최근 개정",n&&last?dt(last.at).slice(0,10):"없음"),fact("지금 보는 판",r.rev+"판 · "+r.doc_no)]),
+    ...(r.rev!==cur?[el("p",{className:"vdh-warn",textContent:"지금 보고 있는 것은 "+r.rev+"판(이전 판)이에요. 지금 쓰는 판은 "+cur+"판이에요."})]:[]),
+    list.length?el("table",{},[el("thead",{},[el("tr",{},["판","일자","구분 · 개정 사유","기안 · 승인",""].map(s=>el("th",{textContent:s})))]),el("tbody",{},list.map(row))]):el("p",{textContent:"이력을 불러오지 못했어요."}),
+    el("p",{className:"vdh-ft"},["이 이력은 결재 기록에서 저절로 만들어져요. 이전 판도 지우지 않고 남겨 둬요. 아래로 내리면 문서가 이어져요. ",hb("문서 보기",ctx.toDoc)])])}
+/* 문서 열기: 표준 문서 · 규정 · 기타 문서는 개정 이력을 먼저 보여 주고 그 뒤에 문서를 보여 줘요. 계약서 · 세무 자료(기록 문서)는 문서만 열어요 */
+async function openDoc(r,o){o=o||{};const get=()=>o.blob?{data:o.blob}:db.storage.from(r.bucket).download(r.path);
+  if(!CTRL(r.kind)){const f=await get();if(f.error||!f.data)return alert("파일을 열지 못했어요.");return view(f.data,r.doc_no+" · "+r.title,r.doc_no+"_"+r.filename)}
+  const [h,f]=await Promise.all([db.rpc("doc_history",{p_code:r.code}),get()]);if(f.error||!f.data)return alert("파일을 열지 못했어요.");
+  const list=Array.isArray(h.data)?h.data:[],cur=list.filter(x=>x.type==="rev").reduce((m,x)=>Math.max(m,x.rev||0),0)||r.rev;
+  view(f.data,r.doc_no+" · "+r.title+" ("+r.rev+"판)",r.doc_no+"_"+r.filename,null,null,{pre:ctx=>histSheet(r,list,ctx),jump:!!o.jump,ribbon:r.rev!==cur?"이전 판 ("+r.rev+"판)이에요. 지금 쓰는 판은 "+cur+"판이니 참고용으로만 봐 주세요.":""})}
 async function upload(blob,filename){const u=await sess();if(!u)throw new Error("로그인이 필요해요");
   if(blob.size>30*1024*1024)throw new Error("30MB 이하 파일만 올릴 수 있어요");
   const ext=(String(filename).split(".").pop()||"bin").replace(/[^a-zA-Z0-9]/g,"").slice(0,8)||"bin",path=u.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
@@ -129,81 +158,30 @@ async function form(mode,prev){const f=el("div",{className:"vf"}),L=(t,x,c)=>el(
   parts.push(L(mode==="new"?"기안 사유":"변경 사유",why,"w2"),L("결재선",rv),L("수신",rc),el("div",{className:"vbar w2",style:"margin:0"},[ok,no]));
   f.append(...parts);$("vform").replaceChildren(f);sync();f.scrollIntoView({block:"nearest"})}
 function drawList(box){const t0=today(),latest={},openBy={};rows.forEach(r=>{if(!latest[r.code]||latest[r.code]<r.rev)latest[r.code]=r.rev});chg.forEach(c=>{if(c.code&&OPEN(c.status))openBy[c.code]=c});
-  const list=rows.filter(r=>(!fk||r.kind===fk)&&(old||(latest[r.code]===r.rev&&r.status!=="retired"))&&(!q||(r.doc_no+" "+r.title+" "+r.note+" "+r.filename).toLowerCase().includes(q)));
+  const list=rows.filter(r=>(!fk||r.kind===fk)&&(old||(latest[r.code]===r.rev&&r.status!=="retired")||(q.length>=5&&r.doc_no.toLowerCase().includes(q)))&&(!q||(r.doc_no+" "+r.title+" "+r.note+" "+r.filename).toLowerCase().includes(q)));
   const kf=sel([["","전체 종류"],...Object.entries(KIND)],fk);kf.onchange=()=>{fk=kf.value;draw()};
   const sq=el("input",{type:"search",placeholder:"번호 · 제목으로 찾기",value:q});sq.oninput=()=>{q=sq.value.trim().toLowerCase();clearTimeout(sq._t);sq._t=setTimeout(()=>{draw();const n=$("pv").querySelector('input[type=search]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)};
   const oc=el("input",{type:"checkbox",checked:old});oc.onchange=()=>{old=oc.checked;draw()};
   const trs=list.map(r=>{const locked=r.keep_until&&r.keep_until>=t0,isOld=latest[r.code]!==r.rev,ret=r.status==="retired",oc2=openBy[r.code],ctrl=CTRL(r.kind),acts=[],chips=[];
     if(isOld)chips.push("이전 판");if(ret)chips.push("폐기");
-    acts.push(btn("보기","small",async()=>{const {data,error}=await db.storage.from(r.bucket).download(r.path);if(error||!data)return alert("파일을 열지 못했어요.");view(data,r.doc_no+" · "+r.title,r.doc_no+"_"+r.filename)}));
-    if(ctrl)acts.push(" ",btn("개정 이력","small ghost",()=>{lc=r.code;tab="ledger";draw()}));
+    acts.push(btn("보기","small",()=>openDoc(r)));
     if(ctrl&&ROLE.mgmt&&!isOld&&!ret&&!oc2&&(r.visibility!=="boss"||ROLE.boss))acts.push(" ",btn("개정 기안","small ghost",()=>form("revise",r))," ",btn("정보 변경","small ghost",()=>form("meta",r))," ",btn("폐기 기안","small ghost",()=>form("retire",r)));
     if(ROLE.boss&&!locked&&!oc2&&(!ctrl||ret))acts.push(" ",btn("삭제","small danger",async()=>{if(!confirm(r.doc_no+" · "+r.title+"\n이 문서를 삭제할까요? 되돌릴 수 없어요."))return;
         const {data,error}=await db.rpc("doc_delete",{p_id:r.id});if(error)return alert("삭제하지 못했어요: "+error.message);if(data&&data.bucket==="doc-vault")await db.storage.from("doc-vault").remove([data.path]);toast("삭제했어요");load()}));
     return el("tr",{},[el("td",{},[el("span",{className:"vno",textContent:r.doc_no}),...chips.flatMap(c=>[" ",el("span",{className:"chip old",textContent:c})]),...(oc2&&!isOld?[el("br"),el("span",{className:"chip lock",textContent:(oc2.status==="approved"?"수신 확인 중 ":"결재 중 ")+oc2.no})]:[])]),el("td",{textContent:KIND[r.kind]||r.kind}),
-      el("td",{},[el("b",{textContent:r.title}),...(r.note?[el("br"),el("small",{textContent:r.note})]:[]),el("br"),el("small",{textContent:r.filename+(r.size?" · "+sz(r.size):"")})]),
+      el("td",{},[el("b",{textContent:r.title}),...(ctrl||latest[r.code]>1?[" ",el("span",{className:"chip"+(isOld?" old":""),textContent:isOld?r.rev+"판 · 지금은 "+latest[r.code]+"판":r.rev+"판 · "+(r.rev>1?"개정 "+(r.rev-1)+"회":"개정 없음")})]:[]),...(r.note?[el("br"),el("small",{textContent:r.note})]:[]),el("br"),el("small",{textContent:r.filename+(r.size?" · "+sz(r.size):"")})]),
       el("td",{},r.keep_until?[el("span",{className:"chip"+(locked?" lock":""),textContent:(locked?"보존 ":"")+r.keep_until+" 까지"})]:["-"]),el("td",{textContent:who(r.visibility,r.scope)}),
       el("td",{},[r.created_by_name||(r.created_by||"").split("@")[0],el("br"),el("small",{textContent:String(r.created_at).slice(0,10)})]),el("td",{className:"ac"},acts)])});
-  /* 문서 개정 대장: 맨 위에 늘 있는 문서예요. 누를 때마다 지금까지의 결재 기록으로 새로 만들어서 항상 최신이에요 */
-  const pin=(!fk&&(!q||"문서 개정 대장 rif-대장".includes(q)))?[(()=>{const all=ledgerRows(),vb=btn("보기","small",async()=>{if(vb.disabled)return;vb.disabled=true;vb.textContent="만드는 중…";try{view(await ledgerPdf(all,"전체 문서"),"문서 개정 대장 · 전체 문서","RIF_STUDIO_문서_개정대장_"+today()+".pdf")}catch(e){alert("PDF를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.")}vb.disabled=false;vb.textContent="보기"});
-    return el("tr",{},[el("td",{},[el("span",{className:"vno",textContent:"RIF-대장"})]),el("td",{textContent:"대장"}),el("td",{},[el("b",{textContent:"문서 개정 대장"}),el("br"),el("small",{textContent:"결재가 승인될 때마다 저절로 갱신 · 지금 "+all.length+"건"})]),el("td",{textContent:"상시"}),el("td",{textContent:"볼 수 있는 문서의 기록만"}),el("td",{},["자동",el("br"),el("small",{textContent:all.length?String(dt(all[0].at)).slice(0,10):""})]),el("td",{className:"ac"},[vb," ",btn("대장 열기","small ghost",()=>{lc="";tab="ledger";draw()})])])})()]:[];
-  box.append(el("p",{className:"vhint",textContent:"문서에 번호를 붙여 모아 두는 곳이에요. 표준 문서 · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인)를 거쳐야 올리거나 바꿀 수 있고, 결재가 걸린 문서는 끝날 때까지 다른 변경이나 계약에 쓸 수 없어요. 계약서 · 세무 자료는 기록 문서라 바로 등록되고, 서명이 끝난 작업 배정서와 원천징수 자료는 자동으로 모여요. 보존 기한이 남은 문서는 누구도 지울 수 없어요. 공방이 정해진 문서는 그 공방 사람과 대표 · 경영지원에게만 보여요."+(ROLE.mgmt?"":" 올리기와 기안은 대표 · 경영지원만 할 수 있어요.")}),
+  box.append(el("p",{className:"vhint",textContent:"문서에 번호를 붙여 모아 두는 곳이에요. 표준 문서 · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인)를 거쳐야 올리거나 바꿀 수 있고, 결재가 걸린 문서는 끝날 때까지 다른 변경이나 계약에 쓸 수 없어요. 계약서 · 세무 자료는 기록 문서라 바로 등록되고, 서명이 끝난 작업 배정서와 원천징수 자료는 자동으로 모여요. 보존 기한이 남은 문서는 누구도 지울 수 없어요. 공방이 정해진 문서는 그 공방 사람과 대표 · 경영지원에게만 보여요. 보기를 누르면 개정 이력(몇 판까지 왔고 판마다 왜 바뀌었는지)이 먼저 나오고 그 뒤에 문서가 이어져요. 이전 판은 지우지 않고 남겨 두니, 개정 이력에서 열거나 문서 번호로 찾아서 볼 수 있어요."+(ROLE.mgmt?"":" 올리기와 기안은 대표 · 경영지원만 할 수 있어요.")}),
     el("div",{className:"vbar"},[...(ROLE.mgmt?[btn("＋ 문서 올리기 · 기안","",()=>form("new"))]:[]),kf,sq,el("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},[oc,"이전 판 · 폐기 문서도 보기"]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),el("div",{id:"vform"}),
-    (list.length||pin.length)?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["문서 번호","종류","제목","보존","볼 수 있는 사람","올린 사람",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},[...pin,...trs])])]):el("p",{className:"note",textContent:rows.length?"조건에 맞는 문서가 없어요.":"아직 보관한 문서가 없어요."}))}
-/* 개정 대장: 결재가 승인될 때마다 한 줄씩 저절로 쌓여요. 언제, 어떤 문서가, 왜 바뀌었는지와 기안 · 승인한 사람을 보여 줘요.
-   결재 제도가 생기기 전에 바로 올린 문서는 "최초 등록"으로 함께 보여 줘요. 따로 적는 장부가 아니라 결재 기록에서 만들어져서 빠지거나 고쳐질 수 없어요. */
-function ledgerRows(){const out=[];
-  chg.filter(c=>c.status==="approved"||c.status==="closed").forEach(c=>{const p=c.payload||{},o=p.old||{},d=rows.find(r=>r.id===c.result_doc_id)||rows.find(r=>r.id===c.doc_id);
-    out.push({doc_id:d&&d.id,at:c.apr_at||c.req_at,code:c.code||(d&&d.code)||"",doc_no:c.result_doc_no||o.doc_no||(d&&d.doc_no)||"",title:c.action==="retire"?(o.title||c.title):c.title,act:ACT[c.action]||c.action,rev:c.action==="new"?1:c.action==="revise"?(c.base_rev||0)+1:(c.base_rev||o.rev||""),reason:c.reason||(c.action==="new"?"새 문서 등록":""),req:nm(c.req_name,c.req_email),apr:nm(c.apr_name,c.apr_email)+(c.self_approved?" (전결)":""),no:c.no,st:c.status==="closed"?"종결":"수신 확인 중"})});
-  rows.filter(r=>CTRL(r.kind)&&!r.change_id).forEach(r=>out.push({doc_id:r.id,at:r.created_at,code:r.code,doc_no:r.doc_no,title:r.title,act:"최초 등록",rev:r.rev,reason:"결재 제도 도입 전에 등록한 문서",req:r.created_by_name||(r.created_by||"").split("@")[0],apr:"",no:"",st:""}));
-  return out.sort((a,b)=>String(b.at).localeCompare(String(a.at)))}
-/* 대장을 문서(PDF)로 만들어요. A4 가로 쪽에 줄을 채워 넣고, 넘치면 다음 쪽으로 넘겨요. 글자는 화면과 같은 글꼴로 그려서 PDF에 담아요 */
-let libP=null;
-function pdfLibs(){const add=u=>new Promise((ok,no)=>{const s=el("script",{src:u});s.onload=ok;s.onerror=()=>no(new Error("load"));document.head.append(s)});
-  return libP||(libP=Promise.all([window.html2canvas?0:add("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"),window.jspdf?0:add("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js")]).catch(e=>{libP=null;throw e}))}
-async function ledgerPdf(list,scope){await pdfLibs();try{await document.fonts.ready}catch(_){}
-  const W=1123,Hh=794,stage=el("div",{style:"position:fixed;left:-20000px;top:0;width:"+W+"px"}),pages=[];document.body.append(stage);
-  const css="font-family:Pretendard,'Pretendard Variable','Noto Sans KR',sans-serif;color:#1b1a1f;background:#fff;box-sizing:border-box;width:"+W+"px;height:"+Hh+"px;padding:44px 52px 40px;position:relative;font-size:12.5px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere";
-  const cols=[["개정 일시",82],["문서 번호",120],["문서",180],["구분",64],["판",34],["개정 사유",0],["기안",52],["승인",88],["결재 번호",92]];
-  const cell=(t,w,h)=>el(h?"th":"td",{textContent:t==null?"":String(t),style:"text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid "+(h?"#5b3fa6":"#dcd8e6")+";"+(h?"font-size:11px;color:#5b3fa6;font-weight:700;border-bottom-width:2px;white-space:nowrap;":"")+(w?"width:"+w+"px;":"")});
-  const newPage=()=>{const pg=el("div",{style:css}),tb=el("tbody",{});
-    pg.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"},[el("div",{style:"display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.14em;font-size:13px"},[el("img",{src:"../img/logo-mark-light.png",style:"height:30px"}),"RIF STUDIO"]),el("div",{style:"font-size:11px;color:#6b6874",textContent:"리후 스튜디오 · 698-32-01786"})]),
-      el("div",{style:"font-size:21px;font-weight:800;color:#5b3fa6;margin-bottom:4px",textContent:"문서 개정 대장"}),
-      el("div",{style:"font-size:11.5px;color:#55525e;margin-bottom:12px",textContent:"범위: "+scope+" · "+list.length+"건 · 출력 "+dt(new Date().toISOString())+" · 출력한 사람 "+((window.RIFAPP&&RIFAPP.myName)||ME)}),
-      el("table",{style:"width:100%;border-collapse:collapse;table-layout:fixed"},[el("thead",{},[el("tr",{},cols.map(([n,w])=>cell(n,w,true)))]),tb]),
-      el("div",{className:"ft",style:"position:absolute;left:52px;right:52px;bottom:18px;display:flex;justify-content:space-between;font-size:10px;color:#8a8794"},[el("span",{textContent:"이 대장은 인트라넷의 결재 기록에서 자동으로 만들어졌으며, 따로 고쳐 쓸 수 없습니다."}),el("span",{className:"pn"})]));
-    stage.append(pg);pages.push(pg);return tb};
-  let tb=newPage();const limit=Hh-58;
-  for(const x of list){const tr=el("tr",{},[cell(dt(x.at)),cell(x.doc_no),cell(x.title),cell(x.act),cell(x.rev===""?"":x.rev+"판"),cell(x.reason),cell(x.req),cell(x.apr),cell(x.no+(x.st?" · "+x.st:""))]);tb.append(tr);
-    if(tr.getBoundingClientRect().bottom-tb.closest("div").getBoundingClientRect().top>limit&&tb.children.length>1){tr.remove();tb=newPage();tb.append(tr)}}
-  pages.forEach((pg,i)=>{pg.querySelector(".pn").textContent=(i+1)+" / "+pages.length});
-  const pdf=new window.jspdf.jsPDF({orientation:"landscape",unit:"pt",format:"a4",compress:true}),pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();
-  try{for(let i=0;i<pages.length;i++){const cv=await window.html2canvas(pages[i],{scale:2,backgroundColor:"#fff",useCORS:true,logging:false});if(i)pdf.addPage();pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,pw,ph)}}finally{stage.remove()}
-  return pdf.output("blob")}
-function drawLedger(box){const all=ledgerRows(),docs={};all.forEach(x=>{if(x.code&&!docs[x.code])docs[x.code]=x.title});
-  if(lc&&!docs[lc])lc="";const f=sel([["","전체 문서"],...Object.entries(docs).sort((a,b)=>a[1].localeCompare(b[1]))],lc);f.onchange=()=>{lc=f.value;draw()};
-  const list=all.filter(x=>!lc||x.code===lc),H=["개정 일시","문서 번호","문서","구분","판","개정 사유","기안","승인","결재 번호"],scope=lc?docs[lc]:"전체 문서";
-  const csv=()=>{const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',lines=[H.map(q).join(",")].concat(list.map(x=>[dt(x.at),x.doc_no,x.title,x.act,x.rev,x.reason,x.req,x.apr,x.no].map(q).join(",")));save(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv"}),"RIF_STUDIO_문서_개정대장_"+today()+".csv")};
-  const pb=btn("개정 대장 PDF 보기","small",async()=>{if(pb.disabled)return;pb.disabled=true;const o=pb.textContent;pb.textContent="PDF 만드는 중…";try{const b=await ledgerPdf(list,scope);view(b,"문서 개정 대장 · "+scope,"RIF_STUDIO_문서_개정대장_"+today()+".pdf")}catch(e){alert("PDF를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.")}pb.disabled=false;pb.textContent=o});
-  /* 줄을 누르면 그 판의 문서를 옆에 열어요 */
-  const open=async x=>{const d=x.doc_id&&rows.find(r=>r.id===x.doc_id);if(!d)return alert("이 문서는 지금 열 수 없어요. (폐기됐거나 볼 권한이 없는 문서예요)");const {data,error}=await db.storage.from(d.bucket).download(d.path);if(error||!data)return alert("파일을 열지 못했어요.");view(data,d.doc_no+" · "+d.title,d.doc_no+"_"+d.filename)};
-  const td=(l,kids,c)=>{const e=el("td",{className:c||""},kids);e.dataset.l=l;return e};
-  box.append(el("p",{className:"vhint",textContent:"문서 개정 대장이에요. 결재가 승인되면 저절로 한 줄이 쌓여서, 언제 어떤 문서가 왜 바뀌었는지 확인할 수 있어요. 결재 기록에서 만들어지기 때문에 따로 적거나 고칠 수 없어요. 줄을 누르면 그 판의 문서가 열리고, \"개정 대장 PDF 보기\"를 누르면 대장이 문서로 나와요."}),
-    el("div",{className:"vbar"},[f,...(list.length?[pb,btn("엑셀용 (CSV)","small ghost",csv)]:[]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),
-    list.length?el("div",{className:"mtw"},[el("table",{className:"mt lg"},[el("thead",{},[el("tr",{},["개정 일시","문서","구분","개정 사유","기안 · 승인","결재"].map(t=>el("th",{textContent:t})))]),el("tbody",{},list.map(x=>{const tr=el("tr",{className:"r",title:"누르면 이 판의 문서가 열려요"},[
-        td("",[dt(x.at).slice(0,10),el("small",{textContent:dt(x.at).slice(11)})],"nw"),
-        td("",[el("b",{textContent:x.title}),el("small",{className:"vno",textContent:x.doc_no})]),
-        td("",[el("span",{className:"chip"+(x.act==="폐기"?" bad":x.act==="최초 등록"?" old":""),textContent:x.act}),el("small",{textContent:x.rev===""?"":x.rev+"판"})],"nw"),
-        td("사유",[x.reason]),
-        td("기안",[x.req,...(x.apr?[el("small",{textContent:"승인 "+x.apr})]:[])]),
-        td("결재",x.no?[el("span",{className:"vno",textContent:x.no}),el("small",{textContent:x.st})]:[""],"nw")]);tr.onclick=()=>open(x);return tr}))])]):el("p",{className:"note",textContent:"아직 대장에 올라온 기록이 없어요."}))}
+    list.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["문서 번호","종류","제목","보존","볼 수 있는 사람","올린 사람",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},trs)])]):el("p",{className:"note",textContent:rows.length?"조건에 맞는 문서가 없어요.":"아직 보관한 문서가 없어요."}))}
 /* 결재선을 공정처럼: 기안 → 검토 → 승인 → 수신 확인 → 종결 */
 /* 결재란: 기안 · 검토 · 승인 칸에 그때 찍은 서명(대표는 회사 도장)을 보여 줘요. 그림은 결재함을 보는 대표 · 경영지원만 받아 와요 */
 function stamp(c){const ss=sig.filter(x=>x.change_id===c.id),cell=(t,role,who,at)=>{const s=ss.find(x=>x.role===role);return el("div",{},[el("b",{textContent:t}),el("i",{},s?[el("img",{src:s.img,alt:s.kind==="seal"?"회사 도장":"서명"})]:[]),el("small",{textContent:(who||"")+(s&&at?" · "+dt(at).slice(5,10):"")})])};
   const out=[cell("기안","req",nm(c.req_name,c.req_email),c.req_at)];if(c.rev_email)out.push(cell("검토","rev",nm(c.rev_name,c.rev_email),c.rev_at));
   out.push(cell("승인","apr",c.apr_email&&c.status!=="rejected"?nm(c.apr_name,c.apr_email):"",c.apr_at));return el("div",{className:"stamp"},out)}
 /* 내 서명 · 회사 도장 등록. 서명은 칸에 직접 그리고, 회사 도장은 대표만 그림 파일로 올려요 */
-function signPanel(){const w=el("div",{className:"vf sgp"}),cur=k=>mySig.find(x=>x.kind===k);
+function signPanel(){const w=el("div",{className:"vf dsgp"}),cur=k=>mySig.find(x=>x.kind===k);
   const mk=(k,title,body)=>{const s=cur(k);return el("div",{className:"sgc"},[el("b",{textContent:title}),el("i",{},s?[el("img",{src:s.img,alt:title})]:["등록된 것이 없어요"]),...body,...(s?[el("div",{},[btn("삭제","small ghost",async()=>{if(!confirm(title+" 등록을 지울까요? 지난 결재에 찍힌 것은 그대로 남아요."))return;if(await act("doc_sign_del",{p_kind:k},"지웠어요"))load()})])]:[])])};
   const cv=el("canvas",{width:360,height:150,className:"pad"}),cx=cv.getContext("2d");let down=false,drawn=false;cx.lineWidth=3;cx.lineCap="round";cx.lineJoin="round";cx.strokeStyle="#111";
   const pos=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
@@ -272,7 +250,7 @@ function drawFlow(box){const f=sel([["todo","내가 처리할 것"],["open","진
 function drawInbox(box){const mineR=rcp.filter(r=>r.email===ME).map(r=>({r,c:chg.find(c=>c.id===r.change_id)})).filter(x=>x.c).sort((a,b)=>(a.r.ack_at?1:0)-(b.r.ack_at?1:0));
   const trs=mineR.map(({r,c})=>{const d=rows.find(x=>x.id===r.doc_id),needOpen=(c.action==="new"||c.action==="revise")&&!r.opened_at,acts=[];
     if(d&&c.action!=="retire")acts.push(btn(r.opened_at?"다시 열기":"문서 열기","small",async()=>{const {data,error}=await db.storage.from(d.bucket).download(d.path);if(error||!data)return alert("파일을 열지 못했어요.");
-      if(!r.opened_at){const {error:e}=await db.rpc("doc_receipt_open",{p_id:r.id});if(!e){r.opened_at=new Date().toISOString();draw()}}view(data,d.doc_no+" · "+(d.title||""),d.doc_no+"_"+d.filename)}));
+      if(!r.opened_at){const {error:e}=await db.rpc("doc_receipt_open",{p_id:r.id});if(!e){r.opened_at=new Date().toISOString();draw()}}openDoc(d,{blob:data})}));
     if(!r.ack_at){const b=btn("수신 확인","small",async()=>{if(await act("doc_receipt_ack",{p_id:r.id},"수신 확인했어요"))load()});b.disabled=needOpen;if(needOpen)b.title="문서를 먼저 열어 봐야 해요";acts.push(" ",b)}
     return el("tr",{},[el("td",{},[el("span",{className:"vno",textContent:c.result_doc_no||""}),el("br"),el("small",{textContent:c.no})]),el("td",{textContent:ACT[c.action]||c.action}),
       el("td",{},[el("b",{textContent:c.title}),...(c.reason?[el("br"),el("small",{textContent:"사유: "+c.reason})]:[])]),el("td",{},[nm(c.apr_name,c.apr_email),el("br"),el("small",{textContent:dt(c.apr_at)})]),
@@ -281,11 +259,11 @@ function drawInbox(box){const mineR=rcp.filter(r=>r.email===ME).map(r=>({r,c:chg
     mineR.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["문서 번호","변경","제목","승인","상태",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},trs)])]):el("p",{className:"note",textContent:"받은 문서가 없어요."}))}
 function draw(){const box=$("pv"),nt=chg.filter(todoOf).length,nr=myRcp().length;if(tab==="flow"&&!ROLE.mgmt)tab="list";
   const tb=(k,t,n)=>{const b=el("button",{type:"button"},[t,...(n?[el("span",{className:"n",textContent:n})]:[])]);b.setAttribute("aria-pressed",String(tab===k));b.onclick=()=>{tab=k;draw()};return b};
-  box.replaceChildren(el("div",{className:"vtabs"},[tb("list","문서 목록",0),...(ROLE.mgmt?[tb("flow","결재함",nt)]:[]),tb("inbox","수신함",nr),tb("ledger","개정 대장",0)]));
-  (tab==="flow"?drawFlow:tab==="inbox"?drawInbox:tab==="ledger"?drawLedger:drawList)(box)}
+  box.replaceChildren(el("div",{className:"vtabs"},[tb("list","문서 목록",0),...(ROLE.mgmt?[tb("flow","결재함",nt)]:[]),tb("inbox","수신함",nr)]));
+  (tab==="flow"?drawFlow:tab==="inbox"?drawInbox:drawList)(box)}
 function start(){const tb=document.querySelector('#tabs button[data-t="v"]');if(tb)tb.addEventListener("click",load);
   /* 배지 숫자는 로그인한 뒤에만 물어봐요 (로그인 화면에서 실패하는 요청을 보내지 않게). 다른 계정으로 다시 로그인해도 새로 세요. */
   let who="";setInterval(()=>{const m=((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();if(m===who)return;who=m;if(m)count();else{const b=$("vb");if(b)b.hidden=true}},1500)}
 start();
-return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list";selId=null;shown=null;sig=[];mySig=[];sp=false;lc=""}};
+return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list";selId=null;shown=null;sig=[];mySig=[];sp=false}};
 })();
