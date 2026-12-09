@@ -209,7 +209,7 @@ const okImg=s=>typeof s==="string"&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.t
 const LABS=["소리공방","붓끝공방","장면공방","연결공방","울림공방","꿈틀공방","이야기공방","기타"];
 const KILL={"소리공방":["데모(가이드) 전달 후","1차 결과물 전달 후"],"붓끝공방":["러프 전달 후","선화 전달 후"],"장면공방":["구성안(콘티) 전달 후","1차 편집본 전달 후"]};
 const killOf=lab=>KILL[lab]?[{stage:"착수 전",pct:0},{stage:KILL[lab][0],pct:30},{stage:KILL[lab][1],pct:60},{stage:"최종 전달 후",pct:100}]:[{stage:"착수 전",pct:0},{stage:"중간 결과물 전달 후",pct:50},{stage:"최종 전달 후",pct:100}];
-const CHECKS=["위 작업 내용 · 보수 · 일정과 공통 조건을 확인했으며, 파트너 약속서에 따라 작업합니다.","패키지 배분 비율(있는 경우)에 동의하며, 개별 단가와의 차액을 회사에 청구하지 않습니다.","공개 전에는 작업물을 SNS 등에 올리지 않고, 회사를 통해 만난 고객과 직접 거래하지 않습니다."];
+const CHECKS=["위 작업 내용 · 보수 · 일정과 공통 조건을 확인했으며, 파트너 약속서에 따라 작업합니다.","패키지 배분 비율(있는 경우)에 동의하며, 개별 단가와의 차액을 회사에 청구하지 않습니다.","공개 전에는 작업물을 SNS 등에 올리지 않고, 회사를 통해 만난 고객과 직접 연락하거나 직접 거래하지 않습니다.","결과물과 작업 중에 받은 자료를 인공지능(AI) 학습에 쓰지 않습니다."];
 const PAYM=["3.3% 원천징수","세금계산서","현금영수증 (지출증빙)","계산서"];
 let stamp=undefined;
 async function getStamp(){if(stamp!==undefined)return stamp;const {data}=await db.rpc("asset_get",{p_key:"stamp_round"});stamp=okImg(data)?data:null;return stamp}
@@ -243,8 +243,11 @@ function docHTML(o,st){const s=o.snapshot||{},v2=s.v===2;
   const row=(k,v)=>`<tr><th>${E(k)}</th><td>${v}</td></tr>`,tx=v=>E(v||"-").replace(/\n/g,"<br>");
   const usage=s.usage&&s.usage.type?E(s.usage.type)+(s.usage.extra?" (추가 대금 "+E(won(s.usage.extra))+")":""):"기본 (영상 · 방송 · SNS · 홍보)";
   const src=s.source&&s.source.type==="제공"?"제공 (추가 대금 "+E(won(s.source.extra||0))+")":"제공하지 않음 (파트너 소유)";
+  /* 수수료 기준 금액 = 판매가 − 회사가 직접 한 디렉팅(프로듀싱) 대가 − 결제 수수료 · 환전 비용 */
+  const bs=s.price!=null?s.price-(s.direct_fee||0)-(s.pay_cost||0):null;
+  const pub=s.publish==="3개월"?"납품일부터 3개월 안에 고객이 공개 · 그때까지 공개하지 않으면 회사와 파트너가 포트폴리오로 사용":(s.publish==="비공개"||s.private)?"고객 비공개 요청 (포트폴리오 사용 불가)":"고객이 공개한 뒤 포트폴리오 사용 가능";
   const mineRows=(s.split||[]).filter(r=>r&&r.mine===true);
-  const split=mineRows.length?`<h3>패키지 배분 <small>(이 파트너 몫만 표시 · 다른 파트너의 배분은 보이지 않아요)</small></h3><table class="g"><tr><th>역할</th><th>담당</th><th>비율</th><th>금액</th></tr>${mineRows.map(r=>`<tr><td>${E(r.role)}</td><td>${E(r.who)}</td><td>${E(r.pct)}%</td><td>${E(won(s.price?Math.round(s.price*r.pct/100):null))}</td></tr>`).join("")}<tr class="sum"><td>패키지 전체</td><td></td><td>100%</td><td>${E(won(s.price))}</td></tr></table>`:"";
+  const split=mineRows.length?`<h3>패키지 배분 <small>(이 파트너 몫만 표시 · 다른 파트너의 배분은 보이지 않아요)</small></h3><table class="g"><tr><th>역할</th><th>담당</th><th>비율</th><th>금액</th></tr>${mineRows.map(r=>`<tr><td>${E(r.role)}</td><td>${E(r.who)}</td><td>${E(r.pct)}%</td><td>${E(won(bs?Math.round(bs*r.pct/100):null))}</td></tr>`).join("")}<tr class="sum"><td>패키지 전체</td><td></td><td>100%</td><td>${E(won(bs))}</td></tr></table>`:"";
   const kill=(s.kill||[]).length?`<h3>5. 취소 정산 (킬피)</h3><table class="g"><tr>${s.kill.map(k=>`<th>${E(k.stage)}</th>`).join("")}</tr><tr>${s.kill.map(k=>`<td>${E(k.pct)}%</td>`).join("")}</tr></table>`:"";
   const acc=SIGNED.includes(o.status);
   const checks=(s.checks||[]).map((c,i)=>`<li><span class="ck">${acc&&o.accept_checks&&o.accept_checks[i]===true?"☑":"☐"}</span>${E(c)}</li>`).join("");
@@ -254,9 +257,10 @@ function docHTML(o,st){const s=o.snapshot||{},v2=s.v===2;
   <div class="pill">WORK ORDER · PARTNER CONSENT</div><h1><span>작업 배정서</span> &amp; 동의서</h1>
   <p class="lead">이 배정서는 회사와 파트너가 맺은 파트너 약속서의 일부이며, 파트너가 동의하면 이 작업에 대해 효력이 생깁니다.</p>
   <h3>1. 작업 정보</h3><table>${row("배정 번호",E(s.no))}${row("공방",E(s.lab||"-"))}${row("작업",E(s.title))}${row("작업 내용 · 범위",tx(s.scope))}${row("파트너",E(s.assignee)+" · "+E(s.assignee_email))}${s.plan_code?row("패키지",E(s.plan_code)):""}</table>
-  <h3>2. 보수</h3><table>${v2&&s.price!=null?row("판매가",E(won(s.price))+" · 회사 수수료 "+E(s.fee_pct)+"%"):""}${row("파트너 보수",E(won(s.amount))+(v2?" (부가세 포함)":" (세전)"))}${s.withholding?row("원천징수 3.3%",E(won(s.withholding))+" → 실지급 "+E(won(s.net))):""}${row("지급",E(s.pay_rule))}</table>${split}
+  <h3>2. 보수</h3><table>${v2&&s.price!=null?row("판매가",E(won(s.price))+" · 회사 수수료 "+E(s.fee_pct)+"%"):""}${v2&&s.direct_fee?row("디렉팅(프로듀싱) 대가",E(won(s.direct_fee))+" · 회사가 직접 수행 (수수료가 아니에요)"):""}${v2&&s.pay_cost?row("결제 수수료 · 환전 비용",E(won(s.pay_cost))):""}${v2&&bs!=null&&bs!==s.price?row("수수료 기준 금액",E(won(bs))+" (판매가에서 위 금액을 뺀 금액)"):""}${row("파트너 보수",E(won(s.amount))+(v2?" (부가세 포함)":" (세전)"))}${s.withholding?row("원천징수 3.3%",E(won(s.withholding))+" → 실지급 "+E(won(s.net))):""}${row("지급",E(s.pay_rule))}</table>${split}
   <h3>3. 일정 · 납품</h3><table>${row("마감일",E(s.due||"협의"))}${row("기본 수정",E((s.revisions??2)+"회"))}${v2?row("납품 파일",tx(s.deliver))+row("원본 파일",src):""}</table>
-  ${v2?`<h3>4. 권리 · 크레딧</h3><table>${row("이용 범위",usage)}${row("크레딧 표기",tx(s.credit))}${row("비공개 요청",s.private?"있음 (포트폴리오 사용 불가)":"없음 (공개 후 포트폴리오 사용 가능)")}</table>${kill}`:""}
+  ${v2?`<h3>4. 권리 · 크레딧</h3><table>${row("이용 범위",usage)}${s.exclusive?row("독점 여부",E(s.exclusive)):""}${row("크레딧 표기",tx(s.credit))}${row("공개 · 포트폴리오",E(pub))}${s.nominated?row("지명 주문","고객이 이 파트너를 지명한 주문"):""}</table>${kill}`:""}
+  ${s.cond?`<h3>고객 특별 조건</h3><p class="memo">${tx(s.cond)}</p>`:""}
   ${s.memo?`<h3>특약 · 메모</h3><p class="memo">${tx(s.memo)}</p>`:""}
   <h3>${v2?"6":"4"}. 공통 조건 <small>(${E(s.terms_ver)})</small></h3><div class="terms">${tx(s.terms)}</div>
   ${checks?`<h3>7. 동의 항목</h3><ul class="cks">${checks}</ul>`:""}
@@ -384,29 +388,39 @@ async function offerForm(pre){
   const pm=el("select",{},PAYM.map(t=>el("option",{value:t,textContent:t}))),calc=el("div",{className:"calc"});
   const du=inp({type:"date"}),rv=num({max:20,value:2}),dv=inp({maxLength:500,placeholder:"예: 마스터 WAV 24bit/48kHz · 스템 · 멀티트랙"});
   const srcT=el("select",{},[el("option",{value:"제공하지 않음",textContent:"원본 파일 제공하지 않음 (파트너 소유)"}),el("option",{value:"제공",textContent:"원본 파일 제공 (추가 대금)"})]),srcX=num({step:1000,placeholder:"추가 대금",hidden:true});srcT.onchange=()=>{srcX.hidden=srcT.value!=="제공"};
-  const useT=el("select",{},["기본 (영상 · 방송 · SNS · 홍보)","굿즈 포함","저작권 양도"].map(t=>el("option",{value:t,textContent:t}))),useX=num({step:1000,placeholder:"추가 대금 (선택)"});
+  /* 이용 범위는 공방마다 달라요. 음악은 마스터가 고객에게 가고 용도를 나누지 않아요(곡 저작권은 양도하지 않음). 일러스트는 굿즈 · 양도 옵션, 영상은 양도 옵션이 있어요 */
+  const USE0=["기본 (영상 · 방송 · SNS · 홍보)","굿즈 포함","저작권 양도"],USE={"소리공방":["기본 (마스터는 고객 귀속 · 용도 제한 없음)"],"장면공방":["기본 (영상 · 방송 · SNS · 홍보)","저작권 양도"]};
+  const useT=el("select",{}),useX=num({step:1000,placeholder:"추가 대금 (선택)"});
+  const exT=el("select",{},["독점 (고객만 이용)","비독점"].map(t=>el("option",{value:t,textContent:t}))),exRow=el("label",{},["독점 여부",exT]);
+  const fillUse=()=>{const cur=useT.value,ops=USE[lab.value]||USE0;useT.replaceChildren(...ops.map(t=>el("option",{value:t,textContent:t})));if(ops.includes(cur))useT.value=cur;exRow.hidden=lab.value==="소리공방";exRow.style.display=lab.value==="소리공방"?"none":""};fillUse();
+  const pubT=el("select",{},[["공개 후","고객이 공개한 뒤 포트폴리오 사용"],["3개월","납품 뒤 3개월 안에 공개 · 지나면 포트폴리오 사용 (패키지 기본)"],["비공개","고객 비공개 요청 (포트폴리오 사용 불가)"]].map(([v,x])=>el("option",{value:v,textContent:x})));
+  const nom=el("input",{type:"checkbox"}),cond=el("textarea",{rows:2,maxLength:1000,placeholder:"고객이 따로 요구한 조건 (예: 지체상금, 무상 수정 기간 3개월). 여기 적은 조건은 파트너가 동의해야 효력이 있어요."});
+  /* 디렉팅(프로듀싱)은 고객이 원할 때 회사가 직접 하는 일이라 수수료가 아니에요. 결제 수수료 · 환전 비용과 함께 판매가에서 먼저 빼고, 남은 금액을 기준으로 수수료(13% 이하)를 계산해요 */
+  const dfee=num({step:1000,placeholder:"없으면 비워 두세요"}),pcost=num({step:100,placeholder:"없으면 비워 두세요"});
+  const base=()=>Math.max(0,Math.round(Number(pr.value)||0)-Math.round(Number(dfee.value)||0)-Math.round(Number(pcost.value)||0));
   const cr=inp({maxLength:200,placeholder:"예: Mixed by ○○ / Illustration by ○○"}),pv=el("input",{type:"checkbox"}),mm=el("textarea",{rows:2,maxLength:1000,placeholder:"특약 · 메모 (선택)"});
   /* 패키지 배분 */
   let split=[];const spl=el("div",{style:"display:grid;gap:6px"}),splSum=el("div",{className:"calc"}),useSplit=el("input",{type:"checkbox"});
-  const drawSplit=()=>{const P=Math.round(Number(pr.value)||0),F=Number(fee.value)||0;
+  const drawSplit=()=>{const P=base(),F=Number(fee.value)||0;
     spl.replaceChildren(...split.map((r,i)=>{const ro=el("input",{value:r.role,placeholder:"역할"}),wo=el("input",{value:r.who,placeholder:"담당"}),pc=num({step:0.5,value:r.pct}),x=el("button",{type:"button",className:"mbtn",textContent:"✕"});
       const mi=el("input",{type:"radio",name:"splmine",checked:!!r.mine,title:"이 배정서를 받는 파트너의 줄"});mi.onchange=()=>{split.forEach(z=>z.mine=false);r.mine=true};
       ro.oninput=()=>{r.role=ro.value};wo.oninput=()=>{r.who=wo.value};pc.oninput=()=>{r.pct=Number(pc.value)||0;sum()};x.onclick=()=>{split.splice(i,1);drawSplit()};
       const a=el("span",{className:"am",textContent:P?won(Math.round(P*r.pct/100)):"-"});r._a=a;return el("div",{className:"spl"},[el("label",{className:"sigkeep",title:"이 배정서를 받는 파트너"},[mi,"본인"]),ro,wo,pc,a,x])}),
       el("div",{className:"spl"},[el("span"),el("b",{textContent:"회사 (수수료)"}),el("span",{textContent:"RIF STUDIO"}),el("span",{textContent:F+"%"}),el("span",{className:"am",textContent:P?won(Math.round(P*F/100)):"-"}),el("span")]));sum()};
-  const sum=()=>{const P=Math.round(Number(pr.value)||0),F=Number(fee.value)||0,t=split.reduce((s,r)=>s+(Number(r.pct)||0),0)+F;split.forEach(r=>{if(r._a)r._a.textContent=P?won(Math.round(P*r.pct/100)):"-"});
+  const sum=()=>{const P=base(),F=Number(fee.value)||0,t=split.reduce((s,r)=>s+(Number(r.pct)||0),0)+F;split.forEach(r=>{if(r._a)r._a.textContent=P?won(Math.round(P*r.pct/100)):"-"});
     splSum.replaceChildren(el("span",{className:Math.abs(t-100)<0.01?"ok":"bad",textContent:"합계 "+(Math.round(t*100)/100)+"% "+(Math.abs(t-100)<0.01?"✓":"— 100%가 되어야 결재를 올릴 수 있어요")}))};
   const addS=el("button",{type:"button",className:"mbtn",textContent:"＋ 배분 줄"});addS.onclick=()=>{split.push({role:"",who:"",pct:0,mine:false});drawSplit()};
   const splBox=el("div",{hidden:true,style:"display:grid;gap:6px"},[el("p",{className:"note",style:"margin:0",textContent:"'본인'으로 고른 줄만 파트너에게 보여요. 다른 파트너의 이름 · 비율 · 금액은 배정서와 PDF 어디에도 나오지 않아요."}),spl,el("div",{className:"sigtools"},[addS,splSum])]);useSplit.onchange=()=>{splBox.hidden=!useSplit.checked;drawSplit()};
   /* 킬피 */
   let kill=killOf(lab.value);const kl=el("div",{className:"kl"});
   const drawKill=()=>kl.replaceChildren(...kill.map(k=>{const i=num({value:k.pct,max:100});i.disabled=k.stage==="착수 전"||k.stage==="최종 전달 후";i.oninput=()=>{k.pct=Math.min(100,Math.max(0,Number(i.value)||0))};return el("label",{},[k.stage+" ",i,"%"])}));drawKill();
-  lab.onchange=()=>{kill=killOf(lab.value);drawKill()};
-  const upc=()=>{const P=Math.round(Number(pr.value)||0),A=Math.round(Number(am.value)||0),F=Number(fee.value)||0;const t=[];
-    if(F>13)t.push("주의: 회사 수수료는 13%를 넘을 수 없어요");if(P&&A>P)t.push("주의: 보수가 판매가보다 커요");
+  lab.onchange=()=>{kill=killOf(lab.value);drawKill();fillUse()};
+  const upc=()=>{const P0=Math.round(Number(pr.value)||0),P=base(),A=Math.round(Number(am.value)||0),F=Number(fee.value)||0;const t=[];
+    if(P0&&P!==P0)t.push("수수료 기준 금액 "+won(P)+" (판매가 − 디렉팅 대가 − 결제 비용)");
+    if(F>13)t.push("주의: 회사 수수료는 13%를 넘을 수 없어요");if(P0&&A>P)t.push("주의: 보수가 수수료 기준 금액보다 커요");
     if(A&&pm.value.startsWith("3.3"))t.push("3.3% 원천징수 "+won(wh(A))+" → 실지급 "+won(A-wh(A)));if(P&&!useSplit.checked&&!A)t.push("수수료 "+F+"% 기준 파트너 몫은 "+won(Math.round(P*(1-F/100))));
-    calc.textContent=t.join(" · ");if(useSplit.checked)drawSplit()};[pr,fee,am].forEach(x=>x.oninput=upc);pm.onchange=upc;
-  ln.onchange=()=>{if(!ln.value)return;const [c,i]=ln.value.split("|"),p=plans.find(x=>x.code===c),l=p.lines[+i];ti.value=p.name+" 패키지 · "+l.field+" — "+l.item;am.value=l.amount;if(l.assignee_email)who.value=l.assignee_email.toLowerCase();
+    calc.textContent=t.join(" · ");if(useSplit.checked)drawSplit()};[pr,fee,am,dfee,pcost].forEach(x=>x.oninput=upc);pm.onchange=upc;
+  ln.onchange=()=>{if(!ln.value)return;const [c,i]=ln.value.split("|"),p=plans.find(x=>x.code===c),l=p.lines[+i];ti.value=p.name+" 패키지 · "+l.field+" — "+l.item;am.value=l.amount;pubT.value="3개월";if(l.assignee_email)who.value=l.assignee_email.toLowerCase();
     if(p.price){pr.value=p.price;fee.value=Math.min(13,p.fee_pct==null?13:Number(p.fee_pct));const F=Number(fee.value);split=p.lines.map((x,j)=>({role:x.field,who:x.who,pct:Math.round((x.amount||0)/p.price*10000)/100,mine:j===+i}));
       if(split.length){const o=split.slice(0,-1).reduce((s,r)=>s+r.pct,0);split[split.length-1].pct=Math.round((100-F-o)*100)/100}useSplit.checked=p.lines.length>1;splBox.hidden=!useSplit.checked;drawSplit()}upc()};
   /* 직인 */
@@ -416,9 +430,11 @@ async function offerForm(pre){
     const c=document.createElement("canvas"),k=Math.min(1,360/Math.max(img.width,img.height));c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
     const durl=c.toDataURL("image/png"),{error}=await db.rpc("asset_set",{p_key:"stamp_round",p_data:durl});if(error)return alert("직인을 등록하지 못했어요: "+error.message);stamp=durl;stOn.disabled=false;stOn.checked=true;stBtn.textContent="직인 바꾸기";toast("직인을 등록했어요 ✓")};
   const pad=sigPad(),go=el("button",{type:"button",className:"btn",textContent:"서명하고 결재 올리기"});
-  go.onclick=async()=>{const A=Math.round(Number(am.value)||0),P=pr.value===""?null:Math.round(Number(pr.value)),F=Number(fee.value);
+  go.onclick=async()=>{const A=Math.round(Number(am.value)||0),P=pr.value===""?null:Math.round(Number(pr.value)),F=Number(fee.value),D=Math.round(Number(dfee.value)||0),C=Math.round(Number(pcost.value)||0);
     if(!who.value)return alert("파트너를 골라 주세요.");if(!ti.value.trim())return alert("작업 이름을 적어 주세요.");if(A<=0)return alert("파트너 보수를 넣어 주세요.");
-    if(!(F>=0&&F<=13))return alert("회사 수수료는 0~13% 사이여야 해요.");if(P!=null&&A>P)return alert("보수가 판매가보다 클 수 없어요.");
+    if(!(F>=0&&F<=13))return alert("회사 수수료는 0~13% 사이여야 해요.");if(P!=null&&A>P-D-C)return alert("보수가 수수료 기준 금액(판매가 − 디렉팅 대가 − 결제 비용)보다 클 수 없어요.");
+    if((D||C)&&P==null)return alert("디렉팅 대가나 결제 비용을 적으려면 판매가를 넣어 주세요.");
+    if(!cr.value.trim())return alert("크레딧 표기를 적어 주세요. 크레딧 없이 납품하는 주문은 받지 않아요.");
     const sp=useSplit.checked?split.filter(r=>r.role||r.who||r.pct).map(r=>({role:r.role.trim(),who:r.who.trim(),pct:Number(r.pct)||0,mine:!!r.mine})):[];
     if(sp.length&&sp.filter(r=>r.mine).length!==1)return alert("패키지 배분에서 이 배정서를 받는 파트너의 줄에 '본인'을 하나 골라 주세요.\n파트너에게는 그 줄만 보여요.");
     if(sp.length){if(!P)return alert("패키지 배분을 쓰려면 판매가를 넣어 주세요.");sp.push({role:"회사 (수수료)",who:"RIF STUDIO",pct:F,mine:false});const t=sp.reduce((s,r)=>s+r.pct,0);if(Math.abs(t-100)>=0.01)return alert("패키지 배분 합계가 100%가 아니에요 (지금 "+t+"%).")}
@@ -426,16 +442,18 @@ async function offerForm(pre){
     if(!confirm(who.selectedOptions[0].textContent+"\n"+ti.value+"\n보수 "+won(A)+(P?" / 판매가 "+won(P):"")+"\n\n서명하고 결재를 올릴까요? 올린 뒤에는 내용을 바꿀 수 없어요."))return;go.disabled=true;
     const {data:made,error}=await db.rpc("wo_offer2",{p:{title:ti.value.trim(),scope:sc.value,assignee:who.value,amount:A,price:P,fee_pct:F,lab:lab.value,due:du.value||null,revisions:Math.round(Number(rv.value)||0),
       plan_code:ln.value?ln.value.split("|")[0]:null,memo:mm.value,pay_method:pm.value,deliver:dv.value,source:{type:srcT.value,extra:srcT.value==="제공"?Math.round(Number(srcX.value)||0):0},
-      usage:{type:useT.value,extra:Math.round(Number(useX.value)||0)},credit:cr.value,private:pv.checked,split:sp,kill:kill.map(k=>({stage:k.stage,pct:k.pct})),checks:CHECKS,boss_sig:sig,stamp:stOn.checked&&!!stamp}});
+      usage:{type:useT.value,extra:Math.round(Number(useX.value)||0)},credit:cr.value.trim(),private:pubT.value==="비공개",publish:pubT.value,exclusive:lab.value==="소리공방"?"":exT.value,nominated:nom.checked,cond:cond.value,direct_fee:D,pay_cost:C,split:sp,kill:kill.map(k=>({stage:k.stage,pct:k.pct})),checks:CHECKS,boss_sig:sig,stamp:stOn.checked&&!!stamp}});
     go.disabled=false;if(error)return alert("결재를 올리지 못했어요: "+error.message);if(pad.keep())db.rpc("sig_set",{p_sig:sig});close();toast("결재를 올렸어요 · 파트너에게 배정서가 갔어요 ✓");load();
     if(pre&&pre.onDone&&made)try{await pre.onDone(made)}catch(e){console.error(e)}};
   const L=(t,c)=>el("label",{},[t,c]);
   f.append(el("fieldset",{},[el("legend",{textContent:"1. 작업 정보"}),el("div",{className:"row2"},[L("공방",lab),L("패키지 항목에서 불러오기",ln)]),L("파트너",who),L("작업 이름",ti),L("작업 내용 · 범위",sc)]),
-    el("fieldset",{},[el("legend",{textContent:"2. 보수"}),el("div",{className:"row3"},[L("판매가 (원)",pr),L("회사 수수료 (%, 13 이하)",fee),L("파트너 보수 (부가세 포함)",am)]),L("지급 방식",pm),calc,
+    el("fieldset",{},[el("legend",{textContent:"2. 보수"}),el("div",{className:"row3"},[L("판매가 (원)",pr),L("회사 수수료 (%, 13 이하)",fee),L("파트너 보수 (부가세 포함)",am)]),
+      el("div",{className:"row2"},[L("디렉팅(프로듀싱) 대가 (원 · 고객이 원한 경우)",dfee),L("결제 수수료 · 환전 비용 (원 · 해외 결제 등)",pcost)]),L("지급 방식",pm),calc,
       el("label",{className:"sigkeep"},[useSplit," 패키지 배분 쓰기 (여러 파트너가 함께 하는 패키지)"]),splBox]),
     el("fieldset",{},[el("legend",{textContent:"3. 일정 · 납품"}),el("div",{className:"row2"},[L("마감일",du),L("기본 수정 횟수",rv)]),L("납품 파일",dv),el("div",{className:"row2"},[srcT,srcX])]),
-    el("fieldset",{},[el("legend",{textContent:"4. 권리 · 크레딧"}),el("div",{className:"row2"},[useT,useX]),L("크레딧 표기",cr),el("label",{className:"sigkeep"},[pv," 고객 비공개 요청 (포트폴리오 사용 불가)"])]),
+    el("fieldset",{},[el("legend",{textContent:"4. 권리 · 크레딧"}),el("div",{className:"row2"},[useT,useX]),exRow,L("크레딧 표기 (필수)",cr),L("공개 · 포트폴리오",pubT),el("label",{className:"sigkeep"},[nom," 고객이 이 파트너를 지명한 주문"])]),
     el("fieldset",{},[el("legend",{textContent:"5. 취소 정산 (킬피)"}),kl]),
+    el("fieldset",{},[el("legend",{textContent:"고객 특별 조건"}),cond]),
     el("fieldset",{},[el("legend",{textContent:"특약 · 메모"}),mm]),
     el("fieldset",{},[el("legend",{textContent:"대표 결재 서명"}),pad.box,el("div",{className:"sigtools"},[el("label",{className:"sigkeep"},[stOn," 회사 직인 함께 찍기"]),stBtn,stUp,...(st?[el("img",{src:st,alt:"",style:"height:40px"})]:[el("span",{className:"note",textContent:"직인을 한 번 등록하면 다음부터 자동으로 찍혀요"})])])]),go);
   /* 주문의 파트에서 열었을 때: 단가표 줄 · 공방 · 파트너 · 작업 이름을 미리 채워요 (모두 고칠 수 있어요) */
