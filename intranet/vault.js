@@ -36,6 +36,25 @@ const btn=(t,c,f)=>{const b=el("button",{type:"button",className:"btn "+(c||""),
 async function sess(){const {data}=await db.auth.getSession();return data&&data.session?data.session.user:null}
 async function sha(blob){const h=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());return [...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 function save(blob,name){const u=URL.createObjectURL(blob),a=el("a",{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+/* 화면에서 바로 보기: PDF는 쪽마다 그려서 보여 주고, 그림은 그대로 보여 줘요. 다른 형식은 내려받기만 돼요 */
+const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";let pdfP=null;
+function pdfjs(){return pdfP||(pdfP=import(PDFJS+"build/pdf.min.mjs").then(m=>{m.GlobalWorkerOptions.workerSrc=PDFJS+"build/pdf.worker.min.mjs";return m}).catch(e=>{pdfP=null;throw e}))}
+function vcss(){if($("vvcss"))return;document.head.append(el("style",{id:"vvcss",textContent:".vv{position:fixed;inset:0;z-index:1000;background:rgba(20,18,26,.92);display:flex;flex-direction:column}.vv-h{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--card,#fff);color:var(--ink,#1b1a1f);border-bottom:1px solid rgba(0,0,0,.12)}.vv-h b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.vv-h small{opacity:.65;white-space:nowrap}.vv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 10px 40px;text-align:center}.vv-b canvas,.vv-b img{display:block;margin:0 auto 12px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.35)}.vv-m{color:#fff;padding:40px 16px;line-height:1.7}"}))}
+async function view(blob,title,name){vcss();
+  const body=el("div",{className:"vv-b"}),pg=el("small",{textContent:""}),box=el("div",{className:"vv"});let alive=true,doc=null;
+  const close=()=>{alive=false;box.remove();document.removeEventListener("keydown",key);document.documentElement.style.overflow="";try{doc&&doc.destroy()}catch(_){}};
+  const key=e=>{if(e.key==="Escape")close()};
+  box.append(el("div",{className:"vv-h"},[el("b",{textContent:title||name||"문서"}),pg,btn("내려받기","small ghost",()=>save(blob,name||"file")),btn("닫기","small",close)]),body);
+  document.body.append(box);document.addEventListener("keydown",key);document.documentElement.style.overflow="hidden";
+  const msg=s=>{body.textContent="";body.append(el("div",{className:"vv-m",textContent:s}))};
+  const ext=String(name||"").split(".").pop().toLowerCase(),ty=blob.type||"";
+  if(/^image\//.test(ty)||["png","jpg","jpeg","gif","webp"].includes(ext)){const u=URL.createObjectURL(blob),im=el("img",{src:u,alt:title||""});im.onload=()=>URL.revokeObjectURL(u);body.append(im);return}
+  if(ty!=="application/pdf"&&ext!=="pdf")return msg("이 형식은 화면에서 볼 수 없어요. 위의 내려받기를 눌러 주세요.");
+  msg("문서를 불러오는 중이에요.");
+  try{const lib=await pdfjs();doc=await lib.getDocument({data:await blob.arrayBuffer(),cMapUrl:PDFJS+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS+"standard_fonts/"}).promise;if(!alive)return;
+    body.textContent="";const n=doc.numPages,w=Math.min(body.clientWidth-20,980),dpr=Math.min(window.devicePixelRatio||1,2);pg.textContent=n+"쪽";
+    for(let i=1;i<=n&&alive;i++){const page=await doc.getPage(i),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:w/v0.width*dpr}),cv=el("canvas",{width:Math.floor(vp.width),height:Math.floor(vp.height)});cv.style.width=Math.floor(vp.width/dpr)+"px";body.append(cv);await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
+  }catch(e){if(alive)msg("화면에 그리지 못했어요. 위의 내려받기를 눌러 주세요.")}}
 async function upload(blob,filename){const u=await sess();if(!u)throw new Error("로그인이 필요해요");
   if(blob.size>30*1024*1024)throw new Error("30MB 이하 파일만 올릴 수 있어요");
   const ext=(String(filename).split(".").pop()||"bin").replace(/[^a-zA-Z0-9]/g,"").slice(0,8)||"bin",path=u.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
@@ -106,7 +125,7 @@ function drawList(box){const t0=today(),latest={},openBy={};rows.forEach(r=>{if(
   const oc=el("input",{type:"checkbox",checked:old});oc.onchange=()=>{old=oc.checked;draw()};
   const trs=list.map(r=>{const locked=r.keep_until&&r.keep_until>=t0,isOld=latest[r.code]!==r.rev,ret=r.status==="retired",oc2=openBy[r.code],ctrl=CTRL(r.kind),acts=[],chips=[];
     if(isOld)chips.push("이전 판");if(ret)chips.push("폐기");
-    acts.push(btn("내려받기","small",async()=>{const {data,error}=await db.storage.from(r.bucket).createSignedUrl(r.path,60,{download:r.doc_no+"_"+r.filename});if(error||!data)return alert("파일을 열지 못했어요.");location.href=data.signedUrl}));
+    acts.push(btn("보기","small",async()=>{const {data,error}=await db.storage.from(r.bucket).download(r.path);if(error||!data)return alert("파일을 열지 못했어요.");view(data,r.doc_no+" · "+r.title,r.doc_no+"_"+r.filename)}));
     if(ctrl&&ROLE.mgmt&&!isOld&&!ret&&!oc2&&(r.visibility!=="boss"||ROLE.boss))acts.push(" ",btn("개정 기안","small ghost",()=>form("revise",r))," ",btn("정보 변경","small ghost",()=>form("meta",r))," ",btn("폐기 기안","small ghost",()=>form("retire",r)));
     if(ROLE.boss&&!locked&&!oc2&&(!ctrl||ret))acts.push(" ",btn("삭제","small danger",async()=>{if(!confirm(r.doc_no+" · "+r.title+"\n이 문서를 삭제할까요? 되돌릴 수 없어요."))return;
         const {data,error}=await db.rpc("doc_delete",{p_id:r.id});if(error)return alert("삭제하지 못했어요: "+error.message);if(data&&data.bucket==="doc-vault")await db.storage.from("doc-vault").remove([data.path]);toast("삭제했어요");load()}));
@@ -130,7 +149,7 @@ async function openFile(c){const p=c.payload||{};if(!p.path)return;
   /* 인터락: 기안 때 적은 지문과 지금 파일이 같은지 확인하고, 같을 때만 열람으로 기록해요 */
   if(window.crypto&&crypto.subtle&&p.sha256){const h=await sha(data);if(h!==p.sha256)return alert("파일 지문이 기안 때와 달라요. 승인하지 말고 반려해 주세요.")}
   if(OPEN(c.status)&&c.status!=="approved"&&(ROLE.boss||c.rev_email===ME)){const {error:e}=await db.rpc("doc_change_open",{p_id:c.id});if(!e){c.views=Object.assign({},c.views,{[ME]:"now"});draw()}}
-  save(data,c.no+"_"+(p.filename||"file"))}
+  view(data,c.no+" · "+(p.title||c.title||""),c.no+"_"+(p.filename||"file"))}
 function card(c){const p=c.payload||{},o=p.old||null,rs=rcp.filter(r=>r.change_id===c.id),hasFile=!!p.path,seen=!!(c.views&&c.views[ME]),acts=[],msg=[];
   const meta=[["대상",o?o.doc_no+" · "+o.title:"새 문서 ("+(KIND[p.kind]||p.kind)+")"]];
   if(c.action==="meta"&&o)meta.push(["바꿀 내용",(o.title!==p.title?"제목: "+o.title+" → "+p.title+"  ":"")+(o.visibility!==p.visibility||(o.scope||"")!==(p.scope||"")?"볼 수 있는 사람: "+who(o.visibility,o.scope)+" → "+who(p.visibility,p.scope):"")||"바뀌는 내용 없음"]);
@@ -143,7 +162,7 @@ function card(c){const p=c.payload||{},o=p.old||null,rs=rcp.filter(r=>r.change_i
   if(c.apr_at)meta.push([c.status==="rejected"?"반려":"승인",nm(c.apr_name,c.apr_email)+(c.self_approved?" (전결)":"")+" · "+dt(c.apr_at)+(c.apr_note?" · "+c.apr_note:"")]);
   if(c.result_doc_no&&c.status!=="rejected")meta.push(["반영된 문서",c.result_doc_no]);
   if(c.close_note)meta.push(["종결",c.close_note+" · "+dt(c.closed_at)]);
-  if(hasFile&&(c.status==="review"||c.status==="pending")&&(ROLE.boss||mine(c)||c.rev_email===ME))acts.push(btn(seen?"파일 다시 열기":"파일 열기","small",()=>openFile(c)));
+  if(hasFile&&(c.status==="review"||c.status==="pending")&&(ROLE.boss||mine(c)||c.rev_email===ME))acts.push(btn(seen?"내용 다시 보기":"내용 보기","small",()=>openFile(c)));
   const drop=async d=>{if(d&&d.path)try{await db.storage.from("doc-vault").remove([d.path])}catch(_){}load()};
   const reject=name=>async()=>{const t=prompt("반려 사유를 적어 주세요.");if(t==null)return;if(t.trim().length<2)return alert("반려 사유를 적어 주세요.");const d=await act(name,name==="doc_change_review"?{p_id:c.id,p_ok:false,p_note:t.trim()}:{p_id:c.id,p_ok:false,p_note:t.trim(),p_confirm:""},"반려했어요");if(d)drop(d)};
   if(c.status==="review"&&c.rev_email===ME){if(hasFile&&!seen)msg.push("파일을 열어 본 뒤에 검토할 수 있어요.");
@@ -169,8 +188,8 @@ function drawFlow(box){const f=sel([["todo","내가 처리할 것"],["open","진
     el("div",{className:"vbar"},[f,el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),...(list.length?list.map(card):[el("p",{className:"note",textContent:cf==="todo"?"지금 처리할 결재가 없어요.":"해당하는 결재 건이 없어요."})]))}
 function drawInbox(box){const mineR=rcp.filter(r=>r.email===ME).map(r=>({r,c:chg.find(c=>c.id===r.change_id)})).filter(x=>x.c).sort((a,b)=>(a.r.ack_at?1:0)-(b.r.ack_at?1:0));
   const trs=mineR.map(({r,c})=>{const d=rows.find(x=>x.id===r.doc_id),needOpen=(c.action==="new"||c.action==="revise")&&!r.opened_at,acts=[];
-    if(d&&c.action!=="retire")acts.push(btn(r.opened_at?"다시 열기":"문서 열기","small",async()=>{const {data,error}=await db.storage.from(d.bucket).createSignedUrl(d.path,60,{download:d.doc_no+"_"+d.filename});if(error||!data)return alert("파일을 열지 못했어요.");
-      if(!r.opened_at){const {error:e}=await db.rpc("doc_receipt_open",{p_id:r.id});if(!e){r.opened_at=new Date().toISOString();draw()}}const a=el("a",{href:data.signedUrl,target:"_blank",rel:"noopener"});document.body.append(a);a.click();a.remove()}));
+    if(d&&c.action!=="retire")acts.push(btn(r.opened_at?"다시 열기":"문서 열기","small",async()=>{const {data,error}=await db.storage.from(d.bucket).download(d.path);if(error||!data)return alert("파일을 열지 못했어요.");
+      if(!r.opened_at){const {error:e}=await db.rpc("doc_receipt_open",{p_id:r.id});if(!e){r.opened_at=new Date().toISOString();draw()}}view(data,d.doc_no+" · "+(d.title||""),d.doc_no+"_"+d.filename)}));
     if(!r.ack_at){const b=btn("수신 확인","small",async()=>{if(await act("doc_receipt_ack",{p_id:r.id},"수신 확인했어요"))load()});b.disabled=needOpen;if(needOpen)b.title="문서를 먼저 열어 봐야 해요";acts.push(" ",b)}
     return el("tr",{},[el("td",{},[el("span",{className:"vno",textContent:c.result_doc_no||""}),el("br"),el("small",{textContent:c.no})]),el("td",{textContent:ACT[c.action]||c.action}),
       el("td",{},[el("b",{textContent:c.title}),...(c.reason?[el("br"),el("small",{textContent:"사유: "+c.reason})]:[])]),el("td",{},[nm(c.apr_name,c.apr_email),el("br"),el("small",{textContent:dt(c.apr_at)})]),
