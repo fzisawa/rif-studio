@@ -195,9 +195,9 @@ function card(c){const p=c.payload||{},o=p.old||null,rs=rcp.filter(r=>r.change_i
   if(c.status==="review"&&c.rev_email!==ME)msg.push("검토자("+nm(c.rev_name,c.rev_email)+")의 검토가 끝나야 승인으로 넘어가요.");
   if(c.status==="pending"&&ROLE.boss){const self=mine(c);
     if(self&&!ROLE.owner)msg.push("기안한 사람은 승인할 수 없어요. 다른 승인권자가 승인해야 해요.");
-    else{if(hasFile&&!seen)msg.push("파일을 열어 지문이 맞는지 확인한 뒤에 승인할 수 있어요.");if(!mySig.length)msg.push("승인하려면 먼저 위의 \"내 서명 · 도장\"에서 서명이나 회사 도장을 등록해 주세요.");if(self)msg.push("본인이 기안한 건이라 전결이에요. 승인할 때 결재 번호를 직접 입력해야 해요.");
-      const b=btn(self?"전결 승인":"승인","small",async()=>{let cf2="";if(self){cf2=prompt("본인이 기안한 건을 전결로 승인해요. 기록에 전결로 남고, 결재란에 "+(mySig.some(x=>x.kind==="seal")?"회사 도장":"서명")+"이 찍혀요.\n확인을 위해 결재 번호 "+c.no+" 를 그대로 입력해 주세요.");if(cf2==null)return;if(cf2.trim()!==c.no)return alert("결재 번호가 달라요.")}
-        else if(!confirm(c.no+" · "+ACT[c.action]+"\n승인하면 결재란에 "+(mySig.some(x=>x.kind==="seal")?"회사 도장":"서명")+"이 찍히고 바로 문서에 반영돼요. 승인할까요?"))return;
+    else{if(hasFile&&!seen)msg.push("파일을 열어 지문이 맞는지 확인한 뒤에 승인할 수 있어요.");if(!mySig.length)msg.push("승인하려면 먼저 위의 \"내 서명 · 도장\"에서 서명이나 회사 도장을 등록해 주세요.");if(self)msg.push("본인이 기안한 건이라 전결로 기록돼요.");
+      const b=btn(self?"전결 승인":"승인","small",async()=>{const how=mySig.some(x=>x.kind==="seal")?"회사 도장":"서명";
+        if(!confirm(c.no+" · "+ACT[c.action]+"\n"+(self?"본인이 기안한 건이라 전결로 기록돼요. ":"")+"승인하면 결재란에 "+how+"이 찍히고 바로 문서에 반영돼요.\n정말 승인할까요?"))return;const cf2=self?c.no:"";
         const d=await act("doc_change_decide",{p_id:c.id,p_ok:true,p_note:"",p_confirm:cf2.trim()});if(d){toast(d.receipts?"승인했어요 · "+d.receipts+"명에게 수신 확인을 요청했어요":"승인했어요 · 종결");load()}});b.disabled=(hasFile&&!seen)||!mySig.length;acts.push(" ",b)}
     acts.push(" ",btn("반려","small danger",reject("doc_change_decide")))}
   if(mine(c)&&(c.status==="review"||c.status==="pending"))acts.push(" ",btn("회수","small ghost",async()=>{if(!confirm(c.no+" 기안을 회수할까요?"))return;const d=await act("doc_change_withdraw",{p_id:c.id},"회수했어요");if(d)drop(d)}));
@@ -212,7 +212,7 @@ function drawFlow(box){const f=sel([["todo","내가 처리할 것"],["open","진
   /* 왼쪽 목록에서 하나를 누르면 오른쪽에 그 결재 한 건만 보여요 */
   if(!list.some(c=>c.id===selId))selId=list.length?list[0].id:null;if(shown&&shown.id!==selId)shown=null;
   const cur=list.find(c=>c.id===selId),host=el("div",{}),items=list.map(c=>{const b=el("button",{type:"button",className:"dci"+(c.id===selId?" on":"")},[el("span",{className:"tp"},[el("span",{className:"vno",textContent:c.no}),el("span",{className:"chip"+(c.status==="rejected"?" bad":OPEN(c.status)?" lock":" old"),textContent:ST[c.status]||c.status})]),el("b",{textContent:c.title}),el("small",{textContent:(ACT[c.action]||c.action)+" · "+nm(c.req_name,c.req_email)+" · "+dt(c.req_at)})]);b.onclick=()=>{if(selId!==c.id){selId=c.id;shown=null;draw()}};return b});
-  box.append(el("p",{className:"vhint",textContent:"문서 변경 결재함이에요. 기안 → (검토) → 승인 → 수신 확인 → 종결 순서로 흐르고, 앞 단계가 끝나야 다음으로 넘어가요. 승인은 대표 권한만, 기안한 사람은 승인할 수 없어요(대표 본인 기안은 결재 번호를 입력하는 전결). 검토자와 승인자는 파일을 열어 지문을 확인해야 처리할 수 있고, 기안 뒤에 파일이나 문서 판이 바뀌면 승인이 막혀요."}),
+  box.append(el("p",{className:"vhint",textContent:"문서 변경 결재함이에요. 기안 → (검토) → 승인 → 수신 확인 → 종결 순서로 흐르고, 앞 단계가 끝나야 다음으로 넘어가요. 승인은 대표 권한만, 기안한 사람은 승인할 수 없어요(대표 본인 기안은 전결로 기록). 검토자와 승인자는 파일을 열어 지문을 확인해야 처리할 수 있고, 기안 뒤에 파일이나 문서 판이 바뀌면 승인이 막혀요."}),
     el("div",{className:"vbar"},[f,btn(sp?"서명 · 도장 닫기":"내 서명 · 도장"+(mySig.length?"":" (미등록)"),"small ghost",()=>{sp=!sp;draw()}),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),...(sp?[signPanel()]:[]),...(list.length?[el("div",{className:"dcw"},[el("div",{className:"dcl"},items),el("div",{className:"dcd"},[card(cur),host])])]:[el("p",{className:"note",textContent:cf==="todo"?"지금 처리할 결재가 없어요.":"해당하는 결재 건이 없어요."})]));
   if(cur&&shown&&shown.id===cur.id)view(shown.blob,shown.title,shown.name,host,()=>{shown=null})}
 function drawInbox(box){const mineR=rcp.filter(r=>r.email===ME).map(r=>({r,c:chg.find(c=>c.id===r.change_id)})).filter(x=>x.c).sort((a,b)=>(a.r.ack_at?1:0)-(b.r.ack_at?1:0));
