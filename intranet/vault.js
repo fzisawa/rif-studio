@@ -1,11 +1,12 @@
-/* 문서 보관함: 표준 문서 · 계약서 · 세무 자료를 번호를 붙여 모아 두는 곳
+/* 문서 보관함: 표준 문서 · 계약서 · 계약 서명본 · 세무 자료를 번호를 붙여 모아 두는 곳
+   - 종류 "계약서"(pact)는 약속서 · 특약 · 동의서처럼 서명받는 데 쓰는 서식이고, "계약 서명본"(contract)은 양쪽 서명이 끝난 기록이에요.
    - 문서 번호는 서버가 붙여요: RIF-연도-개정번호-무작위 5자 (예: RIF-2026-01-K7QX2). 개정판은 무작위 부분이 같고 개정번호만 올라가요.
-   - 표준 문서 · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인 → 종결)를 거쳐야 올리거나 바꿀 수 있어요. 서버가 막아요(인터락).
-   - 계약서 · 세무 자료는 기록 문서라 바로 등록돼요. 서명이 끝난 작업 배정서 PDF는 계약서로 자동 등록돼요 (5년 보존). */
+   - 표준 문서 · 계약서 · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인 → 종결)를 거쳐야 올리거나 바꿀 수 있어요. 서버가 막아요(인터락).
+   - 계약 서명본 · 세무 자료는 기록 문서라 바로 등록돼요. 서명이 끝난 작업 배정서 PDF는 계약 서명본으로 자동 등록돼요 (5년 보존). */
 window.RIFVAULT=(()=>{
 const $=id=>document.getElementById(id);
 const toast=t=>{try{RIFAPP.toast(t)}catch(_){}};
-const KIND={standard:"표준 문서",contract:"계약서",tax:"세무 · 원천징수",policy:"규정 · 방침",etc:"기타"},KEEP={standard:"",contract:"5",tax:"5",policy:"",etc:""};
+const KIND={standard:"표준 문서",pact:"계약서",contract:"계약 서명본",tax:"세무 · 원천징수",policy:"규정 · 방침",etc:"기타"},KEEP={standard:"",pact:"",contract:"5",tax:"5",policy:"",etc:""};
 const CTRL=k=>k!=="contract"&&k!=="tax";
 const VIS={boss:"대표만",mgmt:"대표 · 경영지원",staff:"모든 직원"};
 const ACT={new:"신규 등록",revise:"개정",retire:"폐기",meta:"정보 변경"};
@@ -88,7 +89,7 @@ function histSheet(r,list,ctx){
     ...(r.rev!==cur?[el("p",{className:"vdh-warn",textContent:"지금 보고 있는 것은 "+r.rev+"판(이전 판)이에요. 지금 쓰는 판은 "+cur+"판이에요."})]:[]),
     list.length?el("table",{},[el("thead",{},[el("tr",{},["판","일자","구분 · 개정 사유","기안 · 승인",""].map(s=>el("th",{textContent:s})))]),el("tbody",{},list.map(row))]):el("p",{textContent:"이력을 불러오지 못했어요."}),
     el("p",{className:"vdh-ft"},["이 이력은 결재 기록에서 저절로 만들어져요. 이전 판도 지우지 않고 남겨 둬요. 아래로 내리면 문서가 이어져요. ",hb("문서 보기",ctx.toDoc)])])}
-/* 문서 열기: 표준 문서 · 규정 · 기타 문서는 개정 이력을 먼저 보여 주고 그 뒤에 문서를 보여 줘요. 계약서 · 세무 자료(기록 문서)는 문서만 열어요 */
+/* 문서 열기: 표준 문서 · 규정 · 기타 문서는 개정 이력을 먼저 보여 주고 그 뒤에 문서를 보여 줘요. 계약 서명본 · 세무 자료(기록 문서)는 문서만 열어요 */
 async function openDoc(r,o){o=o||{};const get=()=>o.blob?{data:o.blob}:db.storage.from(r.bucket).download(r.path);
   if(!CTRL(r.kind)){const f=await get();if(f.error||!f.data)return alert("파일을 열지 못했어요.");return view(f.data,r.doc_no+" · "+r.title,r.doc_no+"_"+r.filename)}
   const [h,f]=await Promise.all([db.rpc("doc_history",{p_code:r.code}),get()]);if(f.error||!f.data)return alert("파일을 열지 못했어요.");
@@ -99,7 +100,7 @@ async function upload(blob,filename){const u=await sess();if(!u)throw new Error(
   const ext=(String(filename).split(".").pop()||"bin").replace(/[^a-zA-Z0-9]/g,"").slice(0,8)||"bin",path=u.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
   const up=await db.storage.from("doc-vault").upload(path,blob,{contentType:blob.type||"application/octet-stream"});
   if(up.error)throw new Error("파일을 올리지 못했어요: "+up.error.message);return path}
-/* 기록 문서(계약서 · 세무 자료)를 바로 등록해요. ref_type · ref_id가 같은 문서가 이미 있으면 그 문서의 개정판으로 올려요 */
+/* 기록 문서(계약 서명본 · 세무 자료)를 바로 등록해요. ref_type · ref_id가 같은 문서가 이미 있으면 그 문서의 개정판으로 올려요 */
 async function put({blob,filename,title,note,kind,visibility,keep_years,ref_type,ref_id,prev_id}){
   if(!prev_id&&ref_type&&ref_id){const {data}=await db.from("doc_vault").select("id,rev").eq("ref_type",ref_type).eq("ref_id",ref_id).order("rev",{ascending:false}).limit(1);if(data&&data.length)prev_id=data[0].id}
   const path=await upload(blob,filename);
@@ -136,8 +137,8 @@ async function form(mode,prev){const f=el("div",{className:"vf"}),L=(t,x,c)=>el(
     rv=sel([["","검토 없이 바로 승인 요청"],...(await reviewers()).map(r=>[r.email,"검토: "+nm(r.name,r.email)])],""),rc=sel([["all","볼 수 있는 사람 모두에게 수신 확인 받기"],["none","수신 확인 받지 않기"]],"all"),
     ok=btn("","",null),no=btn("닫기","ghost",()=>$("vform").replaceChildren()),tip=el("p",{className:"w2",style:"margin:0;font-size:13px;line-height:1.6"});
   const sync=()=>{const c=mode!=="new"||CTRL(kind.value);[why,rv,rc,lab].forEach(x=>x.parentNode&&(x.parentNode.style.display=c?"":"none"));ok.textContent=!c?"올리고 번호 받기":"기안 올리기";
-    tip.textContent=mode==="revise"?"'"+prev.doc_no+" · "+prev.title+"'의 개정 기안이에요. 승인되면 개정번호가 올라간 새 판이 등록되고, 이전 판은 그대로 남아요.":mode==="meta"?"'"+prev.doc_no+"'의 제목 · 볼 수 있는 사람 · 공방을 바꾸는 기안이에요. 파일은 그대로예요.":mode==="retire"?"'"+prev.doc_no+" · "+prev.title+"'를 폐기하는 기안이에요. 승인되면 폐기 표시가 붙고 계약에 쓸 수 없게 돼요. 파일은 남아요.":c?"표준 문서 · 규정 · 기타 문서는 결재를 거쳐야 등록돼요. 기안을 올리면 승인된 뒤에 문서 번호가 붙어요.":"계약서 · 세무 자료는 기록 문서라 결재 없이 바로 등록돼요."};
-  if(mode==="new")kind.onchange=()=>{keep.value=KEEP[kind.value];vis.value=kind.value==="standard"||kind.value==="policy"?"staff":ROLE.boss&&kind.value==="contract"?"boss":"mgmt";sync()};
+    tip.textContent=mode==="revise"?"'"+prev.doc_no+" · "+prev.title+"'의 개정 기안이에요. 승인되면 개정번호가 올라간 새 판이 등록되고, 이전 판은 그대로 남아요.":mode==="meta"?"'"+prev.doc_no+"'의 제목 · 볼 수 있는 사람 · 공방을 바꾸는 기안이에요. 파일은 그대로예요.":mode==="retire"?"'"+prev.doc_no+" · "+prev.title+"'를 폐기하는 기안이에요. 승인되면 폐기 표시가 붙고 계약에 쓸 수 없게 돼요. 파일은 남아요.":c?"표준 문서 · 규정 · 기타 문서는 결재를 거쳐야 등록돼요. 기안을 올리면 승인된 뒤에 문서 번호가 붙어요.":"계약 서명본 · 세무 자료는 기록 문서라 결재 없이 바로 등록돼요."};
+  if(mode==="new")kind.onchange=()=>{keep.value=KEEP[kind.value];vis.value=kind.value==="standard"||kind.value==="pact"||kind.value==="policy"?"staff":ROLE.boss&&kind.value==="contract"?"boss":"mgmt";sync()};
   ok.onclick=async()=>{if(busy)return;const many=[...file.files],fl=many[0],ctrl=mode!=="new"||CTRL(kind.value),reason=why.value.trim();
     if(mode!=="new"&&reason.length<2)return alert("변경 사유를 적어 주세요.");
     if((mode==="new"||mode==="revise")&&!fl)return alert("파일을 골라 주세요.");
@@ -172,7 +173,7 @@ function drawList(box){const t0=today(),latest={},openBy={};rows.forEach(r=>{if(
       el("td",{},[el("b",{textContent:r.title}),...(ctrl||latest[r.code]>1?[" ",el("span",{className:"chip"+(isOld?" old":""),textContent:isOld?r.rev+"판 · 지금은 "+latest[r.code]+"판":r.rev+"판 · "+(r.rev>1?"개정 "+(r.rev-1)+"회":"개정 없음")})]:[]),...(r.note?[el("br"),el("small",{textContent:r.note})]:[]),el("br"),el("small",{textContent:r.filename+(r.size?" · "+sz(r.size):"")})]),
       el("td",{},r.keep_until?[el("span",{className:"chip"+(locked?" lock":""),textContent:(locked?"보존 ":"")+r.keep_until+" 까지"})]:["-"]),el("td",{textContent:who(r.visibility,r.scope)}),
       el("td",{},[r.created_by_name||(r.created_by||"").split("@")[0],el("br"),el("small",{textContent:String(r.created_at).slice(0,10)})]),el("td",{className:"ac"},acts)])});
-  box.append(el("p",{className:"vhint",textContent:"문서에 번호를 붙여 모아 두는 곳이에요. 표준 문서 · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인)를 거쳐야 올리거나 바꿀 수 있고, 결재가 걸린 문서는 끝날 때까지 다른 변경이나 계약에 쓸 수 없어요. 계약서 · 세무 자료는 기록 문서라 바로 등록되고, 서명이 끝난 작업 배정서와 원천징수 자료는 자동으로 모여요. 보존 기한이 남은 문서는 누구도 지울 수 없어요. 공방이 정해진 문서는 그 공방 사람과 대표 · 경영지원에게만 보여요. 보기를 누르면 개정 이력(몇 판까지 왔고 판마다 왜 바뀌었는지)이 먼저 나오고 그 뒤에 문서가 이어져요. 이전 판은 지우지 않고 남겨 두니, 개정 이력에서 열거나 문서 번호로 찾아서 볼 수 있어요."+(ROLE.mgmt?"":" 올리기와 기안은 대표 · 경영지원만 할 수 있어요.")}),
+  box.append(el("p",{className:"vhint",textContent:"문서에 번호를 붙여 모아 두는 곳이에요. 표준 문서 · 계약서(약속서 · 특약 · 동의서) · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인)를 거쳐야 올리거나 바꿀 수 있고, 결재가 걸린 문서는 끝날 때까지 다른 변경이나 계약에 쓸 수 없어요. 계약 서명본 · 세무 자료는 기록 문서라 바로 등록되고, 서명이 끝난 작업 배정서와 원천징수 자료는 자동으로 모여요. 보존 기한이 남은 문서는 누구도 지울 수 없어요. 공방이 정해진 문서는 그 공방 사람과 대표 · 경영지원에게만 보여요. 보기를 누르면 개정 이력(몇 판까지 왔고 판마다 왜 바뀌었는지)이 먼저 나오고 그 뒤에 문서가 이어져요. 이전 판은 지우지 않고 남겨 두니, 개정 이력에서 열거나 문서 번호로 찾아서 볼 수 있어요."+(ROLE.mgmt?"":" 올리기와 기안은 대표 · 경영지원만 할 수 있어요.")}),
     el("div",{className:"vbar"},[...(ROLE.mgmt?[btn("＋ 문서 올리기 · 기안","",()=>form("new"))]:[]),kf,sq,el("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},[oc,"이전 판 · 폐기 문서도 보기"]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),el("div",{id:"vform"}),
     list.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["문서 번호","종류","제목","보존","볼 수 있는 사람","올린 사람",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},trs)])]):el("p",{className:"note",textContent:rows.length?"조건에 맞는 문서가 없어요.":"아직 보관한 문서가 없어요."}))}
 /* 결재선을 공정처럼: 기안 → 검토 → 승인 → 수신 확인 → 종결 */
