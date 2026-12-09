@@ -161,7 +161,7 @@ function pdfLibs(){const add=u=>new Promise((ok,no)=>{const s=el("script",{src:u
 async function ledgerPdf(list,scope){await pdfLibs();try{await document.fonts.ready}catch(_){}
   const W=1123,Hh=794,stage=el("div",{style:"position:fixed;left:-20000px;top:0;width:"+W+"px"}),pages=[];document.body.append(stage);
   const css="font-family:Pretendard,'Pretendard Variable','Noto Sans KR',sans-serif;color:#1b1a1f;background:#fff;box-sizing:border-box;width:"+W+"px;height:"+Hh+"px;padding:44px 52px 40px;position:relative;font-size:12.5px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere";
-  const cols=[["개정 일시",104],["문서 번호",132],["문서",210],["구분",70],["판",36],["개정 사유",0],["기안",62],["승인",92],["결재 번호",100]];
+  const cols=[["개정 일시",82],["문서 번호",120],["문서",180],["구분",64],["판",34],["개정 사유",0],["기안",52],["승인",88],["결재 번호",92]];
   const cell=(t,w,h)=>el(h?"th":"td",{textContent:t==null?"":String(t),style:"text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid "+(h?"#5b3fa6":"#dcd8e6")+";"+(h?"font-size:11px;color:#5b3fa6;font-weight:700;border-bottom-width:2px;white-space:nowrap;":"")+(w?"width:"+w+"px;":"")});
   const newPage=()=>{const pg=el("div",{style:css}),tb=el("tbody",{});
     pg.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"},[el("div",{style:"display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.14em;font-size:13px"},[el("img",{src:"../img/logo-mark-light.png",style:"height:30px"}),"RIF STUDIO"]),el("div",{style:"font-size:11px;color:#6b6874",textContent:"리후 스튜디오 · 698-32-01786"})]),
