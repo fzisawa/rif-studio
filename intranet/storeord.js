@@ -75,7 +75,7 @@ async function load(){
   if(isBoss===null){try{const {data}=await db.rpc("is_boss");isBoss=!!data}catch(_){isBoss=false}}
   if(!started){started=true;["sos","sor","sop"].forEach(i=>$(i).onchange=draw);$("soq").oninput=draw;$("sorf").onclick=load}
   $("soc").textContent="불러오는 중…";
-  const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at,deposit_requested_at").order("created_at",{ascending:false}).limit(500),
+  const [a,b]=await Promise.all([db.from("store_orders").select("id,no,name,email,discord,phone,zip,addr,memo,items,subtotal,ship,total,status,country,lang,ovs_markup,pay_method,pp_amount,paid_at,admin_memo,created_at,deposit,paid_amount,deposit_paid_at,deposit_requested_at").order("created_at",{ascending:false}).limit(500),
     db.from("store_payments").select("id,order_id,method,provider,status,amount,currency,krw_amount,ref,memo,created_by,created_at").order("created_at")]);
   try{const pp=await db.from("store_products").select("id,name,pack");PROMO=new Set();(pp.data||[]).filter(p=>p.pack&&p.pack.limit).forEach(p=>{PROMO.add(p.id);PROMO.add(p.name)})}catch(_){}
   const mq=await db.from("store_mail_queue").select("id,order_id,kind,created_at,sent_at,error").order("id");mails={};(mq.data||[]).forEach(m=>(mails[m.order_id]=mails[m.order_id]||[]).push(m));
@@ -154,7 +154,7 @@ function detail(o){
   tot.oninput=()=>{dep.value=Math.round((Number(tot.value)||0)*rate/100)*100};
   const rq=el("button",{type:"button",className:"mbtn p",textContent:"착수금 요청"});
   rq.onclick=async e=>{e.stopPropagation();const T=Math.round(Number(tot.value)||0),D=Math.round(Number(dep.value)||0);if(D<=0||D>T)return alert("착수금은 0보다 크고 합계 이하여야 해요.");
-    const r=await ask({title:"착수금 요청",o,kind:o.status==="new"?"deposit":null,okText:"착수금 요청",rows:[["주문",o.no+" · "+o.name],["최종 합계",won(T)],[promo?"선결제 (런칭 프로모션)":"착수금",won(D)+" ("+Math.round(D/T*100)+"%)"]],
+    const r=await ask({title:"착수금 요청",o,kind:o.status==="new"?"deposit":null,okText:"착수금 요청",rows:[["주문",o.no+" · "+o.name],["최종 합계",won(T)],[promo?"선결제 (런칭 프로모션)":"착수금",won(D)+" ("+Math.round(D/T*100)+"%)"],...(Number(o.ovs_markup)>0?[["가격 기준","해외 판매가 (+"+Number(o.ovs_markup)+"%) · 합계를 고칠 때에도 해외 판매가로 적어요"]]:[])],
       warn:o.status==="deposit"?"이미 착수금을 요청한 주문이에요. 금액만 고쳐지고 메일은 다시 가지 않아요.":promo&&D<T?"런칭 프로모션 상품은 전액(100%) 선결제가 원칙이에요. 지금 금액은 합계보다 적어요.":!promo&&D>=T?"일반 상품의 착수금은 50%가 원칙이에요. 지금은 전액을 요청하고 있어요.":""});
     if(!r)return;rq.disabled=true;
     const {error}=await db.rpc("store_request_deposit",{p_id:o.id,p_total:T,p_deposit:D,p_mail:r.mail});rq.disabled=false;if(error)return alert("요청하지 못했어요: "+error.message);try{window.RIFAPP&&RIFAPP.toast("착수금을 요청했어요 ✓")}catch(_){}load()};
@@ -236,7 +236,7 @@ function detail(o){
     return wrap};
   const box=el("div",{className:"sdg"},[
     el("div",{},[el("h4",{textContent:"주문자 · 배송"}),dl([["이름",o.name],["이메일",o.email],["디스코드",o.discord],["전화",o.phone],["우편번호",o.zip],["주소",o.addr],["요청 사항",o.memo]])]),
-    el("div",{},[el("h4",{textContent:"주문 정보"}),dl([["지역",fl+" "+rn+(o.country?" ("+o.country+")":"")],["화면 언어",{ko:"한국어",ja:"日本語",en:"English"}[o.lang]||""],["상품 금액",won(o.subtotal)],["배송비",o.ship?won(o.ship):"없음"],["합계",won(o.total)],["착수금",o.deposit?won(o.deposit)+(o.deposit_paid_at?" (확인 "+new Date(o.deposit_paid_at).toLocaleDateString("ko-KR")+")":""):""],["받은 금액",o.paid_amount?won(o.paid_amount):""],["지금 받을 금액",dueOf(o)?won(dueOf(o)):""],["관리 메모",o.admin_memo]])]),
+    el("div",{},[el("h4",{textContent:"주문 정보"}),dl([["지역",fl+" "+rn+(o.country?" ("+o.country+")":"")],["화면 언어",{ko:"한국어",ja:"日本語",en:"English"}[o.lang]||""],["가격 기준",Number(o.ovs_markup)>0?"해외 판매가 (국내 판매가 + "+Number(o.ovs_markup)+"%) · 아래 금액에 이미 들어 있어요":"국내 판매가"],["상품 금액",won(o.subtotal)],["배송비",o.ship?won(o.ship):"없음"],["합계",won(o.total)],["착수금",o.deposit?won(o.deposit)+(o.deposit_paid_at?" (확인 "+new Date(o.deposit_paid_at).toLocaleDateString("ko-KR")+")":""):""],["받은 금액",o.paid_amount?won(o.paid_amount):""],["지금 받을 금액",dueOf(o)?won(dueOf(o)):""],["관리 메모",o.admin_memo]])]),
     el("div",{},[el("h4",{textContent:"손님에게 간 메일"}),mailBox(o)]),
     ...(isBoss&&(o.items||[]).length?[partBox()]:[]),
     el("div",{},[el("h4",{textContent:"결제 기록"}),list,...(["new","deposit"].includes(o.status)&&(o.items||[]).length?[el("h4",{textContent:"착수금 요청 (맞춤 제작)",style:"margin-top:10px"}),depForm]:[]),...(["new","deposit","shipped"].includes(o.status)?[el("h4",{textContent:"입금 확인",style:"margin-top:10px"}),form]:[]),

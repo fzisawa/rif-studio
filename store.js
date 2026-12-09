@@ -83,17 +83,33 @@ const fxOf=()=>L==="ja"?Number(S.jpy_rate)||0:L==="en"?Number(S.usd_rate)||0:0;
 const cur=n=>{const r=fxOf(),v=Number(n||0);if(!r)return won(v);
   if(L==="ja"){const y=v/r;return "¥"+(y>=100?Math.round(y/10)*10:Math.round(y)).toLocaleString("ja-JP")}
   return "US$"+(Math.ceil(v/r*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})};
+/* 해외 판매가: 해외에서 들어온 주문에는 원화 판매가에 가산율(store_settings.ovs_markup, %)을 더해 100원 단위로 올린 금액을 써요.
+   접속 나라를 알면 한국이 아닌 곳, 모르면 화면 언어가 일본어 · 영어일 때 해외로 봐요. 서버(store_order · store_ovs · store_ovs_price)도
+   같은 규칙으로 다시 계산해서 화면 금액과 주문 금액이 같아요. 불러온 상품(P0)은 그대로 두고, 화면에 쓰는 상품(P)에만 해외 판매가를 넣어요.
+   주문이 접수된 뒤의 금액(합계 · 착수금 · 받을 금액)은 이미 해외 판매가라서 다시 올리지 않아요 */
+let P0=[],CC="",OVS=false;
+const ovsOf=cc=>cc?cc!=="KR":L!=="ko";
+const ovM=()=>Math.round((Number(S.ovs_markup)||0)*10);
+const ov=n=>{const m=ovM(),v=Number(n)||0;return OVS&&m>0&&v>0?Math.ceil(v*(1000+m)/100000)*100:n};
+const ovP=p=>{const o={...p,price:ov(p.price),sale_price:p.sale_price==null?p.sale_price:ov(p.sale_price),options:(p.options||[]).map(x=>x&&x.add?{...x,add:Object.fromEntries(Object.entries(x.add).map(([k,v])=>[k,ov(v)]))}:x)};
+  if(p.pack&&p.pack.cap)o.pack={...p.pack,cap:Object.fromEntries(Object.entries(p.pack.cap).map(([k,m])=>[k,Object.fromEntries(Object.entries(m||{}).map(([a,b])=>[a,ov(b)]))]))};return o};
+const setRegion=cc=>{CC=cc||"";OVS=ovsOf(CC);P=OVS&&ovM()>0?P0.map(ovP):P0};
+Object.assign(T.ko,{ovN:"해외에서 주문하시는 경우 해외 판매가가 적용됩니다. 표시된 금액은 해외 거래에 드는 비용을 반영한 해외 판매가입니다.",repriced:"주문 지역이 확인되어 금액을 다시 계산했습니다. 금액을 확인하신 뒤 다시 주문해 주십시오."});
+Object.assign(T.ja,{ovN:"海外からのご注文には海外販売価格が適用されます。表示金額は、海外取引にかかる費用を反映した海外販売価格です。",repriced:"ご注文地域が確認されたため、金額を再計算いたしました。金額をご確認のうえ、もう一度ご注文ください。"});
+Object.assign(T.en,{ovN:"Orders from outside Korea are charged at our international prices. The amounts shown are international prices, which reflect the costs of cross-border transactions.",repriced:"Your order region has been confirmed and the prices were recalculated. Please check the amounts and place the order again."});
 /* 합계처럼 실제로 청구되는 금액은 바꾼 금액 옆에 원화도 작게 함께 적어요 (el 의 자식 목록으로 돌려줘요) */
 const bothK=(n,sfx="")=>fxOf()?[cur(n)+sfx+" ",el("small",{style:"font-size:max(11px,.62em);font-weight:500;color:var(--mut);white-space:nowrap",textContent:"("+won(n)+")"})]:[won(n)+sfx];
 /* 엔 · 달러 금액이 보이는 화면 아래에 붙이는 환율 안내 */
-const fxNote=st=>{const r=fxOf();if(!r||!t.fxN)return [];const d=S.fx_at?new Date(S.fx_at):null,ds=d&&!isNaN(d)?d.toLocaleDateString(L==="ja"?"ja-JP":"en-US",{month:L==="ja"?"long":"short",day:"numeric"}):"";
-  return [el("p",{className:"note",style:st||"margin:10px 0 0;font-size:12px;line-height:1.6",textContent:t.fxN(L==="ja"?Math.round(r*100).toLocaleString("ja-JP"):Math.round(r).toLocaleString("en-US"),ds)})]};
+const fxNote=st=>{const r=fxOf(),fx=!!(r&&t.fxN),on=OVS&&ovM()>0&&t.ovN?t.ovN:"";if(!fx&&!on)return [];const d=S.fx_at?new Date(S.fx_at):null,ds=d&&!isNaN(d)?d.toLocaleDateString(L==="ja"?"ja-JP":"en-US",{month:L==="ja"?"long":"short",day:"numeric"}):"";
+  return [el("p",{className:"note",style:st||"margin:10px 0 0;font-size:12px;line-height:1.6",textContent:[on,fx?t.fxN(L==="ja"?Math.round(r*100).toLocaleString("ja-JP"):Math.round(r).toLocaleString("en-US"),ds):""].filter(Boolean).join(" ")})]};
 const nm=p=>(L==="ja"&&p.name_ja)||(L==="en"&&p.name_en)||p.name;
 /* 상품 소개글(일본어 · 영어 번역문) 안에 적힌 원화 금액 — 예: +50,000ウォン, +₩50,000 — 도 화면 통화로 바꿔 보여요 */
-const fxTxt=s=>{if(!s||!fxOf())return s;const n=x=>cur(Number(String(x).replace(/,/g,"")));
+const fxTxt=s=>{if(!s||!fxOf())return s;const n=x=>cur(ov(Number(String(x).replace(/,/g,""))));
   return L==="ja"?s.replace(/([0-9][0-9,]{2,})\s?ウォン/g,(_,a)=>n(a)):s.replace(/₩\s?([0-9][0-9,]{2,})|KRW\s?([0-9][0-9,]{2,})|([0-9][0-9,]{2,})\s?(?:KRW|won)\b/g,(_,a,b,c)=>n(a||b||c))};
-const dt=p=>(L==="ja"&&fxTxt(p.detail_ja))||(L==="en"&&fxTxt(p.detail_en))||p.detail||"";
-const sm=p=>(L==="ja"&&fxTxt(p.summary_ja))||(L==="en"&&fxTxt(p.summary_en))||p.summary||"";
+/* 한국어 소개글 안의 금액(예: +50,000원)도 해외 주문이면 해외 판매가로 */
+const koTxt=s=>s&&OVS&&ovM()>0?String(s).replace(/([0-9][0-9,]{3,})\s?원/g,(x,a)=>{const v=Number(a.replace(/,/g,""));return v>0?ov(v).toLocaleString("ko-KR")+"원":x}):s;
+const dt=p=>(L==="ja"&&fxTxt(p.detail_ja))||(L==="en"&&fxTxt(p.detail_en))||koTxt(p.detail)||"";
+const sm=p=>(L==="ja"&&fxTxt(p.summary_ja))||(L==="en"&&fxTxt(p.summary_en))||koTxt(p.summary)||"";
 /* 옵션: 값마다 추가 금액(add), 일본어 · 영어 표기(ja/en). 주문에는 한국어 값을 보내고 금액은 서버에서 다시 계산해요 */
 const oN=o=>(L!=="ko"&&o[L]&&o[L].name)||o.name,oV=(o,v)=>{const i=o.values.indexOf(v);return (L!=="ko"&&o[L]&&o[L].values&&o[L].values[i])||v};
 const oAdd=(p,sel)=>(p.options||[]).reduce((a,o)=>a+Math.max(0,Number((o.add||{})[(sel||{})[o.name]])||0),0);
@@ -314,7 +330,7 @@ function drawCart(){
 
 /* 주문서 */
 function drawCheck(){
-  const its=itemsOf();if(!its.length){open("cart");return}const m=money(its);
+  const its=itemsOf();if(!its.length){open("cart");return}const m=money(its),ovs0=OVS;
   const f=(id,lab,type,req,ac)=>el("label",{},[el("span",{textContent:lab}),el("input",{id,type:type||"text",required:!!req,autocomplete:ac||"off",maxLength:type==="email"?120:200})]);
   const form=el("form",{className:"sform"},[f("sname",t.name,"text",1,"name"),
     el("fieldset",{className:"sct"},[el("legend",{textContent:t.ct}),f("semail",t.em2,"email",0,"email"),f("sdisc",t.dc,"text",0,"off")]),
@@ -346,7 +362,7 @@ function drawCheck(){
   if(ME){[["sname",ME.name],["semail",ME.email],["sphone",ME.phone],["szip",ME.zip],["saddr",[ME.addr,ME.addr2].filter(Boolean).join(" ")]].forEach(([i,v])=>{if(q(i)&&v)q(i).value=v})}recalc();
   q("scgo").onclick=async()=>{const msg=q("scmsg");if(coupon){coupon="";q("scode").value="";q("scode").disabled=false;q("scgo").textContent=sx().cpGo;msg.hidden=true;cpShow(0);return}
     const code=q("scode").value.trim().toUpperCase();if(!code)return;q("scgo").disabled=true;
-    const {data,error}=await (PREV?db:fdb).rpc("store_coupon_check",{p_code:code,p_items:its.map(x=>({id:x.p.id,qty:x.c.qty,opts:x.c.opts}))});q("scgo").disabled=false;
+    const {data,error}=await (PREV?db:fdb).rpc("store_coupon_check",{p_code:code,p_items:{cc:CC,lang:L,items:its.map(x=>({id:x.p.id,qty:x.c.qty,opts:x.c.opts}))}});q("scgo").disabled=false;
     if(error){msg.className="note err";msg.textContent=cpErr(error.message);msg.hidden=false;cpShow(0);return}
     coupon=data.code;q("scode").value=data.code;q("scode").disabled=true;q("scgo").textContent=sx().cpX;msg.hidden=true;cpShow(data.discount)};
   q("scode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();q("scgo").click()}});
@@ -354,7 +370,10 @@ function drawCheck(){
     const pu=ptsNow();if(pu>0&&pu<(ME.point_min||0)){er.textContent=ax().ptMin(won(ME.point_min));er.hidden=false;return}
     if(!g("semail")&&!g("sdisc")){er.textContent=t.ctNeed;er.hidden=false;form.querySelector("#semail").focus();return}
     b.disabled=true;er.hidden=true;
-    const cc=await myCC().catch(()=>"");const {data,error}=await (PREV?db:fdb).rpc("store_order",{p:{cc,lang:L,name:g("sname"),email:g("semail"),phone:g("sphone"),zip:g("szip"),addr:g("saddr"),discord:g("sdisc"),memo:g("smemo"),items:its.map(x=>({id:x.p.id,qty:x.c.qty,opts:x.c.opts})),...(coupon?{coupon}:{}),...(pu>0?{points:pu}:{})}});
+    const cc=await myCC().catch(()=>"");
+    /* 주문서를 그린 뒤에 접속 나라가 확인되어 가격표가 달라졌으면, 바뀐 금액을 보여 드리고 다시 주문받아요 */
+    if(ovM()>0&&(ovsOf(cc||"")!==ovs0||OVS!==ovs0)){b.disabled=false;const was=OVS;setRegion(cc);if(was!==OVS)draw();open("check");say(t.repriced);return}
+    const {data,error}=await (PREV?db:fdb).rpc("store_order",{p:{cc,lang:L,name:g("sname"),email:g("semail"),phone:g("sphone"),zip:g("szip"),addr:g("saddr"),discord:g("sdisc"),memo:g("smemo"),items:its.map(x=>({id:x.p.id,qty:x.c.qty,opts:x.c.opts})),...(coupon?{coupon}:{}),...(pu>0?{points:pu}:{})}});
     b.disabled=false;
     if(error){const m2=String(error.message||""),k=Object.keys(t.e).find(k=>m2.includes(k));er.textContent=t.err+(/coupon/.test(m2)?cpErr(m2):/profile required/.test(m2)?ax().fillNote:/points|login required/.test(m2)?ax().ptErr:k?t.e[k]+(m2.includes(":")&&/stock|sale|option/.test(k)?" ("+m2.split(":").slice(1).join(":").trim()+")":""):m2);er.hidden=false;if(/stock|sale/.test(m2))load();return}
     if(DIRECT)DIRECT=null;else setCart([]);lookName=g("sname");if(ME)refreshMe();/* 주문 확인 메일은 서버(DB 트리거 → store-status-mail)가 자동으로 보내요 */open("done",data&&typeof data==="object"?{...data,promo:its.some(x=>!!(x.p.pack&&x.p.pack.limit))}:data,g("semail"))}}
@@ -593,16 +612,20 @@ fdb.auth.onAuthStateChange(ev=>{setTimeout(async()=>{if(ev==="PASSWORD_RECOVERY"
 cartBtn.onclick=()=>open("cart");lookBtn.onclick=()=>open("look");
 
 async function load(){
+  myCC();/* 접속 나라 확인을 미리 시작해 둬요 (해외 판매가 적용 여부를 정할 때 써요) */
   /* 예전에 직원 저장소로 로그인된 팬 계정이 남아 있으면 이 브라우저에서만 지워요 */
   try{const ss=(await db.auth.getSession()).data.session;if(ss&&!/@rif-studio\.com$/i.test(ss.user.email||""))await db.auth.signOut({scope:"local"})}catch(_){}
   /* 숨김(준비 중) 상품은 대표와 인트라넷에 가입한 사원에게만 미리보기로 보여요 */
   /* 비공개(draft) 상품 미리보기 · 테스트 주문은 대표 계정만 */const adm=await isAdmin().catch(()=>false);await refreshMe();let pq=db.from("store_products").select("*");if(!adm)pq=pq.neq("status","draft");
   const [a,b]=await Promise.all([pq.order("sort").order("created_at",{ascending:false}),db.from("store_settings").select("*").eq("id",1).maybeSingle()]);
-  P=(a.data||[]).filter(p=>adm||p.status!=="draft");S=(b&&b.data)||{};PREV=adm&&P.some(p=>p.status==="draft");
+  P0=(a.data||[]).filter(p=>adm||p.status!=="draft");S=(b&&b.data)||{};PREV=adm&&P0.some(p=>p.status==="draft");
+  /* 가격표(국내 · 해외) 정하기: 접속 나라를 1.5초까지 기다리고, 그 뒤에 알게 되면 다시 그려요 */
+  {let got=false;const c=ovM()>0?await Promise.race([myCC().then(x=>{got=true;return x}),new Promise(r=>setTimeout(()=>r(""),1500))]):"";setRegion(c);
+    if(!got)myCC().then(x=>{const was=OVS;setRegion(x);if(was!==OVS&&ovM()>0){draw();cartBadge();if(!sheet.hidden)close()}})}
   /* 패키지에 적힌 담당들의 채널 작품 (최신 순) */
   const pages=[...new Set(P.filter(isPack).flatMap(p=>p.pack.parts.flatMap(pt=>(pt.who||[]).map(w=>w.page))).filter(Boolean))];IT={};
   if(pages.length)try{const {data}=await db.from("items").select("page,kind,url,caption,section,created_at").in("page",pages).order("created_at",{ascending:false});(data||[]).forEach(i=>(IT[i.page]=IT[i.page]||[]).push(i))}catch(_){}
   draw();cartBadge();
   const id=new URLSearchParams(location.search).get("p"),p=id&&P.find(x=>x.id===id);if(p&&sheet.hidden)open("detail",p)}
-document.addEventListener("rif:lang",()=>{L=lng();t=T[L];labels();draw();if(!sheet.hidden)close()});
+document.addEventListener("rif:lang",()=>{L=lng();t=T[L];setRegion(CC);labels();draw();if(!sheet.hidden)close()});
 labels();load().then(ppReturn).then(cancelLink)})();
