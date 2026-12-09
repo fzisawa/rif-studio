@@ -10,7 +10,7 @@ const nameOf=e=>(staff.find(s=>s.email.toLowerCase()===String(e).toLowerCase())|
 let mySig={html:"",text:""};
 async function render(){
   const {data}=await db.auth.getSession(),s=data.session;
-  $("login").hidden=!!s;$("sg").hidden=!!s;$("app").hidden=!s;
+  $("login").hidden=!!s;$("sg").hidden=!!s;$("app").hidden=!s;document.documentElement.classList.remove("authwait");
   if(!s){me="";stopLive();RIFMAIL.reset();try{window.RIFERP&&RIFERP.reset()}catch(_){}return}
   me=(s.user.email||"").toLowerCase();uid=s.user.id;ceo=me===CEO;$("who").textContent=s.user.email;
   const {data:st}=await db.from("mail_staff").select("email,name,send_as,aliases,signature,signature_html").maybeSingle();
