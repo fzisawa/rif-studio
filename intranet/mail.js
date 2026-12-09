@@ -200,8 +200,9 @@ function cleanHtml(h){try{const d=new DOMParser().parseFromString(String(h),"tex
 function mailFrame(html,text,minH){
   const f=document.createElement("iframe");f.setAttribute("sandbox","allow-same-origin allow-popups allow-popups-to-escape-sandbox");f.className="mfrm2";
   const inner=html?cleanHtml(html):'<div style="white-space:pre-wrap">'+escH(text)+"</div>";
-  f.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https: data: cid:; style-src \'unsafe-inline\'"><base target="_blank"><body style="font:14px/1.65 -apple-system,Pretendard,\'Noto Sans KR\',sans-serif;margin:14px 18px;color:#2a2620;word-break:break-word">'+inner;
-  f.onload=()=>{const fit=()=>{try{f.style.height=Math.max(minH||260,f.contentDocument.documentElement.scrollHeight+4)+"px"}catch(_){}};fit();try{new ResizeObserver(fit).observe(f.contentDocument.documentElement)}catch(_){}};
+  f.srcdoc='<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https: data: cid:; style-src \'unsafe-inline\'"><base target="_blank"><style>html{overflow-y:hidden}</style><body style="font:14px/1.65 -apple-system,Pretendard,\'Noto Sans KR\',sans-serif;margin:14px 18px;color:#2a2620;word-break:break-word">'+inner;
+  /* 본문 높이에 틀을 맞춰요. 높이를 화면 크기(100% · 100vh)에 맞추는 메일은 틀을 키울수록 본문도 따라 커져서 끝없이 길어지므로, 같은 폭으로 세 번 연달아 커지면 거기서 멈춰요 */
+  f.onload=()=>{let pd=0,rep=0;const fit=()=>{try{const cur=Math.round(parseFloat(f.style.height)||0),h=Math.max(minH||260,Math.ceil(f.contentDocument.documentElement.scrollHeight));if(h===cur)return;const dl=h-cur;if(cur&&dl>0&&dl===pd){if(++rep>=3)return}else rep=0;pd=dl;f.style.height=h+"px"}catch(_){}};fit();try{new ResizeObserver(fit).observe(f.contentDocument.documentElement)}catch(_){}};
   return f}
 
 /* ───────── 열기 ───────── */
