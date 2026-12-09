@@ -31,6 +31,9 @@ const css=`#pv .vbar{position:static;transform:none;z-index:auto;max-width:none;
 #pv .steps{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 10px}#pv .steps span{font-size:12px;padding:3px 10px;border:1px solid var(--ln2);color:var(--mut);position:relative}
 #pv .steps span.done{border-color:#2f855a;color:#2f855a}#pv .steps span.now{border-color:#b7791f;color:#b7791f;font-weight:600}#pv .steps span.bad{border-color:#c53030;color:#c53030;font-weight:600}
 #pv .dc .lockmsg{font-size:13px;color:#b7791f;margin:0 0 8px}
+#pv .mtw{overflow:visible}#pv .mt td{white-space:normal;max-width:none;overflow:visible;text-overflow:clip;word-break:keep-all;overflow-wrap:anywhere;padding:10px}#pv .mt th{padding:10px;position:static}#pv .mt td.ac{white-space:normal}
+#pv .lg td{vertical-align:top;line-height:1.55}#pv .lg td small{display:block;color:var(--mut);font-size:12px}#pv .lg tr.r{cursor:pointer}#pv .lg .nw{white-space:nowrap}
+@media(max-width:760px){#pv .lg thead{display:none}#pv .lg,#pv .lg tbody,#pv .lg tr,#pv .lg td{display:block;width:auto}#pv .lg tr{border:1px solid var(--ln);padding:10px 12px;margin:0 0 10px}#pv .lg td{border:0;padding:2px 0}#pv .lg td[data-l]:before{content:attr(data-l) ' ';color:var(--mut);font-size:12px;font-weight:600}}
 #pv .stamp{display:flex;width:fit-content;max-width:100%;margin:0 0 10px;border:1px solid var(--ln2)}#pv .stamp div{width:108px;text-align:center}#pv .stamp div+div{border-left:1px solid var(--ln2)}#pv .stamp b{display:block;font-size:12px;padding:3px 0;border-bottom:1px solid var(--ln2);background:rgba(128,128,128,.1)}#pv .stamp i{display:flex;height:66px;align-items:center;justify-content:center;background:#fff}#pv .stamp img{max-height:58px;max-width:96px}#pv .stamp small{display:block;font-size:11px;padding:3px 2px;color:var(--mut);border-top:1px solid var(--ln2);min-height:22px}
 #pv .sgp{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}#pv .sgc{display:flex;flex-direction:column;gap:8px;font-size:13px}#pv .sgc i{display:flex;align-items:center;justify-content:center;height:92px;background:#fff;border:1px solid var(--ln2);font-style:normal;color:#666}#pv .sgc i img{max-height:82px;max-width:90%}#pv .pad{width:100%;max-width:360px;height:auto;border:1px dashed var(--ln2);background:#fff;touch-action:none;cursor:crosshair}
 #pv .dcw{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:14px;align-items:start}#pv .dcl{display:flex;flex-direction:column;gap:6px;position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto}
@@ -148,16 +151,49 @@ function drawList(box){const t0=today(),latest={},openBy={};rows.forEach(r=>{if(
    결재 제도가 생기기 전에 바로 올린 문서는 "최초 등록"으로 함께 보여 줘요. 따로 적는 장부가 아니라 결재 기록에서 만들어져서 빠지거나 고쳐질 수 없어요. */
 function ledgerRows(){const out=[];
   chg.filter(c=>c.status==="approved"||c.status==="closed").forEach(c=>{const p=c.payload||{},o=p.old||{},d=rows.find(r=>r.id===c.result_doc_id)||rows.find(r=>r.id===c.doc_id);
-    out.push({at:c.apr_at||c.req_at,code:c.code||(d&&d.code)||"",doc_no:c.result_doc_no||o.doc_no||(d&&d.doc_no)||"",title:c.action==="retire"?(o.title||c.title):c.title,act:ACT[c.action]||c.action,rev:c.action==="new"?1:c.action==="revise"?(c.base_rev||0)+1:(c.base_rev||o.rev||""),reason:c.reason||(c.action==="new"?"새 문서 등록":""),req:nm(c.req_name,c.req_email),apr:nm(c.apr_name,c.apr_email)+(c.self_approved?" (전결)":""),no:c.no,st:c.status==="closed"?"종결":"수신 확인 중"})});
-  rows.filter(r=>CTRL(r.kind)&&!r.change_id).forEach(r=>out.push({at:r.created_at,code:r.code,doc_no:r.doc_no,title:r.title,act:"최초 등록",rev:r.rev,reason:"결재 제도 도입 전에 등록한 문서",req:r.created_by_name||(r.created_by||"").split("@")[0],apr:"",no:"",st:""}));
+    out.push({doc_id:d&&d.id,at:c.apr_at||c.req_at,code:c.code||(d&&d.code)||"",doc_no:c.result_doc_no||o.doc_no||(d&&d.doc_no)||"",title:c.action==="retire"?(o.title||c.title):c.title,act:ACT[c.action]||c.action,rev:c.action==="new"?1:c.action==="revise"?(c.base_rev||0)+1:(c.base_rev||o.rev||""),reason:c.reason||(c.action==="new"?"새 문서 등록":""),req:nm(c.req_name,c.req_email),apr:nm(c.apr_name,c.apr_email)+(c.self_approved?" (전결)":""),no:c.no,st:c.status==="closed"?"종결":"수신 확인 중"})});
+  rows.filter(r=>CTRL(r.kind)&&!r.change_id).forEach(r=>out.push({doc_id:r.id,at:r.created_at,code:r.code,doc_no:r.doc_no,title:r.title,act:"최초 등록",rev:r.rev,reason:"결재 제도 도입 전에 등록한 문서",req:r.created_by_name||(r.created_by||"").split("@")[0],apr:"",no:"",st:""}));
   return out.sort((a,b)=>String(b.at).localeCompare(String(a.at)))}
+/* 대장을 문서(PDF)로 만들어요. A4 가로 쪽에 줄을 채워 넣고, 넘치면 다음 쪽으로 넘겨요. 글자는 화면과 같은 글꼴로 그려서 PDF에 담아요 */
+let libP=null;
+function pdfLibs(){const add=u=>new Promise((ok,no)=>{const s=el("script",{src:u});s.onload=ok;s.onerror=()=>no(new Error("load"));document.head.append(s)});
+  return libP||(libP=Promise.all([window.html2canvas?0:add("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"),window.jspdf?0:add("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js")]).catch(e=>{libP=null;throw e}))}
+async function ledgerPdf(list,scope){await pdfLibs();try{await document.fonts.ready}catch(_){}
+  const W=1123,Hh=794,stage=el("div",{style:"position:fixed;left:-20000px;top:0;width:"+W+"px"}),pages=[];document.body.append(stage);
+  const css="font-family:Pretendard,'Pretendard Variable','Noto Sans KR',sans-serif;color:#1b1a1f;background:#fff;box-sizing:border-box;width:"+W+"px;height:"+Hh+"px;padding:44px 52px 40px;position:relative;font-size:12.5px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere";
+  const cols=[["개정 일시",104],["문서 번호",132],["문서",210],["구분",70],["판",36],["개정 사유",0],["기안",62],["승인",92],["결재 번호",100]];
+  const cell=(t,w,h)=>el(h?"th":"td",{textContent:t==null?"":String(t),style:"text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid "+(h?"#5b3fa6":"#dcd8e6")+";"+(h?"font-size:11px;color:#5b3fa6;font-weight:700;border-bottom-width:2px;white-space:nowrap;":"")+(w?"width:"+w+"px;":"")});
+  const newPage=()=>{const pg=el("div",{style:css}),tb=el("tbody",{});
+    pg.append(el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"},[el("div",{style:"display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.14em;font-size:13px"},[el("img",{src:"../img/logo-mark-light.png",style:"height:30px"}),"RIF STUDIO"]),el("div",{style:"font-size:11px;color:#6b6874",textContent:"리후 스튜디오 · 698-32-01786"})]),
+      el("div",{style:"font-size:21px;font-weight:800;color:#5b3fa6;margin-bottom:4px",textContent:"문서 개정 대장"}),
+      el("div",{style:"font-size:11.5px;color:#55525e;margin-bottom:12px",textContent:"범위: "+scope+" · "+list.length+"건 · 출력 "+dt(new Date().toISOString())+" · 출력한 사람 "+((window.RIFAPP&&RIFAPP.myName)||ME)}),
+      el("table",{style:"width:100%;border-collapse:collapse;table-layout:fixed"},[el("thead",{},[el("tr",{},cols.map(([n,w])=>cell(n,w,true)))]),tb]),
+      el("div",{className:"ft",style:"position:absolute;left:52px;right:52px;bottom:18px;display:flex;justify-content:space-between;font-size:10px;color:#8a8794"},[el("span",{textContent:"이 대장은 인트라넷의 결재 기록에서 자동으로 만들어졌으며, 따로 고쳐 쓸 수 없습니다."}),el("span",{className:"pn"})]));
+    stage.append(pg);pages.push(pg);return tb};
+  let tb=newPage();const limit=Hh-58;
+  for(const x of list){const tr=el("tr",{},[cell(dt(x.at)),cell(x.doc_no),cell(x.title),cell(x.act),cell(x.rev===""?"":x.rev+"판"),cell(x.reason),cell(x.req),cell(x.apr),cell(x.no+(x.st?" · "+x.st:""))]);tb.append(tr);
+    if(tr.getBoundingClientRect().bottom-tb.closest("div").getBoundingClientRect().top>limit&&tb.children.length>1){tr.remove();tb=newPage();tb.append(tr)}}
+  pages.forEach((pg,i)=>{pg.querySelector(".pn").textContent=(i+1)+" / "+pages.length});
+  const pdf=new window.jspdf.jsPDF({orientation:"landscape",unit:"pt",format:"a4",compress:true}),pw=pdf.internal.pageSize.getWidth(),ph=pdf.internal.pageSize.getHeight();
+  try{for(let i=0;i<pages.length;i++){const cv=await window.html2canvas(pages[i],{scale:2,backgroundColor:"#fff",useCORS:true,logging:false});if(i)pdf.addPage();pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,pw,ph)}}finally{stage.remove()}
+  return pdf.output("blob")}
 function drawLedger(box){const all=ledgerRows(),docs={};all.forEach(x=>{if(x.code&&!docs[x.code])docs[x.code]=x.title});
   if(lc&&!docs[lc])lc="";const f=sel([["","전체 문서"],...Object.entries(docs).sort((a,b)=>a[1].localeCompare(b[1]))],lc);f.onchange=()=>{lc=f.value;draw()};
-  const list=all.filter(x=>!lc||x.code===lc),H=["개정 일시","문서 번호","문서","구분","판","개정 사유","기안","승인","결재 번호"];
+  const list=all.filter(x=>!lc||x.code===lc),H=["개정 일시","문서 번호","문서","구분","판","개정 사유","기안","승인","결재 번호"],scope=lc?docs[lc]:"전체 문서";
   const csv=()=>{const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"',lines=[H.map(q).join(",")].concat(list.map(x=>[dt(x.at),x.doc_no,x.title,x.act,x.rev,x.reason,x.req,x.apr,x.no].map(q).join(",")));save(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv"}),"RIF_STUDIO_문서_개정대장_"+today()+".csv")};
-  box.append(el("p",{className:"vhint",textContent:"문서 개정 대장이에요. 결재가 승인되면 저절로 한 줄이 쌓여서, 언제 어떤 문서가 왜 바뀌었는지 확인할 수 있어요. 결재 기록에서 만들어지기 때문에 따로 적거나 고칠 수 없어요."}),
-    el("div",{className:"vbar"},[f,...(list.length?[btn("대장 내려받기 (CSV)","small ghost",csv)]:[]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),
-    list.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},H.map(t=>el("th",{textContent:t})))]),el("tbody",{},list.map(x=>el("tr",{},[el("td",{className:"ac",textContent:dt(x.at)}),el("td",{},[el("span",{className:"vno",textContent:x.doc_no})]),el("td",{textContent:x.title}),el("td",{},[el("span",{className:"chip"+(x.act==="폐기"?" bad":x.act==="최초 등록"?" old":""),textContent:x.act})]),el("td",{textContent:x.rev===""?"":x.rev+"판"}),el("td",{textContent:x.reason,style:"min-width:220px;line-height:1.55"}),el("td",{className:"ac",textContent:x.req}),el("td",{className:"ac",textContent:x.apr}),el("td",{},[el("span",{className:"vno",textContent:x.no}),...(x.st?[el("br"),el("small",{textContent:x.st})]:[])])])))])]):el("p",{className:"note",textContent:"아직 대장에 올라온 기록이 없어요."}))}
+  const pb=btn("개정 대장 PDF 보기","small",async()=>{if(pb.disabled)return;pb.disabled=true;const o=pb.textContent;pb.textContent="PDF 만드는 중…";try{const b=await ledgerPdf(list,scope);view(b,"문서 개정 대장 · "+scope,"RIF_STUDIO_문서_개정대장_"+today()+".pdf")}catch(e){alert("PDF를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.")}pb.disabled=false;pb.textContent=o});
+  /* 줄을 누르면 그 판의 문서를 옆에 열어요 */
+  const open=async x=>{const d=x.doc_id&&rows.find(r=>r.id===x.doc_id);if(!d)return alert("이 문서는 지금 열 수 없어요. (폐기됐거나 볼 권한이 없는 문서예요)");const {data,error}=await db.storage.from(d.bucket).download(d.path);if(error||!data)return alert("파일을 열지 못했어요.");view(data,d.doc_no+" · "+d.title,d.doc_no+"_"+d.filename)};
+  const td=(l,kids,c)=>{const e=el("td",{className:c||""},kids);e.dataset.l=l;return e};
+  box.append(el("p",{className:"vhint",textContent:"문서 개정 대장이에요. 결재가 승인되면 저절로 한 줄이 쌓여서, 언제 어떤 문서가 왜 바뀌었는지 확인할 수 있어요. 결재 기록에서 만들어지기 때문에 따로 적거나 고칠 수 없어요. 줄을 누르면 그 판의 문서가 열리고, \"개정 대장 PDF 보기\"를 누르면 대장이 문서로 나와요."}),
+    el("div",{className:"vbar"},[f,...(list.length?[pb,btn("엑셀용 (CSV)","small ghost",csv)]:[]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),
+    list.length?el("div",{className:"mtw"},[el("table",{className:"mt lg"},[el("thead",{},[el("tr",{},["개정 일시","문서","구분","개정 사유","기안 · 승인","결재"].map(t=>el("th",{textContent:t})))]),el("tbody",{},list.map(x=>{const tr=el("tr",{className:"r",title:"누르면 이 판의 문서가 열려요"},[
+        td("",[dt(x.at).slice(0,10),el("small",{textContent:dt(x.at).slice(11)})],"nw"),
+        td("",[el("b",{textContent:x.title}),el("small",{className:"vno",textContent:x.doc_no})]),
+        td("",[el("span",{className:"chip"+(x.act==="폐기"?" bad":x.act==="최초 등록"?" old":""),textContent:x.act}),el("small",{textContent:x.rev===""?"":x.rev+"판"})],"nw"),
+        td("사유",[x.reason]),
+        td("기안",[x.req,...(x.apr?[el("small",{textContent:"승인 "+x.apr})]:[])]),
+        td("결재",x.no?[el("span",{className:"vno",textContent:x.no}),el("small",{textContent:x.st})]:[""],"nw")]);tr.onclick=()=>open(x);return tr}))])]):el("p",{className:"note",textContent:"아직 대장에 올라온 기록이 없어요."}))}
 /* 결재선을 공정처럼: 기안 → 검토 → 승인 → 수신 확인 → 종결 */
 /* 결재란: 기안 · 검토 · 승인 칸에 그때 찍은 서명(대표는 회사 도장)을 보여 줘요. 그림은 결재함을 보는 대표 · 경영지원만 받아 와요 */
 function stamp(c){const ss=sig.filter(x=>x.change_id===c.id),cell=(t,role,who,at)=>{const s=ss.find(x=>x.role===role);return el("div",{},[el("b",{textContent:t}),el("i",{},s?[el("img",{src:s.img,alt:s.kind==="seal"?"회사 도장":"서명"})]:[]),el("small",{textContent:(who||"")+(s&&at?" · "+dt(at).slice(5,10):"")})])};
