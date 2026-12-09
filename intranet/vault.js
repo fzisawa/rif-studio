@@ -16,7 +16,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const dt=s=>{if(!s)return "";const d=new Date(s);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 const nm=(n,e)=>n||(e||"").split("@")[0];
 const who=(v,sc)=>(VIS[v]||v)+(sc?(v==="staff"?" 중 "+sc+"만":" · "+sc):"");
-let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false,selId=null,shown=null;
+let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false,selId=null,shown=null,sig=[],mySig=[],sp=false;
 const css=`#pv .vbar{position:static;transform:none;z-index:auto;max-width:none;padding:0;border:0;border-radius:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 14px}#pv .vbar .sp{flex:1}
 #pv .vhint{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.6;padding:10px 14px;border:1px dashed var(--ln2)}
 #pv .vno{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap;font-weight:600}
@@ -31,6 +31,8 @@ const css=`#pv .vbar{position:static;transform:none;z-index:auto;max-width:none;
 #pv .steps{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 10px}#pv .steps span{font-size:12px;padding:3px 10px;border:1px solid var(--ln2);color:var(--mut);position:relative}
 #pv .steps span.done{border-color:#2f855a;color:#2f855a}#pv .steps span.now{border-color:#b7791f;color:#b7791f;font-weight:600}#pv .steps span.bad{border-color:#c53030;color:#c53030;font-weight:600}
 #pv .dc .lockmsg{font-size:13px;color:#b7791f;margin:0 0 8px}
+#pv .stamp{display:flex;width:fit-content;max-width:100%;margin:0 0 10px;border:1px solid var(--ln2)}#pv .stamp div{width:108px;text-align:center}#pv .stamp div+div{border-left:1px solid var(--ln2)}#pv .stamp b{display:block;font-size:12px;padding:3px 0;border-bottom:1px solid var(--ln2);background:rgba(128,128,128,.1)}#pv .stamp i{display:flex;height:66px;align-items:center;justify-content:center;background:#fff}#pv .stamp img{max-height:58px;max-width:96px}#pv .stamp small{display:block;font-size:11px;padding:3px 2px;color:var(--mut);border-top:1px solid var(--ln2);min-height:22px}
+#pv .sgp{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));align-items:start}#pv .sgc{display:flex;flex-direction:column;gap:8px;font-size:13px}#pv .sgc i{display:flex;align-items:center;justify-content:center;height:92px;background:#fff;border:1px solid var(--ln2);font-style:normal;color:#666}#pv .sgc i img{max-height:82px;max-width:90%}#pv .pad{width:100%;max-width:360px;height:auto;border:1px dashed var(--ln2);background:#fff;touch-action:none;cursor:crosshair}
 #pv .dcw{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:14px;align-items:start}#pv .dcl{display:flex;flex-direction:column;gap:6px;position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto}
 #pv .dci{text-align:left;background:none;border:1px solid var(--ln);padding:10px 12px;font:inherit;color:inherit;cursor:pointer;display:grid;gap:5px;border-radius:0}#pv .dci .tp{display:flex;justify-content:space-between;align-items:center;gap:6px}#pv .dci b{font-size:14px;font-weight:600;line-height:1.4}#pv .dci small{color:var(--mut);font-size:12px}
 #pv .dci.on{border-color:currentColor;box-shadow:inset 4px 0 0 currentColor}#pv .dcd .dc{margin:0}
@@ -82,9 +84,9 @@ async function draft({action,doc_id,blob,filename,kind,title,note,visibility,sco
 async function load(){const box=$("pv");if(!box)return;
   if(!$("vcss"))document.head.append(el("style",{id:"vcss",textContent:css}));
   if(!ROLE){const {data}=await db.rpc("my_roles");ROLE=data||{owner:false,boss:false,mgmt:false};const u=await sess();ME=u&&u.email?u.email.toLowerCase():""}
-  const [a,b,c]=await Promise.all([db.from("doc_vault").select("*").order("created_at",{ascending:false}).limit(1000),db.from("doc_changes").select("*").order("req_at",{ascending:false}).limit(400),db.from("doc_receipts").select("*").order("created_at",{ascending:false}).limit(3000)]);
+  const [a,b,c,d,e]=await Promise.all([db.from("doc_vault").select("*").order("created_at",{ascending:false}).limit(1000),db.from("doc_changes").select("*").order("req_at",{ascending:false}).limit(400),db.from("doc_receipts").select("*").order("created_at",{ascending:false}).limit(3000),db.from("doc_change_signs").select("*").order("at",{ascending:false}).limit(90),db.from("doc_signs").select("kind,img")]);
   if(a.error)return box.replaceChildren(el("p",{className:"note err",textContent:"문서를 불러오지 못했어요: "+a.error.message}));
-  rows=a.data||[];chg=b.data||[];rcp=c.data||[];badge();draw()}
+  rows=a.data||[];chg=b.data||[];rcp=c.data||[];sig=d.data||[];mySig=e.data||[];badge();draw()}
 const mine=c=>c.req_email===ME;
 /* 내가 지금 처리해야 하는 결재 */
 const todoOf=c=>(c.status==="review"&&c.rev_email===ME)||(c.status==="pending"&&ROLE.boss&&(!mine(c)||ROLE.owner));
@@ -142,6 +144,24 @@ function drawList(box){const t0=today(),latest={},openBy={};rows.forEach(r=>{if(
     el("div",{className:"vbar"},[...(ROLE.mgmt?[btn("＋ 문서 올리기 · 기안","",()=>form("new"))]:[]),kf,sq,el("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},[oc,"이전 판 · 폐기 문서도 보기"]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),el("div",{id:"vform"}),
     list.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["문서 번호","종류","제목","보존","볼 수 있는 사람","올린 사람",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},trs)])]):el("p",{className:"note",textContent:rows.length?"조건에 맞는 문서가 없어요.":"아직 보관한 문서가 없어요."}))}
 /* 결재선을 공정처럼: 기안 → 검토 → 승인 → 수신 확인 → 종결 */
+/* 결재란: 기안 · 검토 · 승인 칸에 그때 찍은 서명(대표는 회사 도장)을 보여 줘요. 그림은 결재함을 보는 대표 · 경영지원만 받아 와요 */
+function stamp(c){const ss=sig.filter(x=>x.change_id===c.id),cell=(t,role,who,at)=>{const s=ss.find(x=>x.role===role);return el("div",{},[el("b",{textContent:t}),el("i",{},s?[el("img",{src:s.img,alt:s.kind==="seal"?"회사 도장":"서명"})]:[]),el("small",{textContent:(who||"")+(s&&at?" · "+dt(at).slice(5,10):"")})])};
+  const out=[cell("기안","req",nm(c.req_name,c.req_email),c.req_at)];if(c.rev_email)out.push(cell("검토","rev",nm(c.rev_name,c.rev_email),c.rev_at));
+  out.push(cell("승인","apr",c.apr_email&&c.status!=="rejected"?nm(c.apr_name,c.apr_email):"",c.apr_at));return el("div",{className:"stamp"},out)}
+/* 내 서명 · 회사 도장 등록. 서명은 칸에 직접 그리고, 회사 도장은 대표만 그림 파일로 올려요 */
+function signPanel(){const w=el("div",{className:"vf sgp"}),cur=k=>mySig.find(x=>x.kind===k);
+  const mk=(k,title,body)=>{const s=cur(k);return el("div",{className:"sgc"},[el("b",{textContent:title}),el("i",{},s?[el("img",{src:s.img,alt:title})]:["등록된 것이 없어요"]),...body,...(s?[el("div",{},[btn("삭제","small ghost",async()=>{if(!confirm(title+" 등록을 지울까요? 지난 결재에 찍힌 것은 그대로 남아요."))return;if(await act("doc_sign_del",{p_kind:k},"지웠어요"))load()})])]:[])])};
+  const cv=el("canvas",{width:360,height:150,className:"pad"}),cx=cv.getContext("2d");let down=false,drawn=false;cx.lineWidth=3;cx.lineCap="round";cx.lineJoin="round";cx.strokeStyle="#111";
+  const pos=e=>{const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+  cv.onpointerdown=e=>{down=true;drawn=true;try{cv.setPointerCapture(e.pointerId)}catch(_){}const [x,y]=pos(e);cx.beginPath();cx.moveTo(x,y);e.preventDefault()};
+  cv.onpointermove=e=>{if(!down)return;const [x,y]=pos(e);cx.lineTo(x,y);cx.stroke()};cv.onpointerup=cv.onpointercancel=()=>{down=false};
+  const parts=[mk("sign","내 서명",[el("small",{textContent:"아래 칸에 마우스나 손가락으로 서명을 그린 뒤 저장해 주세요."}),cv,el("div",{},[btn("서명 저장","small",async()=>{if(!drawn)return alert("칸 안에 서명을 그려 주세요.");if(await act("doc_sign_set",{p_kind:"sign",p_img:cv.toDataURL("image/png")},"서명을 저장했어요"))load()})," ",btn("다시 그리기","small ghost",()=>{cx.clearRect(0,0,cv.width,cv.height);drawn=false})])])];
+  if(ROLE.boss){const fi=el("input",{type:"file",accept:"image/png,image/jpeg,image/webp"});
+    fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{const bm=await createImageBitmap(f),sc=Math.min(1,300/Math.max(bm.width,bm.height)),c2=el("canvas",{width:Math.max(1,Math.round(bm.width*sc)),height:Math.max(1,Math.round(bm.height*sc))}),x2=c2.getContext("2d");x2.drawImage(bm,0,0,c2.width,c2.height);
+        const im=x2.getImageData(0,0,c2.width,c2.height),a=im.data;for(let i=0;i<a.length;i+=4)if(a[i]>232&&a[i+1]>232&&a[i+2]>232)a[i+3]=0;x2.putImageData(im,0,0);
+        if(await act("doc_sign_set",{p_kind:"seal",p_img:c2.toDataURL("image/png")},"회사 도장을 등록했어요"))load()}catch(_){alert("그림을 읽지 못했어요.")}fi.value=""};
+    parts.push(mk("seal","회사 도장",[el("small",{textContent:"도장 그림 파일(PNG · JPG)을 고르면 바로 등록돼요. 흰 바탕은 투명하게 바뀌어요. 도장을 등록하면 대표의 기안과 승인에는 서명 대신 회사 도장이 찍혀요. 도장 그림은 결재함을 볼 수 있는 대표와 경영지원에게만 보여요."}),fi]))}
+  w.append(...parts);return w}
 function steps(c,rs){const s=c.status,dead=s==="rejected"||s==="withdrawn",out=[],add=(t,k)=>out.push(el("span",{className:k,textContent:t}));
   add("기안 "+nm(c.req_name,c.req_email),"done");
   if(c.rev_email)add("검토 "+nm(c.rev_name,c.rev_email),c.rev_at?(s==="rejected"&&!c.apr_at?"bad":"done"):s==="review"?"now":"");
@@ -175,10 +195,10 @@ function card(c){const p=c.payload||{},o=p.old||null,rs=rcp.filter(r=>r.change_i
   if(c.status==="review"&&c.rev_email!==ME)msg.push("검토자("+nm(c.rev_name,c.rev_email)+")의 검토가 끝나야 승인으로 넘어가요.");
   if(c.status==="pending"&&ROLE.boss){const self=mine(c);
     if(self&&!ROLE.owner)msg.push("기안한 사람은 승인할 수 없어요. 다른 승인권자가 승인해야 해요.");
-    else{if(hasFile&&!seen)msg.push("파일을 열어 지문이 맞는지 확인한 뒤에 승인할 수 있어요.");if(self)msg.push("본인이 기안한 건이라 전결이에요. 승인할 때 결재 번호를 직접 입력해야 해요.");
-      const b=btn(self?"전결 승인":"승인","small",async()=>{let cf2="";if(self){cf2=prompt("본인이 기안한 건을 전결로 승인해요. 기록에 전결로 남아요.\n확인을 위해 결재 번호 "+c.no+" 를 그대로 입력해 주세요.");if(cf2==null)return;if(cf2.trim()!==c.no)return alert("결재 번호가 달라요.")}
-        else if(!confirm(c.no+" · "+ACT[c.action]+"\n승인하면 바로 문서에 반영돼요. 승인할까요?"))return;
-        const d=await act("doc_change_decide",{p_id:c.id,p_ok:true,p_note:"",p_confirm:cf2.trim()});if(d){toast(d.receipts?"승인했어요 · "+d.receipts+"명에게 수신 확인을 요청했어요":"승인했어요 · 종결");load()}});b.disabled=hasFile&&!seen;acts.push(" ",b)}
+    else{if(hasFile&&!seen)msg.push("파일을 열어 지문이 맞는지 확인한 뒤에 승인할 수 있어요.");if(!mySig.length)msg.push("승인하려면 먼저 위의 \"내 서명 · 도장\"에서 서명이나 회사 도장을 등록해 주세요.");if(self)msg.push("본인이 기안한 건이라 전결이에요. 승인할 때 결재 번호를 직접 입력해야 해요.");
+      const b=btn(self?"전결 승인":"승인","small",async()=>{let cf2="";if(self){cf2=prompt("본인이 기안한 건을 전결로 승인해요. 기록에 전결로 남고, 결재란에 "+(mySig.some(x=>x.kind==="seal")?"회사 도장":"서명")+"이 찍혀요.\n확인을 위해 결재 번호 "+c.no+" 를 그대로 입력해 주세요.");if(cf2==null)return;if(cf2.trim()!==c.no)return alert("결재 번호가 달라요.")}
+        else if(!confirm(c.no+" · "+ACT[c.action]+"\n승인하면 결재란에 "+(mySig.some(x=>x.kind==="seal")?"회사 도장":"서명")+"이 찍히고 바로 문서에 반영돼요. 승인할까요?"))return;
+        const d=await act("doc_change_decide",{p_id:c.id,p_ok:true,p_note:"",p_confirm:cf2.trim()});if(d){toast(d.receipts?"승인했어요 · "+d.receipts+"명에게 수신 확인을 요청했어요":"승인했어요 · 종결");load()}});b.disabled=(hasFile&&!seen)||!mySig.length;acts.push(" ",b)}
     acts.push(" ",btn("반려","small danger",reject("doc_change_decide")))}
   if(mine(c)&&(c.status==="review"||c.status==="pending"))acts.push(" ",btn("회수","small ghost",async()=>{if(!confirm(c.no+" 기안을 회수할까요?"))return;const d=await act("doc_change_withdraw",{p_id:c.id},"회수했어요");if(d)drop(d)}));
   let rl=null;
@@ -186,14 +206,14 @@ function card(c){const p=c.payload||{},o=p.old||null,rs=rcp.filter(r=>r.change_i
     if(ROLE.mgmt&&rs.length){const wait=rs.filter(r=>!r.ack_at);rl=el("div",{className:"rl"},[el("b",{textContent:"아직 확인하지 않은 사람 "+wait.length+"명: "}),wait.map(r=>nm(r.name,r.email)+(r.opened_at?" (열어 봄)":"")).join(", ")||"없음"])}
     if(ROLE.boss)acts.push(btn("수신 미완료로 종결","small ghost",async()=>{const t=prompt("아직 확인하지 않은 사람이 있어도 종결해요. 사유를 적어 주세요.");if(t==null)return;if(t.trim().length<2)return alert("사유를 적어 주세요.");if(await act("doc_change_close",{p_id:c.id,p_reason:t.trim()},"종결했어요"))load()}))}
   return el("div",{className:"dc"},[el("h4",{},[el("span",{className:"vno",textContent:c.no}),el("span",{className:"chip",textContent:ACT[c.action]||c.action}),el("span",{textContent:c.title}),el("span",{className:"chip"+(c.status==="rejected"?" bad":OPEN(c.status)?" lock":" old"),textContent:ST[c.status]||c.status})]),
-    steps(c,rs),el("div",{className:"meta"},meta.flatMap(([k,v])=>[el("b",{textContent:k+" "}),v,el("br")])),...msg.map(t=>el("p",{className:"lockmsg",textContent:t})),...(acts.length?[el("div",{className:"vbar",style:"margin:0"},acts)]:[]),...(rl?[rl]:[])])}
+    steps(c,rs),stamp(c),el("div",{className:"meta"},meta.flatMap(([k,v])=>[el("b",{textContent:k+" "}),v,el("br")])),...msg.map(t=>el("p",{className:"lockmsg",textContent:t})),...(acts.length?[el("div",{className:"vbar",style:"margin:0"},acts)]:[]),...(rl?[rl]:[])])}
 function drawFlow(box){const f=sel([["todo","내가 처리할 것"],["open","진행 중"],["done","끝난 것"],["all","전체"]],cf);f.onchange=()=>{cf=f.value;draw()};
   const list=chg.filter(c=>cf==="todo"?todoOf(c):cf==="open"?OPEN(c.status):cf==="done"?!OPEN(c.status):true);
   /* 왼쪽 목록에서 하나를 누르면 오른쪽에 그 결재 한 건만 보여요 */
   if(!list.some(c=>c.id===selId))selId=list.length?list[0].id:null;if(shown&&shown.id!==selId)shown=null;
   const cur=list.find(c=>c.id===selId),host=el("div",{}),items=list.map(c=>{const b=el("button",{type:"button",className:"dci"+(c.id===selId?" on":"")},[el("span",{className:"tp"},[el("span",{className:"vno",textContent:c.no}),el("span",{className:"chip"+(c.status==="rejected"?" bad":OPEN(c.status)?" lock":" old"),textContent:ST[c.status]||c.status})]),el("b",{textContent:c.title}),el("small",{textContent:(ACT[c.action]||c.action)+" · "+nm(c.req_name,c.req_email)+" · "+dt(c.req_at)})]);b.onclick=()=>{if(selId!==c.id){selId=c.id;shown=null;draw()}};return b});
   box.append(el("p",{className:"vhint",textContent:"문서 변경 결재함이에요. 기안 → (검토) → 승인 → 수신 확인 → 종결 순서로 흐르고, 앞 단계가 끝나야 다음으로 넘어가요. 승인은 대표 권한만, 기안한 사람은 승인할 수 없어요(대표 본인 기안은 결재 번호를 입력하는 전결). 검토자와 승인자는 파일을 열어 지문을 확인해야 처리할 수 있고, 기안 뒤에 파일이나 문서 판이 바뀌면 승인이 막혀요."}),
-    el("div",{className:"vbar"},[f,el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),...(list.length?[el("div",{className:"dcw"},[el("div",{className:"dcl"},items),el("div",{className:"dcd"},[card(cur),host])])]:[el("p",{className:"note",textContent:cf==="todo"?"지금 처리할 결재가 없어요.":"해당하는 결재 건이 없어요."})]));
+    el("div",{className:"vbar"},[f,btn(sp?"서명 · 도장 닫기":"내 서명 · 도장"+(mySig.length?"":" (미등록)"),"small ghost",()=>{sp=!sp;draw()}),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),...(sp?[signPanel()]:[]),...(list.length?[el("div",{className:"dcw"},[el("div",{className:"dcl"},items),el("div",{className:"dcd"},[card(cur),host])])]:[el("p",{className:"note",textContent:cf==="todo"?"지금 처리할 결재가 없어요.":"해당하는 결재 건이 없어요."})]));
   if(cur&&shown&&shown.id===cur.id)view(shown.blob,shown.title,shown.name,host,()=>{shown=null})}
 function drawInbox(box){const mineR=rcp.filter(r=>r.email===ME).map(r=>({r,c:chg.find(c=>c.id===r.change_id)})).filter(x=>x.c).sort((a,b)=>(a.r.ack_at?1:0)-(b.r.ack_at?1:0));
   const trs=mineR.map(({r,c})=>{const d=rows.find(x=>x.id===r.doc_id),needOpen=(c.action==="new"||c.action==="revise")&&!r.opened_at,acts=[];
@@ -213,5 +233,5 @@ function start(){const tb=document.querySelector('#tabs button[data-t="v"]');if(
   /* 배지 숫자는 로그인한 뒤에만 물어봐요 (로그인 화면에서 실패하는 요청을 보내지 않게). 다른 계정으로 다시 로그인해도 새로 세요. */
   let who="";setInterval(()=>{const m=((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();if(m===who)return;who=m;if(m)count();else{const b=$("vb");if(b)b.hidden=true}},1500)}
 start();
-return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list";selId=null;shown=null}};
+return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list";selId=null;shown=null;sig=[];mySig=[];sp=false}};
 })();
