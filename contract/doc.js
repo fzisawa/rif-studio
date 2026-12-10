@@ -7,7 +7,7 @@ window.RIFDOC=(()=>{
 "use strict";
 const E=(t,p,k)=>{const e=Object.assign(document.createElement(t),p||{});[].concat(k==null?[]:k).forEach(c=>{if(c!=null&&c!==false)e.append(c)});return e};
 const TH=(t,cls,html)=>{const e=document.createElement(t);if(cls)e.className=cls;e.innerHTML=html;return e}; /* 등록된 조문 문구에만 써요 */
-const MARK="/img/logo-mark-light.png",CSS="/contract/doc.css?v=2";
+const MARK="/img/logo-mark-light.png",CSS="/contract/doc.css?v=3";
 /* 문서 스타일 파일이 이 페이지에 없으면 스스로 넣고, 다 읽힐 때까지 기다려요 (스타일 없이 그리면 PDF 모양이 깨져요) */
 let cssP=null;
 const css=()=>{if(cssP)return cssP;const has=[...document.querySelectorAll('link[rel="stylesheet"]')].find(l=>/(^|\/)doc\.css(\?|$)/.test(l.getAttribute("href")||""));
@@ -151,6 +151,8 @@ function render(d,o){o=o||{};
   const active=()=>req.filter(r=>!r.on||r.on()).sort((a,b)=>a.el.compareDocumentPosition(b.el)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
   /* 좁은 화면에서는 표를 세로로 풀어요 (PDF로 만들 때는 늘 종이 너비) */
   if(o.auto!==false&&window.ResizeObserver){const ro=new ResizeObserver(()=>{const w=root.clientWidth;if(w)root.classList.toggle("rd-narrow",w<700)});ro.observe(root)}
+  /* 인쇄할 때는 휴대폰에서도 종이 너비의 표 모양으로 (인쇄가 끝나면 화면 너비에 맞춰 되돌려요) */
+  if(o.auto!==false){const bp=()=>{if(root.isConnected)root.classList.remove("rd-narrow")},ap=()=>{if(root.isConnected){const w=root.clientWidth;if(w)root.classList.toggle("rd-narrow",w<700)}};addEventListener("beforeprint",bp);addEventListener("afterprint",ap)}
   return {el:root,lang:L,fill,state:st,wm:W.test,req:active,left:()=>active().filter(r=>!r.ok())};
 }
 
@@ -159,7 +161,7 @@ const loadJs=src=>new Promise((ok,no)=>{const f=document.querySelector('script[d
   const s=E("script",{src});s.dataset.rd=src;s.onload=()=>{s.dataset.done="1";ok()};s.onerror=()=>{s.remove();no(new Error("load "+src))};document.head.append(s)});
 async function pdf(d,o){o=o||{};await css();
   await loadJs("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");await loadJs("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
-  const W=794,PH=1123,MT=46,MB=52;
+  const W=794,PH=1123,MT=44,MB=48;
   /* 한 번 배치해 보기: cs는 계약서 글자 크기 비율(1 = 기본). 쪽 수와 마지막 쪽에 담긴 높이를 돌려줘요 */
   const layout=async cs=>{
     const doc=render(d,{lang:o.lang,mode:"view",mark:o.mark,auto:false,part:o.part}),host=E("div",{className:"rd-pdfhost"},[doc.el]);host.style.paddingTop=MT+"px";document.body.append(host);
@@ -187,12 +189,15 @@ async function pdf(d,o){o=o||{};await css();
       if(b>(k+1)*PH-MB){if(r.height<PH*0.62){push(n,(k+1)*PH+MT);skip=n}continue}
       skip=n}
     const h=host.getBoundingClientRect().height,pages=Math.max(1,Math.ceil((h-MT)/PH-0.002));
-    return {doc,host,pages,last:h-(pages-1)*PH}};
-  /* 마지막 쪽에 몇 줄만 넘어가면 계약서 글자를 조금 줄여 앞 쪽에 넣어요 */
+    /* 계약서가 차지하는 쪽수 (견적서가 길어 2쪽이 되어도 계약서 글자를 필요 이상 줄이지 않게 따로 세요) */
+    const cst=sheets[1]?Math.max(0,Math.round((sheets[1].getBoundingClientRect().top-y0()-MT)/PH)):0;
+    return {doc,host,pages,cp:sheets[1]?pages-cst:0,last:h-(pages-1)*PH}};
+  /* A4에 보기 좋게: 계약서가 3쪽(견적서 1쪽과 합쳐 모두 4쪽)에 들어가게 계약서 글자를 조금씩 줄여 봐요 (가장 작아도 종이 양식과 비슷한 8pt쯤).
+     그 안에 들어가면 마지막 쪽에 몇 줄만 넘어간 경우에만 한 단계 더 줄여 앞 쪽에 넣어요 */
   let best=null;
-  for(const cs of [1,0.965,0.93]){const L=await layout(cs);
+  for(const cs of [1,0.97,0.94,0.91,0.88,0.85,0.82]){const L=await layout(cs);L.cs=cs;
     if(!best||L.pages<best.pages){if(best)best.host.remove();best=L}else L.host.remove();
-    if(best.pages===1||best.last>=MT+150)break}
+    if(best.pages===1||(best.cp<=3&&best.last>=MT+150))break}
   const {doc,host,pages}=best;
   try{
     host.style.height=pages*PH+"px";
@@ -204,7 +209,7 @@ async function pdf(d,o){o=o||{};await css();
       const c=await window.html2canvas(host,{scale,backgroundColor:"#ffffff",useCORS:true,logging:false,x:0,y:i*PH,width:W,height:PH,windowWidth:Math.max(W,document.documentElement.clientWidth),ignoreElements:ign});
       const ju=c.toDataURL("image/jpeg",0.9);if(o.images)imgs.push(ju);if(i)out.addPage();out.addImage(ju,"JPEG",0,0,pw,ph,undefined,"FAST");out.setFontSize(7);out.setTextColor(140);out.text((d.no||"")+"   "+(i+1)+" / "+pages,pw/2,ph-16,{align:"center"})}
     out.setProperties({title:(d.no||"")+" RIF STUDIO",subject:"Quotation and Production Commission Agreement",creator:"RIF STUDIO"});
-    return {blob:out.output("blob"),pages,imgs,name:(d.no||"RIF-STUDIO")+(d.status==="quoted"&&o.part!=="all"||o.part==="q"?"_quote":"")+"_"+(doc.lang||"ko")+".pdf"};
+    return {blob:out.output("blob"),pages,imgs,scale:best.cs,name:(d.no||"RIF-STUDIO")+(d.status==="quoted"&&o.part!=="all"||o.part==="q"?"_quote":"")+"_"+(doc.lang||"ko")+".pdf"};
   }finally{host.remove()}
 }
 /* 만든 PDF를 내려받게 해요. 휴대폰에서는 공유 창(파일에 저장 · 메일 등)을 먼저 쓰고, 안 되면 내려받기로 넘어가요 */

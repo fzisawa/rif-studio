@@ -3,7 +3,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="format-detection" content="telephone=no">
 <title>RIF STUDIO</title><link rel="icon" href="../img/favicon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
-<link rel="stylesheet" href="doc.css?v=2">
+<link rel="stylesheet" href="doc.css?v=3">
 <style>
 /* 고객이 링크로 여는 견적 · 계약 서명 화면. 은행 창구의 전자 서식처럼: 종이 문서 + 노란 작성 칸 + 아래 고정 줄 */
 *{box-sizing:border-box}
@@ -84,7 +84,7 @@ body.cx-filling main{padding-bottom:170px}
 .cx-toast{position:fixed;left:50%;bottom:150px;transform:translate(-50%,12px);background:#1b1a1f;color:#fff;font-size:14px;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:250;max-width:calc(100% - 28px);text-align:center}
 .cx-toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
-@media print{.cx-top,.cx-bar,.cx-card,.cx-toast,.cx-priv,.cx-test{display:none!important}body{background:#fff}main{max-width:none;padding:0}}
+@media print{.cx-top,.cx-bar,.cx-card,.cx-toast,.cx-priv,.cx-test,.cx-mod{display:none!important}html,body{background:#fff!important}main,body.cx-filling main{max-width:none!important;padding:0!important;margin:0!important}}
 </style></head>
 <body>
 <header class="cx-top"><span class="cx-brand"><img src="../img/logo-mark-light.png" alt="">RIF STUDIO</span><span class="cx-no" id="cxno"></span><span class="cx-sp"></span><div class="cx-lang" id="cxlang" hidden></div></header>
@@ -93,5 +93,5 @@ body.cx-filling main{padding-bottom:170px}
 <div class="cx-toast" id="cxtoast" role="status" aria-live="polite"></div>
 <noscript><p style="text-align:center;padding:40px 16px">JavaScript is required to view this document.</p></noscript>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../config.js"></script><script src="doc.js?v=6"></script><script src="sign.js?v=4"></script>
+<script src="../config.js"></script><script src="doc.js?v=7"></script><script src="sign.js?v=4"></script>
 </body></html>

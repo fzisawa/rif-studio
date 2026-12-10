@@ -167,8 +167,9 @@ button.rd-sigbtn .rd-re{font-size:11.5px;color:var(--rd-mut)}
 .rd-b:focus-visible{outline:2px solid #5b3fa6;outline-offset:2px}
 
 /* PDF로 만들 때: 종이 한 장 너비에 고정하고 꾸밈을 뺀다. 크기는 모두 글자 크기에 비례(em)해서, 견적서를 한 쪽에 맞출 때 함께 줄어든다 */
-.rd-pdfhost{box-sizing:border-box;position:absolute;left:-12000px;top:0;width:794px;background:#fff;padding:0 46px;z-index:-1;overflow:hidden}
+.rd-pdfhost{box-sizing:border-box;position:absolute;left:-12000px;top:0;width:794px;background:#fff;padding:0 42px;z-index:-1;overflow:hidden}
 .rd-pdfhost .rd{gap:0;font-size:12.6px;line-height:1.55}
+.rd-pdfhost .rd-c{line-height:1.48}.rd-pdfhost .rd-c .rd-art h2{margin:.8em 0 .25em}
 .rd-pdfhost .rd-sheet,.rd-pdfhost .rd-sheet.rd-istest{border:0;border-radius:0;box-shadow:none;padding:0;overflow:visible}
 .rd-pdfhost .rd table{font-size:.97em;margin-bottom:.6em}.rd-pdfhost .rd td,.rd-pdfhost .rd th{padding:.36em .65em}
 .rd-pdfhost .rd h1{font-size:1.67em;margin-bottom:.3em}.rd-pdfhost .rd h2{font-size:1.08em;margin:.95em 0 .3em}
@@ -183,8 +184,31 @@ button.rd-sigbtn .rd-re{font-size:11.5px;color:var(--rd-mut)}
 /* 인트라넷은 모서리를 모두 각지게 하는 규칙이 있어서, PDF만은 고객 화면과 같은 모양이 되게 다시 정해요 */
 .rd-pdfhost .rd-tag{border-radius:4px!important}.rd-pdfhost .rd-box{border-radius:7px!important}.rd-pdfhost .rd-mk{border-radius:2px!important}
 
+/* 인쇄(브라우저의 인쇄 · PDF로 저장): A4 한 장에 맞춘 여백과 글자 크기. PDF 저장 단추로 만드는 파일과 같은 배치예요 (견적서 1쪽 + 계약서 3쪽) */
+@page{size:A4;margin:12mm 11mm 13mm}
 @media print{
-  .rd{gap:0}.rd-sheet{border:0;box-shadow:none;border-radius:0;padding:0}
+  .rd,.rd *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rd{gap:0;font-size:12.6px;line-height:1.55}
+  .rd-c{line-height:1.48}.rd-c .rd-art h2{margin:.8em 0 .25em}
+  .rd-sheet,.rd-sheet.rd-istest{border:0;border-radius:0;box-shadow:none;padding:0;overflow:visible}
+  .rd table{font-size:.97em;margin-bottom:.6em}.rd td,.rd th{padding:.36em .65em}
+  .rd h1{font-size:1.67em;margin-bottom:.3em}.rd h2{font-size:1.08em;margin:.95em 0 .3em}
+  .rd-top{margin-bottom:1.2em}.rd-brand{font-size:1em}.rd-brand img{height:2.6em}.rd-meta{font-size:.84em}.rd-tag{font-size:.78em;margin-bottom:.7em}
+  .rd-lead{font-size:.98em;margin-bottom:.9em}.rd-hint{font-size:.9em}.rd-note{font-size:.92em}.rd-rec{font-size:.86em}
+  .rd-kill{font-size:.92em}.rd-kill td,.rd-kill th{padding:.3em .5em}
+  .rd-sum td.rd-r{font-size:1.1em}
+  .rd-box{padding:.7em 1.1em;margin:.8em 0 .7em}
+  .rd-items.rd-atom{margin-top:calc(-.6em - 1px)!important}
+  .rd-signgrid{font-size:.97em}.rd-signgrid>.rd-x{padding:.36em .65em}.rd-signgrid>.rd-sg{min-height:84px}
+  /* 인트라넷은 모서리를 모두 각지게 하는 규칙이 있어서, PDF만은 고객 화면과 같은 모양이 되게 다시 정해요 */
+  .rd-tag{border-radius:4px!important}.rd-box{border-radius:7px!important}.rd-mk{border-radius:2px!important}
   .rd-sheet+.rd-sheet{break-before:page}
-  .rd h2{break-after:avoid}.rd li,.rd tr,.rd-box,.rd-signgrid{break-inside:avoid}
+  .rd-c{font-size:11.9px}.rd-ja .rd-c{font-size:10.6px}.rd-en .rd-c{font-size:10.2px}
+  .rd h2,.rd-top,.rd-tag,.rd h1{break-after:avoid}.rd li,.rd tr,.rd-box,.rd-signgrid,.rd-atom,.rd-agree,.rd-qok{break-inside:avoid}
+  .rd-q{font-size:11.2px}.rd-ja .rd-q{font-size:10.5px}.rd-en .rd-q{font-size:10.1px}
+  /* 서명 전 문서를 인쇄할 때: 적는 칸은 밑줄만 남기고 낮게 (종이에 손으로 적을 수 있게) */
+  .rd-fillmode .rd-in{min-height:0!important;height:1.9em!important;padding:0 .4em!important;border:0!important;border-bottom:1px solid #8a8794!important;border-radius:0!important;background:none!important;box-shadow:none!important;font-size:1em!important}
+  .rd-fillmode .rd-sigbtn{min-height:64px!important;height:64px!important;background:none!important;box-shadow:none!important}
+  .rd-fillmode .rd-fill{box-shadow:none!important;animation:none!important}
+  .rd-test,.rd-pulse{animation:none}
 }
