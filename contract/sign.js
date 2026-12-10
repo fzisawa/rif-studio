@@ -51,7 +51,7 @@ const svg=d=>{const x=document.createElementNS("http://www.w3.org/2000/svg","svg
 const IC={ok:"M5 12.5l4.5 4.5L19 7.5",no:"M6 6l12 12M18 6L6 18",info:"M12 8v5M12 16.5v.5",clock:"M12 7v5l3 2"};
 let toastT=0;const toast=t=>{const e=$("cxtoast");e.textContent=t;e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),3200)};
 const setLang=()=>{document.documentElement.lang=L;document.body.classList.remove("cx-ko","cx-ja","cx-en");document.body.classList.add("cx-"+L);
-  if(L==="ja"&&!document.getElementById("rdjpfont"))document.head.append(E("link",{id:"rdjpfont",rel:"stylesheet",href:"https://cdn.jsdelivr.net/npm/pretendard-jp@1.3.9/dist/web/variable/pretendardvariable-jp-dynamic-subset.css"}));
+  if(L==="ja"&&!document.getElementById("rdjpfont"))document.head.append(E("link",{id:"rdjpfont",rel:"stylesheet",href:"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard-jp/dist/web/variable/pretendardvariable-jp-dynamic-subset.min.css"}));
   document.title="RIF STUDIO"+(D&&D.no?" · "+D.no:"")};
 const stateCard=(kind,icon,title,body,extra)=>E("div",{className:"cx-card cx-state"},[E("div",{className:"ic "+kind},[svg(IC[icon])]),E("h1",{textContent:title}),E("p",{textContent:body}),...(extra||[])]);
 const dayOf=ts=>RIFDOC.date(RIFDOC.kst(ts).slice(0,10),L);
