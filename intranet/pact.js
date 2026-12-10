@@ -22,6 +22,22 @@ const css=`#pa .abar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center
 #pa .pad{border:1px solid var(--ln2);background:#fff;touch-action:none;display:block;max-width:100%;cursor:crosshair}
 #pa .sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}#pa .sigs div{border:1px solid var(--ln);padding:10px 12px;font-size:13px}#pa .sigs img{display:block;height:64px;background:#fff;margin:6px 0}
 #pa .ck{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:6px 0}#pa tr.row{cursor:pointer}
+#pa .grp{margin:0 0 12px}#pa .grp>b{display:block;font-size:13px;margin:0 0 4px}#pa .grp>small{display:block;color:var(--mut);font-size:12.5px;line-height:1.5;margin:0 0 6px}
+#pa .dl li.on{background:var(--hv)}#pa .af label.ck{flex-direction:row;align-items:flex-start;gap:8px}#pa .af .dl li label,#pa .dl li label{display:flex;flex-direction:row;font-size:14px;gap:9px;align-items:center;flex:1 1 220px;min-width:0;cursor:pointer}#pa .dl li label span{min-width:0;overflow-wrap:anywhere}
+#pa .sumx{border:1px solid var(--ln2);padding:10px 14px;font-size:13.5px;line-height:1.7}#pa .sumx b{font-weight:700}#pa .sumx ul{margin:4px 0 0;padding:0 0 0 1.1em}
+#pa .pv{border:1px solid var(--ln2);background:#2b2932;margin:10px 0 0}#pa .pv-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--bg,#fff);border-bottom:1px solid var(--ln)}#pa .pv-h b{flex:1 1 160px;min-width:0;font-size:13.5px;overflow-wrap:anywhere}#pa .pv-h small{color:var(--mut);white-space:nowrap}
+#pa .pv-b{max-height:78vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 8px 20px}#pa .pv-b canvas{display:block;margin:0 auto 10px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 10px #0005}#pa .pv-m{color:#fff;padding:30px 14px;text-align:center;line-height:1.7;font-size:14px}
+/* 파트너 서명 장: 종이 모양. 적을 곳은 노란 칸 (고객 계약서와 같은 방식) */
+#pa .ps{background:#fff;color:#1b1a1f;border:1px solid #cfcbd8;padding:22px 24px;margin:14px 0 0;box-shadow:0 2px 12px #0001}#pa .ps h4{margin:0 0 4px;font-size:16px;color:#5b3fa6;border:0;padding:0}#pa .ps h5{margin:18px 0 6px;font-size:13.5px;color:#1b1a1f}
+#pa .ps p{margin:0 0 10px;font-size:13px;line-height:1.6;color:#6b6874}
+#pa .ps .yf{background:#fff6c4;box-shadow:inset 0 0 0 1.5px #e0aa2b;border-radius:5px;transition:background .2s,box-shadow .2s}#pa .ps .yf.ok{background:#f3faf5;box-shadow:inset 0 0 0 1.5px #9fd3b3}
+#pa .ps .yf.yo{background:#fffbe6;box-shadow:inset 0 0 0 1px #ecd590}#pa .ps .yf.yo.ok{background:#fff;box-shadow:inset 0 0 0 1px #cfcbd8}
+#pa .ps label.yf{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;margin:6px 0;font-size:14px;line-height:1.55;cursor:pointer;color:#1b1a1f}#pa .ps label.yf input{margin-top:3px;flex:none;width:18px;height:18px}
+#pa .ps .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px;margin:8px 0 0}#pa .ps .fl{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#6b6874;min-width:0}
+#pa .ps .fl input{box-sizing:border-box;width:100%;min-width:0;border:0;padding:10px 12px;font:inherit;font-size:15px;color:#1b1a1f;outline-offset:2px}
+#pa .ps .sgb{display:grid;place-items:center;min-height:92px;border:0;width:100%;padding:6px;font:inherit;font-size:14px;font-weight:700;color:#8a5a12;cursor:pointer}#pa .ps .sgb img{display:block;max-width:100%;height:76px;object-fit:contain}
+#pa .ps .left{font-size:13.5px;font-weight:700;color:#8a5a12;margin:14px 0 0}#pa .ps .left.ok{color:#2f8f57}#pa .ps .abar .btn.ghost{color:#1b1a1f;border-color:#1b1a1f;background:#fff}
+@media (max-width:760px){#pa .ps{padding:16px 14px}}
 #pa .ml{display:grid;gap:10px}#pa .ml label{display:flex;flex-direction:column;gap:4px;font-size:13px;min-width:0}#pa .ml input,#pa .ml textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0}#pa .ml textarea{min-height:190px;line-height:1.6;resize:vertical;font:inherit;font-size:13.5px}#pa .ml .note{margin:0;font-size:12.5px;color:var(--mut);line-height:1.55}
 @media print{body *{visibility:hidden}#pa .card.pr,#pa .card.pr *{visibility:visible}#pa .card.pr{position:absolute;left:0;top:0;width:100%;border:0}#pa .card.pr .noprint{display:none}}`;
 const sel=(opts,v)=>{const s=el("select",{},opts.map(([a,b])=>el("option",{value:a,textContent:b})));if(v!=null)s.value=v;return s};
@@ -42,6 +58,23 @@ function mailForm(init){const to=el("input",{type:"email",inputMode:"email",auto
   /* 파트너 · 계약 이름을 바꾸면, 손대지 않은 동안에는 받는 사람 · 제목 · 내용을 따라 바꿔요 */
   const fill=v=>{if(v.to!=null)to.value=v.to;if(!dirty){sub.value=v.sub;body.value=v.body}};
   return {box,to,check,send,fill}}
+/* 문서 종류: 공통(약속서) · 공방 특약 · 미성년(법정대리인 동의서) · 그 밖의 규정. 고객용 양식(2) · 그 밖(9)은 계약 문서가 아니라서 빼요 */
+const grp=d=>d.kind==="pact"?(d.cls===1?(d.scope?"lab":"common"):d.cls===4?"minor":""):(d.kind==="policy"||d.kind==="standard")?"etc":"";
+const GN={common:"공통",lab:"공방 특약",minor:"미성년 파트너",etc:"그 밖의 규정"};
+const gOf=d=>d.g||grp(d)||(/법정대리인/.test(d.title||"")?"minor":/특약/.test(d.title||"")?"lab":/약속서/.test(d.title||"")?"common":"etc");
+const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";let pdfP=null;
+const pdfjs=()=>pdfP||(pdfP=import(PDFJS+"build/pdf.min.mjs").then(m=>{m.GlobalWorkerOptions.workerSrc=PDFJS+"build/pdf.worker.min.mjs";return m}).catch(e=>{pdfP=null;throw e}));
+/* 문서를 새 창이 아니라 그 자리에서 쪽 그림으로 보여 줘요. done(): 끝까지 그렸을 때 */
+async function preview(d,host,done){const body=el("div",{className:"pv-b"}),pg=el("small",{textContent:""}),box=el("div",{className:"pv"});let alive=true;
+  const x=el("button",{type:"button",className:"btn small ghost",textContent:"접기"}),nw=el("button",{type:"button",className:"btn small ghost",textContent:"새 창으로"});x.onclick=()=>{alive=false;host.replaceChildren()};nw.onclick=async()=>{await openDoc(d);if(done)done()};
+  const msg=t=>body.replaceChildren(el("div",{className:"pv-m",textContent:t}));
+  box.append(el("div",{className:"pv-h"},[el("b",{textContent:d.doc_no+" · "+d.title}),pg,nw,x]),body);host.replaceChildren(box);msg("문서를 불러오는 중이에요…");try{box.scrollIntoView({block:"nearest",behavior:"smooth"})}catch(_){}
+  try{const {data,error}=await db.storage.from("doc-vault").createSignedUrl(d.path,300);if(error||!data)throw new Error("open");
+    const buf=await (await fetch(data.signedUrl)).arrayBuffer(),lib=await pdfjs(),doc=await lib.getDocument({data:buf,cMapUrl:PDFJS+"cmaps/",cMapPacked:true,standardFontDataUrl:PDFJS+"standard_fonts/"}).promise;if(!alive||!box.isConnected)return;
+    body.replaceChildren();const n=doc.numPages,w=Math.max(260,Math.min(body.clientWidth-16,900)),dpr=Math.min(window.devicePixelRatio||1,2);pg.textContent="모두 "+n+"쪽";
+    for(let i=1;i<=n&&alive&&box.isConnected;i++){const page=await doc.getPage(i),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:w/v0.width*dpr}),cv=el("canvas",{width:Math.floor(vp.width),height:Math.floor(vp.height)});cv.style.width=Math.floor(vp.width/dpr)+"px";body.append(cv);await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise}
+    if(alive&&done)done()}
+  catch(e){if(alive){msg("화면에 그리지 못했어요. 위의 '새 창으로'를 눌러 열어 주세요.");}}}
 /* 서명 칸 */
 function pad(){const c=el("canvas",{className:"pad",width:420,height:130}),x=c.getContext("2d");let on=false,used=false;x.lineWidth=2.2;x.lineCap="round";x.lineJoin="round";x.strokeStyle="#111";
   const pos=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
@@ -60,59 +93,89 @@ async function load(){const box=$("pa");if(!box)return;
   if(error)return box.replaceChildren(el("p",{className:"note err",textContent:"계약을 불러오지 못했어요: "+error.message}));
   rows=data||[];
   if(ROLE.boss){if(!DIR.length){const r=await db.rpc("staff_directory");DIR=(r.data||[]).filter(x=>x.email&&x.email.toLowerCase()!==me())}
-    const v=await db.from("doc_vault").select("id,doc_no,code,rev,kind,title,filename,path,bucket").eq("bucket","doc-vault").in("kind",["standard","contract","policy"]).order("created_at",{ascending:false});
-    const latest={};(v.data||[]).forEach(r=>{if(!latest[r.code]||latest[r.code].rev<r.rev)latest[r.code]=r});VD=Object.values(latest)}
+    const v=await db.from("doc_vault").select("id,doc_no,code,rev,kind,title,filename,path,bucket,cls,scope,status").eq("bucket","doc-vault").in("kind",["pact","standard","policy"]).order("created_at",{ascending:false});
+    const latest={};(v.data||[]).forEach(r=>{if(!latest[r.code]||latest[r.code].rev<r.rev)latest[r.code]=r});VD=Object.values(latest).filter(r=>r.status==="active"&&grp(r)).sort((a,b)=>String(a.code).localeCompare(String(b.code)))}
   badge();draw()}
 function badge(){const b=$("ab");if(!b)return;const n=rows.filter(r=>r.status==="sent"&&r.partner_email.toLowerCase()===me()).length;b.hidden=!n;b.textContent=n}
 async function count(){try{const {count:n}=await db.from("partner_agreements").select("id",{count:"exact",head:true}).eq("status","sent").eq("partner_email",me());const b=$("ab");if(b){b.hidden=!n;b.textContent=n||""}}catch(_){}}
-function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.email.toLowerCase(),(r.nickname||r.name)+" · "+r.email])]),ti=el("input",{maxLength:200,value:new Date().getFullYear()+1+"년 파트너 약속서"}),
+function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.email.toLowerCase(),(r.nickname||r.name)+(r.team?" · "+r.team:"")+" · "+r.email])]),ti=el("input",{maxLength:200,value:new Date().getFullYear()+1+"년 파트너 약속서"}),
     st=el("input",{type:"date",value:today()}),en=el("input",{type:"date",value:(new Date().getFullYear()+1)+"-12-31"}),ar=el("input",{type:"checkbox",checked:true}),mm=el("input",{maxLength:500,placeholder:"파트너에게 남길 말 (선택)"}),sg=pad();
-  const cks=VD.map(d=>{const c=el("input",{type:"checkbox"});return [c,d,el("li",{},[c,el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title}),el("span",{className:"sp"}),(()=>{const b=el("button",{type:"button",className:"btn small ghost",textContent:"열어 보기"});b.onclick=()=>openDoc(d);return b})()])]});
+  const minor=el("input",{type:"checkbox"}),pvBox=el("div"),sum=el("div",{className:"sumx"});let labTouched=false;
+  /* 문서 한 줄: 체크 · 번호 · 이름 · 미리 보기 */
+  const cks=VD.map(d=>{const g=grp(d),c=el("input",{type:"checkbox",checked:g==="common"}),pb=el("button",{type:"button",className:"btn small ghost",textContent:"미리 보기"}),li=el("li",{},[el("label",{},[c,el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title})]),pb]);
+    pb.onclick=()=>preview(d,pvBox);c.onchange=()=>{if(g==="lab")labTouched=true;upd()};return {c,d,g,li}});
+  const of=g=>cks.filter(x=>x.g===g),list=g=>el("ul",{className:"dl"},of(g).map(x=>x.li)),gdoc=of("minor")[0];
+  if(gdoc)gdoc.c.disabled=true;
+  const picked=()=>cks.filter(x=>x.c.checked);
+  const upd=()=>{if(gdoc)gdoc.c.checked=minor.checked;cks.forEach(x=>x.li.classList.toggle("on",x.c.checked));const p=picked();
+    const line=g=>{const a=p.filter(x=>x.g===g);return a.length?el("li",{},[el("b",{textContent:GN[g]+" "}),a.map(x=>x.d.title+" ("+x.d.doc_no+")").join(", ")]):null};
+    sum.replaceChildren(el("b",{textContent:p.length?"이 계약으로 보내는 문서 "+p.length+"개":"아직 고른 문서가 없어요"}),...(p.length?[el("ul",{},["common","lab","minor","etc"].map(line).filter(Boolean))]:[]),
+      ...(minor.checked?[el("div",{textContent:"미성년 파트너 — 서명할 때 법정대리인의 성명 · 관계 · 서명도 함께 받아요."})]:[]),...(p.length&&!p.some(x=>x.g==="common")?[el("div",{style:"color:var(--bad)",textContent:"공통 약속서가 빠져 있어요. 특약만 보내는 것이 맞는지 확인해 주세요."})]:[]))};
+  minor.onchange=()=>{if(minor.checked&&!gdoc){minor.checked=false;return alert("문서 보관함에 '미성년 파트너 법정대리인 동의서'가 없어요. 먼저 문서 탭에 올려 주세요.")}upd()};
   const ok=el("button",{type:"button",className:"btn",textContent:"서명하고 보내기"}),no=el("button",{type:"button",className:"btn ghost",textContent:"닫기"});no.onclick=()=>{$("aform").replaceChildren()};
   const L=(t,x,c)=>el("label",{className:c||""},[el("span",{textContent:t}),x]);
   const mailBox=el("div",{className:"w2",hidden:true});let MF=null;
-  const nameOf=()=>{const p=DIR.find(r=>r.email.toLowerCase()===who.value);return p?(p.nickname||p.name):""};
-  bizBox().then(b=>{if(!b||!mailBox.isConnected)return;MF=mailForm({to:who.value,sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});
-    who.onchange=()=>MF.fill({to:who.value,sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});ti.oninput=()=>MF.fill({sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});
-    mailBox.replaceChildren(el("span",{style:"font-size:13px;font-weight:700",textContent:"메일로 바로 알리기"}),el("p",{className:"note",style:"margin:4px 0 10px",textContent:"'서명하고 보내기'를 누르면 계약을 보내면서 "+BIZ+"에서 파트너에게 서명 요청 메일이 바로 나가요. 받는 사람을 비우면 메일 없이 계약만 보내요."}),MF.box);mailBox.hidden=false});
-  ok.onclick=async()=>{const ds=cks.filter(x=>x[0].checked).map(x=>x[1]),p=DIR.find(r=>r.email.toLowerCase()===who.value);
-    if(!p)return alert("파트너를 골라 주세요.");if(!ti.value.trim())return alert("계약 이름을 적어 주세요.");if(!ds.length)return alert("문서를 하나 이상 골라 주세요.");if(en.value&&st.value&&en.value<st.value)return alert("만료일이 시작일보다 빨라요.");
+  const pOf=()=>DIR.find(r=>r.email.toLowerCase()===who.value),nameOf=()=>{const p=pOf();return p?(p.nickname||p.name):""};
+  const mv=()=>({sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});
+  /* 파트너를 고르면 그 사람의 공방 특약을 미리 골라 둬요 (직접 고친 뒤에는 건드리지 않아요) */
+  who.onchange=()=>{const p=pOf();if(!labTouched&&p)of("lab").forEach(x=>{x.c.checked=!!p.team&&x.d.scope===p.team});upd();if(MF)MF.fill(Object.assign({to:who.value},mv()))};
+  ti.oninput=()=>{if(MF)MF.fill(mv())};
+  bizBox().then(b=>{if(!b||!mailBox.isConnected)return;MF=mailForm(Object.assign({to:who.value},mv()));
+    mailBox.replaceChildren(el("span",{style:"font-size:13px;font-weight:700",textContent:"메일로 바로 알리기"}),el("p",{className:"note",style:"margin:4px 0 10px;font-size:12.5px;color:var(--mut);line-height:1.55",textContent:"'서명하고 보내기'를 누르면 계약을 보내면서 "+BIZ+"에서 파트너에게 서명 요청 메일이 바로 나가요. 받는 사람을 비우면 메일 없이 계약만 보내요."}),MF.box);mailBox.hidden=false});
+  ok.onclick=async()=>{const ds=picked().map(x=>x.d),p=pOf();
+    if(!p)return alert("파트너를 골라 주세요.");if(!ti.value.trim())return alert("계약 이름을 적어 주세요.");if(!ds.length)return alert("문서를 하나 이상 골라 주세요.");if(ds.length>8)return alert("문서는 8개까지 함께 보낼 수 있어요.");if(en.value&&st.value&&en.value<st.value)return alert("만료일이 시작일보다 빨라요.");
     const s=sg.get();if(!s)return alert("서명 칸에 서명해 주세요.");
     const viaMail=!!(MF&&MF.to.value.trim());if(viaMail){const c=MF.check();if(c)return alert(c)}
-    if(!confirm((p.nickname||p.name)+"에게 '"+ti.value.trim()+"'을 보낼까요?\n문서 "+ds.length+"개: "+ds.map(d=>d.doc_no).join(", ")+"\n"+(viaMail?"서명 요청 메일: "+MF.to.value.trim()+" ("+BIZ+"에서 바로 나가요)":MF?"받는 사람 이메일이 비어 있어 메일은 보내지 않아요.":"")+"\n\n보낸 뒤에는 내용을 바꿀 수 없어요. 고치려면 취소하고 다시 보내야 해요."))return;
+    if(!confirm((p.nickname||p.name)+"에게 '"+ti.value.trim()+"'을 보낼까요?\n\n"+["common","lab","minor","etc"].map(g=>{const a=picked().filter(x=>x.g===g);return a.length?GN[g]+": "+a.map(x=>x.d.title).join(", "):""}).filter(Boolean).join("\n")+(minor.checked?"\n(미성년 파트너 — 법정대리인 서명도 받아요)":"")+"\n"+(viaMail?"서명 요청 메일: "+MF.to.value.trim()+" ("+BIZ+"에서 바로 나가요)":MF?"받는 사람 이메일이 비어 있어 메일은 보내지 않아요.":"")+"\n\n보낸 뒤에는 내용을 바꿀 수 없어요. 고치려면 취소하고 다시 보내야 해요."))return;
     ok.disabled=true;ok.textContent="문서 지문을 계산하는 중…";
     try{const docs=[];for(const d of ds)docs.push({id:d.id,sha256:await shaOf(d.path)});
-      const {data,error}=await db.rpc("pa_issue",{p:{partner_email:who.value,partner_name:p.nickname||p.name,title:ti.value.trim(),docs,start_on:st.value,end_on:en.value,auto_renew:ar.checked,memo:mm.value.trim(),boss_sig:s,boss_name:(window.RIFAPP&&RIFAPP.myName)||""}});
+      const {data,error}=await db.rpc("pa_issue",{p:{partner_email:who.value,partner_name:p.nickname||p.name,title:ti.value.trim(),docs,start_on:st.value,end_on:en.value,auto_renew:ar.checked,memo:mm.value.trim(),minor:minor.checked,boss_sig:s,boss_name:(window.RIFAPP&&RIFAPP.myName)||""}});
       if(error)throw new Error(error.message);
       if(viaMail){ok.textContent="메일을 보내는 중…";try{const t=await MF.send(data.id);toast("계약을 보내고 "+t+" 주소로 알렸어요 · "+data.no)}catch(e){alert("계약("+data.no+")은 보냈지만 메일은 보내지 못했어요.\n"+e.message+"\n목록에서 계약을 열면 '메일 보내기'로 다시 보낼 수 있어요.")}}else toast("계약을 보냈어요 · "+data.no);
       $("aform").replaceChildren();open=data.id;load()}
     catch(e){alert("보내지 못했어요: "+e.message);ok.disabled=false;ok.textContent="서명하고 보내기"}};
+  const G=(g,note)=>of(g).length?el("div",{className:"grp"},[el("b",{textContent:GN[g]}),...(note?[el("small",{textContent:note})]:[]),list(g)]):null;
+  const etc=of("etc").length?el("details",{className:"grp"},[el("summary",{style:"font-size:13px;cursor:pointer;margin:0 0 6px",textContent:"그 밖의 규정도 함께 서명받기 (필요할 때만)"}),list("etc")]):null;
   $("aform").replaceChildren(el("div",{className:"af"},[L("파트너",who),L("계약 이름",ti),L("시작일",st),L("만료일 (비우면 기한 없음)",en),el("label",{className:"ck w2"},[ar,el("span",{textContent:"만료 30일 전까지 어느 쪽도 끝내겠다고 알리지 않으면 1년씩 자동 갱신"})]),
-    el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"함께 서명할 문서 (문서 보관함의 표준 문서 · 계약서 · 규정)"}),VD.length?el("ul",{className:"dl",style:"margin-top:4px"},cks.map(x=>x[2])):el("p",{className:"note",textContent:"문서 보관함에 올린 문서가 없어요. 먼저 '문서' 탭에 약속서와 공방 특약 PDF를 올려 주세요."})]),
-    L("파트너에게 남길 말",mm,"w2"),mailBox,el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"대표 서명"}),sg.box]),el("div",{className:"abar w2",style:"margin:0"},[ok,no])]))}
+    el("div",{className:"w2"},[el("span",{style:"display:block;font-size:14px;font-weight:700;margin:0 0 8px",textContent:"보낼 계약 문서"}),
+      ...(VD.length?[G("common","모든 파트너가 서명하는 기본 약속서예요."),G("lab","파트너가 속한 공방의 특약이에요. 파트너를 고르면 그 공방 것이 미리 골라져요."),
+        el("div",{className:"grp"},[el("b",{textContent:GN.minor}),el("label",{className:"ck",style:"margin:0 0 6px"},[minor,el("span",{textContent:"미성년 파트너예요 — 법정대리인 동의서를 함께 보내고, 서명할 때 법정대리인의 성명 · 서명도 받아요"})]),...(gdoc?[list("minor")]:[el("small",{textContent:"문서 보관함에 법정대리인 동의서가 아직 없어요."})])]),etc].filter(Boolean)
+        :[el("p",{className:"note",textContent:"문서 보관함에 올린 계약 문서가 없어요. 먼저 '문서' 탭에 약속서와 공방 특약 PDF를 올려 주세요."})]),pvBox]),
+    el("div",{className:"w2"},[sum]),L("파트너에게 남길 말",mm,"w2"),mailBox,el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"대표 서명"}),sg.box]),el("div",{className:"abar w2",style:"margin:0"},[ok,no])]));upd()}
 function detail(r){const mine=r.partner_email.toLowerCase()===me(),canSign=mine&&r.status==="sent",seen=new Set();
   const w=el("div",{className:"card"+(r.status==="signed"?" pr":"")}),[sl,sc]=ST[r.status]||[r.status,""];
-  const docs=el("ul",{className:"dl"},r.docs.map(d=>{const b=el("button",{type:"button",className:"btn small",textContent:"열어 읽기"}),mk=el("span",{className:"chip off",textContent:"아직 안 읽음"});
-    b.onclick=async()=>{await openDoc(d);seen.add(d.id);mk.className="chip on";mk.textContent="열어 봄";upd()};
-    return el("li",{},[el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title}),...(canSign?[mk]:[]),el("span",{className:"sp"}),el("span",{className:"noprint"},[b]),el("small",{style:"flex:1 1 100%",textContent:"파일 지문 "+d.sha256})])}));
+  const pvBox=el("div",{className:"noprint"});
+  const docs=el("ul",{className:"dl"},r.docs.map(d=>{const b=el("button",{type:"button",className:"btn small",textContent:canSign?"열어 읽기":"미리 보기"}),mk=el("span",{className:"chip off",textContent:"아직 안 읽음"});
+    b.onclick=()=>preview(d,pvBox,()=>{seen.add(d.id);mk.className="chip on";mk.textContent="읽음";upd()});
+    return el("li",{},[el("span",{className:"chip",textContent:GN[gOf(d)]}),el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title}),...(canSign?[mk]:[]),el("span",{className:"sp"}),el("span",{className:"noprint"},[b]),el("small",{style:"flex:1 1 100%",textContent:"파일 지문 "+d.sha256})])}));
   w.append(el("div",{className:"abar",style:"margin:0 0 4px"},[el("h3",{textContent:r.title}),el("span",{className:"chip "+sc,textContent:sl})]),
     el("div",{className:"kv"},[el("span",{textContent:"계약 번호"}),el("b",{textContent:r.no}),el("span",{textContent:"회사"}),el("div",{textContent:"리후 스튜디오 (RIF STUDIO) · 대표 "+(r.boss_name||"")}),el("span",{textContent:"파트너"}),el("div",{textContent:(r.partner_name||"")+" · "+r.partner_email}),
       el("span",{textContent:"기간"}),el("div",{textContent:(r.start_on||"서명일")+" ~ "+(r.end_on||"기한 없음")+(r.auto_renew?" · 1년씩 자동 갱신":"")}),...(r.memo?[el("span",{textContent:"남긴 말"}),el("div",{textContent:r.memo})]:[]),...(ROLE.boss&&r.mailed_at?[el("span",{textContent:"메일 보낸 때"}),el("div",{textContent:dt(r.mailed_at)+" · "+r.mailed_to+(r.mail_n>1?" · 모두 "+r.mail_n+"번":"")})]:[]),el("span",{textContent:"계약 지문"}),el("small",{style:"word-break:break-all",textContent:r.sha||""})]),
-    el("h4",{textContent:"함께 서명하는 문서"}),docs);
+    el("h4",{textContent:"함께 서명하는 문서"+(r.minor?" (미성년 파트너 — 법정대리인 서명 포함)":"")}),docs,pvBox);
   const sigs=el("div",{className:"sigs"},[el("div",{},[el("b",{textContent:"회사 (대표)"}),...(r.boss_sig?[el("img",{src:r.boss_sig,alt:"대표 서명"})]:[]),el("div",{textContent:(r.boss_name||"")+" · "+dt(r.boss_signed_at)})]),
-    el("div",{},[el("b",{textContent:"파트너"}),...(r.partner_sig?[el("img",{src:r.partner_sig,alt:"파트너 서명"}),el("div",{textContent:(r.partner_sign_name||"")+" · "+dt(r.partner_signed_at)})]:[el("div",{style:"color:var(--mut);margin-top:6px",textContent:r.status==="declined"?"거절"+(r.decline_reason?" · "+r.decline_reason:""):r.status==="cancelled"?"회사가 취소함":"아직 서명 전"})])])]);
+    el("div",{},[el("b",{textContent:"파트너"}),...(r.partner_sig?[el("img",{src:r.partner_sig,alt:"파트너 서명"}),el("div",{textContent:(r.partner_sign_name||"")+" · "+dt(r.partner_signed_at)})]:[el("div",{style:"color:var(--mut);margin-top:6px",textContent:r.status==="declined"?"거절"+(r.decline_reason?" · "+r.decline_reason:""):r.status==="cancelled"?"회사가 취소함":"아직 서명 전"})])]),
+    ...(r.minor?[el("div",{},[el("b",{textContent:"법정대리인"}),...(r.guardian&&r.guardian.sig?[el("img",{src:r.guardian.sig,alt:"법정대리인 서명"}),el("div",{textContent:(r.guardian.name||"")+" ("+(r.guardian.rel||"")+")"+(r.guardian.contact?" · "+r.guardian.contact:"")+" · "+dt(r.guardian.signed_at)})]:[el("div",{style:"color:var(--mut);margin-top:6px",textContent:"아직 서명 전"})])])]:[])]);
   w.append(el("h4",{textContent:"서명"}),sigs);
   let upd=()=>{};
-  if(canSign){const c1=el("input",{type:"checkbox"}),c2=el("input",{type:"checkbox"}),c3=el("input",{type:"checkbox"}),nm=el("input",{maxLength:60,placeholder:"이름 (본명)"}),sg=pad(),ok=el("button",{type:"button",className:"btn",textContent:"동의하고 서명",disabled:true}),
-      dc=el("button",{type:"button",className:"btn ghost",textContent:"거절"}),hint=el("p",{className:"note",textContent:""});
-    upd=()=>{const left=r.docs.length-seen.size;hint.textContent=left?"문서 "+left+"개를 아직 열어 보지 않았어요. 모두 열어 읽어야 서명할 수 있어요.":"";ok.disabled=!!left};upd();
-    ok.onclick=async()=>{if(!(c1.checked&&c2.checked&&c3.checked))return alert("동의 항목 세 가지에 모두 체크해 주세요.");if(!nm.value.trim())return alert("이름을 적어 주세요.");const s=sg.get();if(!s)return alert("서명 칸에 서명해 주세요.");
-      if(!confirm("'"+r.title+"'에 서명할까요?\n서명한 뒤에는 되돌릴 수 없어요."))return;ok.disabled=true;
-      const {error}=await db.rpc("pa_sign",{p_id:r.id,p_name:nm.value.trim(),p_sig:s,p_checks:{read:true,agree:true,self:true,opened:[...seen]},p_ua:navigator.userAgent});
-      if(error){ok.disabled=false;return alert("서명하지 못했어요: "+error.message)}toast("서명했어요 ✓ 계약이 맺어졌어요");open=r.id;load()};
+  if(canSign){const need=[];/* 적어야 할 노란 칸: [확인 함수, 칸] */
+    const yck=t=>{const c=el("input",{type:"checkbox"}),l=el("label",{className:"yf"},[c,el("span",{textContent:t})]);c.onchange=()=>upd();need.push([()=>c.checked,l]);return {c,l}};
+    const yin=(t,ph,max,opt)=>{const i=el("input",{maxLength:max||60,placeholder:ph||"",className:"yf"}),l=el("label",{className:"fl"},[el("span",{textContent:t}),i]);i.oninput=()=>{if(opt)i.classList.toggle("ok",!!i.value.trim());upd()};if(opt)i.classList.add("yo");else need.push([()=>!!i.value.trim(),i]);return {i,l}};
+    const ysg=t=>{let v="";const b=el("button",{type:"button",className:"sgb yf",textContent:"여기를 눌러 서명"}),l=el("div",{className:"fl"},[el("span",{textContent:t}),b]);
+      b.onclick=async()=>{let x="";if(window.RIFDOC&&RIFDOC.signPad){x=await RIFDOC.signPad({title:t,ui:RIFDOC.UI.ko})}else{x=prompt("서명 창을 열지 못했어요. 새로고침한 뒤 다시 해 주세요.")&&""}if(x){v=x;b.replaceChildren(el("img",{src:x,alt:t}));upd()}};need.push([()=>!!v,b]);return {get:()=>v,l}};
+    const c1=yck("위 문서를 모두 열어 끝까지 읽었습니다."),c2=yck("문서의 내용에 동의하며, 이 전자서명이 종이 계약서의 서명과 같은 효력을 갖는 데 동의합니다."),c3=yck("본인이 직접 서명합니다."),nm=yin("이름 (본명)","이름"),sg=ysg("파트너 서명");
+    let G=null;if(r.minor){G={n:yin("법정대리인 성명","성명"),r:yin("파트너와의 관계","예: 부, 모",30),t:yin("법정대리인 연락처 (선택)","전화번호",80,true),a:yck("법정대리인 본인이 위 문서(법정대리인 동의서 포함)를 읽었고, 이 계약에 동의하며 직접 서명합니다."),s:ysg("법정대리인 서명")}}
+    const ok=el("button",{type:"button",className:"btn",textContent:"동의하고 서명",disabled:true}),dc=el("button",{type:"button",className:"btn ghost",textContent:"거절"}),left=el("div",{className:"left"});
+    upd=()=>{const unread=r.docs.length-seen.size;let n=0;need.forEach(([f,e])=>{const d=f();e.classList.toggle("ok",d);if(!d)n++});
+      left.className="left"+(!unread&&!n?" ok":"");left.textContent=unread?"문서 "+unread+"개를 아직 읽지 않았어요. 위에서 모두 열어 끝까지 읽어 주세요.":n?"노란 칸 "+n+"곳이 남았어요.":"모두 적었어요. 아래 '동의하고 서명'을 눌러 주세요.";ok.disabled=!!unread||!!n};upd();
+    ok.onclick=async()=>{if(ok.disabled)return;if(!confirm("'"+r.title+"'에 서명할까요?\n서명한 뒤에는 되돌릴 수 없어요."))return;ok.disabled=true;
+      const checks={read:true,agree:true,self:true,opened:[...seen]};if(G)checks.guardian={name:G.n.i.value.trim(),rel:G.r.i.value.trim(),contact:G.t.i.value.trim(),sig:G.s.get(),agree:true};
+      const {error}=await db.rpc("pa_sign",{p_id:r.id,p_name:nm.i.value.trim(),p_sig:sg.get(),p_checks:checks,p_ua:navigator.userAgent});
+      if(error){ok.disabled=false;return alert("서명하지 못했어요: "+error.message)}toast("서명했어요. 계약이 맺어졌어요");open=r.id;load()};
     dc.onclick=async()=>{const why=prompt("거절하는 이유를 적어 주세요 (대표에게 전달돼요).","");if(why===null)return;const {error}=await db.rpc("pa_close",{p_id:r.id,p_action:"decline",p_reason:why});if(error)return alert(error.message);toast("거절했어요");load()};
-    w.append(el("h4",{textContent:"확인하고 서명"}),hint,el("label",{className:"ck"},[c1,el("span",{textContent:"위 문서를 모두 열어 끝까지 읽었습니다."})]),el("label",{className:"ck"},[c2,el("span",{textContent:"문서의 내용에 동의하며, 이 전자서명이 종이 계약서의 서명과 같은 효력을 갖는 데 동의합니다."})]),el("label",{className:"ck"},[c3,el("span",{textContent:"본인이 직접 서명합니다."})]),
-      el("div",{className:"af",style:"margin-top:10px"},[el("label",{},[el("span",{textContent:"이름"}),nm]),el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"서명"}),sg.box]),el("div",{className:"abar w2",style:"margin:0"},[ok,dc])]))}
+    w.append(el("div",{className:"ps noprint"},[el("h4",{textContent:"확인하고 서명"}),el("p",{textContent:"노란 칸이 적을 곳이에요. 위의 문서를 모두 열어 읽은 뒤, 노란 칸에 체크하고 이름과 서명을 남겨 주세요. 다 적으면 칸이 초록색으로 바뀌어요."}),
+      el("h5",{textContent:"동의"}),c1.l,c2.l,c3.l,el("h5",{textContent:"파트너"}),el("div",{className:"fg"},[nm.l,sg.l]),
+      ...(G?[el("h5",{textContent:"법정대리인 (미성년 파트너)"}),el("p",{textContent:"파트너가 미성년자여서 법정대리인(부모 등)의 동의와 서명이 함께 필요해요. 법정대리인이 직접 읽고 적어 주세요."}),G.a.l,el("div",{className:"fg"},[G.n.l,G.r.l,G.t.l,G.s.l])]:[]),
+      left,el("div",{className:"abar",style:"margin:12px 0 0"},[ok,dc])]))}
   if(ROLE.boss&&r.status==="sent"&&!mine){const slot=el("div",{className:"noprint"});w.append(slot);
     bizBox().then(b=>{if(!b||!slot.isConnected)return;const MF=mailForm({to:r.mailed_to||r.partner_email,sub:mSub(r.title),body:mBody(r.partner_name,r.title,r.no)}),bs=el("button",{type:"button",className:"btn small",textContent:r.mailed_at?"메일 다시 보내기":"메일 보내기"});
       bs.onclick=async()=>{const c=MF.check();if(c)return alert(c);if(!confirm(r.no+" 서명 요청을 "+MF.to.value.trim()+" 주소로 보낼까요?\n"+BIZ+"에서 메일이 바로 나가요."))return;bs.disabled=true;const t0=bs.textContent;bs.textContent="메일을 보내는 중…";
