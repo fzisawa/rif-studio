@@ -243,10 +243,19 @@ function draw(){const box=$("pg");if(!box)return;
 
 async function signs(){try{const {data}=await db.from("doc_signs").select("kind,img");SIGNS={};(data||[]).forEach(x=>{if(typeof x.img==="string"&&x.img.startsWith("data:image/png;base64,"))SIGNS[x.kind]=x.img})}catch(_){SIGNS={}}}
 function start(){const tb=document.querySelector('#tabs button[data-t="g"]');if(!tb)return;tb.addEventListener("click",async()=>{if(!SIGNS)await signs();await fxLoad();load(true)});
-  /* 직책은 로그인한 뒤에만 물어봐요. 대표 · 경영지원이면 탭을 보이고, 다른 계정으로 바뀌면 다시 확인해요 */
-  let who="";setInterval(async()=>{const m=me();if(m===who)return;who=m;ROLE=null;rows=[];cur=null;F=null;mode="list";SIGNS=null;badge(0);if(chan){try{db.removeChannel(chan)}catch(_){}chan=null}
-    if(!m){tb.hidden=true;return}
-    try{const {data}=await db.rpc("my_roles");ROLE=data||{};const ok=!!(ROLE.mgmt||ROLE.boss||ROLE.owner);tb.hidden=!ok;if(ok){count();live()}}catch(_){tb.hidden=true}},1500)}
+  /* 직책은 로그인한 뒤에만 물어봐요. 대표 · 경영지원이면 탭을 보이고, 다른 계정으로 바뀌면 다시 확인해요.
+     - 로그인이 확인되면 바로(0.4초마다 살핌) 물어보고, 물어보다 실패하면 다음 차례에 다시 물어봐요 (예전에는 한 번 실패하면 새로 고칠 때까지 탭이 안 보였어요)
+     - 지난번에 탭이 보였던 계정이면 답을 기다리지 않고 먼저 보여요. 서버가 아니라고 하면 바로 숨겨요 (내용은 서버가 따로 막아요) */
+  let who="",seen="",asking=false;const KEY=m=>"rifcc:tab:"+m;
+  const check=async()=>{const m=me();
+    if(m!==seen){seen=m;who="";ROLE=null;rows=[];cur=null;F=null;mode="list";SIGNS=null;badge(0);if(chan){try{db.removeChannel(chan)}catch(_){}chan=null}
+      if(!m){tb.hidden=true;return}
+      try{if(localStorage.getItem(KEY(m))==="1")tb.hidden=false;else tb.hidden=true}catch(_){tb.hidden=true}}
+    if(!m||who===m||asking)return;asking=true;
+    try{const {data,error}=await db.rpc("my_roles");if(error||!data||typeof data!=="object")throw new Error("roles");if(me()!==m)return;
+      who=m;ROLE=data;const ok=!!(ROLE.mgmt||ROLE.boss||ROLE.owner);tb.hidden=!ok;try{if(ok)localStorage.setItem(KEY(m),"1");else localStorage.removeItem(KEY(m))}catch(_){}
+      if(ok){count();live()}}catch(_){}finally{asking=false}};
+  check();setInterval(check,400)}
 start();
 return {load,count};
 })();
