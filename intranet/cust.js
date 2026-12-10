@@ -32,6 +32,7 @@ const css=`#pg [hidden]{display:none!important}
 #pg .gq-f .w2{grid-column:1/-1}
 #pg .gq-card input:not([type=checkbox]):not([type=radio]),#pg .gq-card select,#pg .gq-card textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
 #pg .gq-link input{width:auto}
+#pg .gq-mw{display:grid;gap:3px;min-width:0}#pg .gq-cv{font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums;min-height:1em}
 #pg .gq-note{font-size:12.5px;color:var(--mut);line-height:1.55;margin:6px 0 0}
 #pg .gq-it{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(180px,2.2fr) minmax(90px,.9fr) 74px minmax(110px,1fr) auto;gap:8px;align-items:start;margin:0 0 8px}
 #pg .gq-it.h{font-size:12px;color:var(--mut);font-weight:700;margin-bottom:4px}
@@ -97,10 +98,19 @@ async function count(){try{const {count:n}=await db.from("cust_contracts").selec
 function live(){if(chan)return;try{chan=db.channel("cust-feed").on("postgres_changes",{event:"INSERT",schema:"public",table:"erp_feed"},p=>{const r=p.new||{};if(r.kind!=="cc")return;const tb=document.querySelector('#tabs button[data-t="g"]');if(tb&&tb.getAttribute("aria-pressed")==="true"&&mode!=="edit")load(true);else count()}).subscribe()}catch(_){}}
 
 /* ── 작성 화면 ── */
-const blank=()=>({id:null,lang:"ja",cust_name:"",cust_contact:"",title:"",quote_date:today(),valid_until:plus(today(),14),memo:"",test:false,
-  quote:{region:"ov",cur:"USD",items:[{cat:"mix",desc:"",creator:"",rev:"2",amt:""}],opts:{},prepay:false,due:"",files:"",excl:"y",credit:"",pub:"open",pub_when:"",rev_price:"",rush_rate:"",fix_days:14,sub:"",special:""}});
-const fromRow=r=>({id:r.id,no:r.no,lang:r.lang,cust_name:r.cust_name,cust_contact:r.cust_contact,title:r.title,quote_date:r.quote_date,valid_until:r.valid_until,memo:r.memo||"",test:!!r.test,
+const blank=()=>({id:null,auto:true,lang:"ko",cust_name:"",cust_contact:"",title:"",quote_date:today(),valid_until:plus(today(),14),memo:"",test:false,
+  quote:{region:"kr",cur:"KRW",items:[{cat:"mix",desc:"",creator:"",rev:"2",amt:""}],opts:{},prepay:false,due:"",files:"",excl:"y",credit:"",pub:"open",pub_when:"",rev_price:"",rush_rate:"",fix_days:14,sub:"",special:""}});
+/* 원화로 적은 기준 금액(src)이 저장돼 있으면 되살려요. 없으면: 원화 문서는 자동 환산을 켜 두고, 외화로 직접 적은 문서는 꺼 둬요 */
+const fromRow=r=>{const f=fromRow0(r),s=r.src&&typeof r.src==="object"?r.src:null,q=f.quote;f.auto=s?!!s.auto:(q.cur||"KRW")==="KRW";
+  if(s&&s.auto){(s.items||[]).forEach((v,i)=>{if(q.items[i])q.items[i].krw=v});Object.keys(s.opts||{}).forEach(k=>{if(q.opts[k])q.opts[k].krw=s.opts[k]});q.rev_price_krw=s.rev}return f};
+const fromRow0=r=>({id:r.id,no:r.no,lang:r.lang,cust_name:r.cust_name,cust_contact:r.cust_contact,title:r.title,quote_date:r.quote_date,valid_until:r.valid_until,memo:r.memo||"",test:!!r.test,
   quote:(q=>{if(!Array.isArray(q.items)||!q.items.length)q.items=[{cat:"mix",desc:"",creator:"",rev:"2",amt:""}];if(!q.opts||typeof q.opts!=="object")q.opts={};return q})(JSON.parse(JSON.stringify(r.quote||{})))});
+/* 해외 판매가 환산: 스토어와 같은 식. 원화에 가산율을 더해 100원 단위로 올리고, 그 금액을 환율로 나눠요 (달러는 센트 올림, 엔은 1엔 올림) */
+let FX=null;
+const fxLoad=async()=>{if(FX)return FX;try{const {data}=await db.from("store_settings").select("usd_rate,jpy_rate,ovs_markup").eq("id",1).maybeSingle();FX={usd:Number(data&&data.usd_rate)||0,jpy:Number(data&&data.jpy_rate)||0,m:Number(data&&data.ovs_markup)||0}}catch(_){FX={usd:0,jpy:0,m:0}}return FX};
+const ovs=krw=>{const v=Math.max(0,Math.round(Number(krw)||0)),m=Math.round(((FX&&FX.m)||0)*10);return m>0&&v>0?Math.ceil(v*(1000+m)/100000)*100:v};
+const conv=(krw,cur)=>{if(krw===""||krw==null)return"";const p=ovs(krw);if(cur==="USD")return FX&&FX.usd?Math.ceil(p/FX.usd*100-1e-9)/100:"";if(cur==="JPY")return FX&&FX.jpy?Math.ceil(p/FX.jpy-1e-9):"";return p};
+const REG={kr:"KRW",jp:"JPY",ov:"USD"};
 const calc=q=>{const usd=q.cur==="USD",r=v=>{const n=Math.max(0,Number(v)||0);return usd?Math.round(n*100)/100:Math.round(n)};
   let tot=0;(q.items||[]).forEach(i=>tot+=r(i.amt));OPTS.forEach(([k])=>{const o=q.opts&&q.opts[k];if(o&&o.on)tot+=r(o.amt)});tot=usd?Math.round(tot*100)/100:tot;
   const dep=q.prepay?tot:usd?Math.round(tot*50)/100:Math.ceil(tot/2);return {tot,dep,bal:usd?Math.round((tot-dep)*100)/100:tot-dep}};
@@ -108,40 +118,60 @@ function editor(){const q=F.quote,w=E("div",{className:"gq-card"});
   const bind=(o,k,inp,ev)=>{inp[ev||"oninput"]=()=>{o[k]=inp.type==="checkbox"?inp.checked:inp.value;sums()};return inp};
   const tx=(o,k,p)=>bind(o,k,E("input",Object.assign({value:o[k]==null?"":o[k]},p||{})));
   const num=(o,k,p)=>bind(o,k,E("input",Object.assign({type:"number",min:0,step:"any",inputMode:"decimal",value:o[k]==null||o[k]===0?"":o[k]},p||{})));
+  /* 금액 칸: 해외 주문에서 '원화로 적기'가 켜져 있으면 원화를 적고, 바로 아래에 고객 통화로 바뀐 금액을 보여 줘요 */
+  const A=()=>!!F.auto&&q.region!=="kr"&&!!FX&&(q.cur==="KRW"||(q.cur==="USD"&&FX.usd>0)||(q.cur==="JPY"&&FX.jpy>0));
+  const kk=k=>k==="amt"?"krw":k+"_krw";
+  const mnum=(o,k,p)=>{if(!A())return num(o,k,p);const K=kk(k),out=E("small",{className:"gq-cv",style:"display:block"}),inp=E("input",Object.assign({type:"number",min:0,step:"1",inputMode:"numeric",value:o[K]==null?"":o[K]},p||{},{placeholder:"원화 (₩)"}));
+    const show=()=>{out.textContent=o[k]===""||o[k]==null?"":"→ "+money(o[k],q.cur)};inp.oninput=()=>{o[K]=inp.value;o[k]=conv(inp.value,q.cur);show();sums()};show();return E("span",{className:"gq-mw"},[inp,out])};
+  const holders=()=>[...q.items.map(it=>[it,"amt"]),...OPTS.map(([k])=>[q.opts[k]||(q.opts[k]={on:false,amt:""}),"amt"]),[q,"rev_price"]];
+  /* 지역 · 통화 · 자동 환산이 바뀔 때 금액을 다시 맞춰요. was = 바뀌기 전 통화 */
+  const resync=(was,wa)=>{holders().forEach(([o,k])=>{const K=kk(k),has=v=>v!=null&&v!=="";
+      if(A()){if(!wa&&was==="KRW")o[K]=has(o[k])?o[k]:"";if(has(o[K]))o[k]=conv(o[K],q.cur)}       /* 원화로 직접 적던 금액은 기준 금액이 돼요 */
+      else if(wa&&q.region==="kr"&&q.cur==="KRW"&&has(o[K]))o[k]=o[K]});                                /* 대한민국으로 돌아오면 적어 둔 원화 그대로 */
+    drawItems();drawOpts();drawRev();fxNote();sums()};
   const sumBox=E("div",{className:"gq-sum"});
   function sums(){const c=calc(q);sumBox.replaceChildren(E("div",{},["합계 (부가세 포함)",E("b",{textContent:money(c.tot,q.cur)})]),...(q.prepay?[E("div",{},["전액 선결제",E("b",{textContent:money(c.tot,q.cur)})])]:[E("div",{},["착수금 (50%)",E("b",{textContent:money(c.dep,q.cur)})]),E("div",{},["잔금",E("b",{textContent:money(c.bal,q.cur)})])]))}
-  const lang=bind(F,"lang",sel([["ja","일본어"],["en","영어"],["ko","한국어"]],F.lang),"onchange");
-  const region=sel([["ov","해외 (해외 판매가)"],["kr","국내"]],q.region||"kr"),curS=sel([["USD","미국 달러 (USD)"],["KRW","원 (KRW)"]],q.cur||"KRW");
-  region.onchange=()=>{q.region=region.value};curS.onchange=()=>{q.cur=curS.value;sums()};
+  const lang=bind(F,"lang",sel([["ko","한국어"],["ja","일본어"],["en","영어"]],F.lang),"onchange");
+  const region=sel([["kr","대한민국"],["jp","일본 (해외 판매가)"],["ov","그 밖의 해외 (해외 판매가)"]],q.region||"kr"),curS=sel([["KRW","원 (KRW)"],["JPY","일본 엔 (JPY)"],["USD","미국 달러 (USD)"]],q.cur||"KRW");
+  /* 주문 지역을 바꾸면 통화가 따라 바뀌어요 (대한민국 → 원, 일본 → 엔, 그 밖 → 달러). 통화는 따로 고칠 수도 있어요 */
+  region.onchange=()=>{const was=q.cur,wa=A();q.region=region.value;q.cur=REG[q.region]||"KRW";curS.value=q.cur;resync(was,wa)};curS.onchange=()=>{const was=q.cur,wa=A();q.cur=curS.value;resync(was,wa)};
+  const auto=E("input",{type:"checkbox",checked:!!F.auto}),autoRow=E("label",{className:"gq-ck"},[auto,E("span",{textContent:"금액을 원화로 적으면 고객 통화로 자동으로 바꾸기 (해외 판매가 기준)"})]),fxBox=E("p",{className:"gq-note"});
+  auto.onchange=()=>{const was=q.cur,wa=A();F.auto=auto.checked;resync(was,wa)};
+  function fxNote(){autoRow.hidden=q.region==="kr";const n=FX||{};fxBox.hidden=q.region==="kr";
+    fxBox.textContent=A()?"금액 칸에 국내 판매가(원)를 적어 주세요. 가산율 "+n.m+"%를 더해 100원 단위로 올린 뒤"+(q.cur==="USD"?" 1달러 = "+n.usd.toLocaleString("ko-KR",{maximumFractionDigits:4})+"원으로 나눠요 (센트 올림).":q.cur==="JPY"?" 1엔 = "+n.jpy.toLocaleString("ko-KR",{maximumFractionDigits:4})+"원으로 나눠요 (1엔 단위 올림).":" 원화 그대로 적어요.")+" 가산율과 환율은 스토어 설정의 값이에요. 고객 문서에는 바뀐 금액만 나와요."
+      :F.auto&&q.region!=="kr"?"스토어 설정에 환율이 없어서 자동으로 바꾸지 못해요. 금액을 "+q.cur+"로 직접 적어 주세요.":"금액을 "+q.cur+"로 직접 적어요."}
   const itBox=E("div");
   function drawItems(){itBox.replaceChildren(E("div",{className:"gq-it h"},["구분","작업 내용 · 사양","작업자 (지명 시)","수정 횟수","금액",""].map(t=>E("span",{textContent:t}))),
     ...q.items.map((it,i)=>{const known=CATS.some(c=>c[0]===it.cat)||!it.cat,cs=sel([...CATS,["_","직접 입력"]],known?(it.cat||"mix"):"_"),ct=E("input",{value:known?"":it.cat,placeholder:"구분 (고객 언어로)",hidden:known,maxLength:40,style:"margin-top:6px"});
       if(!it.cat)it.cat=cs.value;cs.onchange=()=>{ct.hidden=cs.value!=="_";it.cat=cs.value==="_"?ct.value:cs.value};ct.oninput=()=>{it.cat=ct.value};
       const de=bind(it,"desc",E("textarea",{value:it.desc||"",maxLength:600,placeholder:"예: 1曲のミックス（ボーカル補正込み）/ WAV 48kHz 24bit"})),rm=btn("빼기","btn small",()=>{q.items.splice(i,1);if(!q.items.length)q.items.push({cat:"mix",desc:"",creator:"",rev:"2",amt:""});drawItems();sums()});
-      return E("div",{className:"gq-it"},[E("div",{},[cs,ct]),de,tx(it,"creator",{maxLength:80,placeholder:"활동명"}),tx(it,"rev",{maxLength:20,inputMode:"numeric",placeholder:"2"}),num(it,"amt",{placeholder:"금액"}),rm])}))}
+      return E("div",{className:"gq-it"},[E("div",{},[cs,ct]),de,tx(it,"creator",{maxLength:80,placeholder:"활동명"}),tx(it,"rev",{maxLength:20,inputMode:"numeric",placeholder:"2"}),mnum(it,"amt",{placeholder:"금액"}),rm])}))}
   drawItems();
   const add=btn("＋ 줄 추가","btn small",()=>{if(q.items.length>=20)return alert("작업은 20줄까지 넣을 수 있어요.");q.items.push({cat:"mix",desc:"",creator:"",rev:"2",amt:""});drawItems()});
-  const opBox=E("div",{},OPTS.map(([k,t])=>{const o=q.opts[k]||(q.opts[k]={on:false,amt:""}),c=E("input",{type:"checkbox",checked:!!o.on}),a=num(o,"amt",{placeholder:"추가 금액",disabled:!o.on});c.onchange=()=>{o.on=c.checked;a.disabled=!o.on;sums()};return E("div",{className:"gq-op"},[E("label",{},[c,E("span",{textContent:t})]),a])}));
+  const opBox=E("div"),revBox=E("span",{style:"display:block"});
+  function drawOpts(){opBox.replaceChildren(...OPTS.map(([k,t])=>{const o=q.opts[k]||(q.opts[k]={on:false,amt:""}),c=E("input",{type:"checkbox",checked:!!o.on}),a=mnum(o,"amt",{placeholder:"추가 금액"}),ai=a.tagName==="INPUT"?a:a.querySelector("input");ai.disabled=!o.on;c.onchange=()=>{o.on=c.checked;ai.disabled=!o.on;sums()};return E("div",{className:"gq-op"},[E("label",{},[c,E("span",{textContent:t})]),a])}))}
+  function drawRev(){revBox.replaceChildren(mnum(q,"rev_price"))}
+  drawOpts();drawRev();
   const pre=bind(q,"prepay",E("input",{type:"checkbox",checked:!!q.prepay}),"onchange"),tst=bind(F,"test",E("input",{type:"checkbox",checked:!!F.test}),"onchange");
   const pub=sel([["open","공개 예정"],["private","비공개 요청"]],q.pub||"open"),pw=bind(q,"pub_when",E("input",{type:"month",value:q.pub_when||""}));pub.onchange=()=>{q.pub=pub.value;pw.disabled=q.pub==="private"};pw.disabled=q.pub==="private";
   const excl=sel([["y","독점 (고객만 이용)"],["n","비독점"]],q.excl||"y");excl.onchange=()=>{q.excl=excl.value};
   const pv=E("div");
-  const save=async()=>{if(busy)return null;busy=true;try{const {data,error}=await db.rpc("cc_save",{p:{id:F.id,lang:F.lang,cust_name:F.cust_name,cust_contact:F.cust_contact,title:F.title,quote_date:F.quote_date,valid_until:F.valid_until,memo:F.memo,test:F.test,quote:q}});if(error)throw error;F.id=data.id;F.no=data.no;return data}catch(e){err(e);return null}finally{busy=false}};
+  const save=async()=>{if(busy)return null;busy=true;try{const {data,error}=await db.rpc("cc_save",{p:{id:F.id,lang:F.lang,cust_name:F.cust_name,cust_contact:F.cust_contact,title:F.title,quote_date:F.quote_date,valid_until:F.valid_until,memo:F.memo,test:F.test,quote:q,src:{auto:!!F.auto,m:(FX||{}).m||0,usd:(FX||{}).usd||0,jpy:(FX||{}).jpy||0,items:q.items.map(i=>i.krw==null?"":i.krw),opts:OPTS.reduce((a,[k])=>{const o=q.opts[k];if(o&&o.krw!=null&&o.krw!=="")a[k]=o.krw;return a},{}),rev:q.rev_price_krw==null?"":q.rev_price_krw}}});if(error)throw error;F.id=data.id;F.no=data.no;return data}catch(e){err(e);return null}finally{busy=false}};
   const bSave=btn("저장","btn",async()=>{if(await save()){toast("저장했어요");const f=await full(F.id);if(f){cur=f;F=fromRow(f)}await load();mode="edit";draw()}});
   const bPrev=btn("저장하고 미리 보기","btn ghost",async()=>{if(!(await save()))return;const f=await full(F.id);if(!f)return;cur=f;try{const d=await docData(f);pv.replaceChildren(E("p",{className:"gq-note",textContent:"고객에게 보이는 모습이에요 ("+LN[f.lang]+"). 서명 칸은 보낸 뒤에 채워져요."}),paper(RIFDOC.render(d,{lang:f.lang,mode:"view"}).el));pv.scrollIntoView({block:"start",behavior:"smooth"})}catch(e){err(e)}});
   const bSend=ROLE.boss||ROLE.owner?btn("서명하고 보내기","btn",async()=>{if(!(await save()))return;const f=await full(F.id);if(!f)return;cur=f;mode="send";draw();$("pg").scrollIntoView({block:"start"})}):null;
   const bDel=F.id?btn("지우기","btn danger",async()=>{if(!confirm((F.no||"이 문서")+"를 지울까요? 되돌릴 수 없어요."))return;const {error}=await db.rpc("cc_delete",{p_id:F.id});if(error)return err(error);toast("지웠어요");cur=null;F=null;mode="list";load()}):null;
   const bClose=btn("닫기","btn ghost",()=>{cur=null;F=null;mode="list";load()});
   w.append(E("h3",{textContent:F.no?F.no+" 고치기":"새 견적 · 계약"}),E("p",{className:"gq-note",textContent:"작업 내용 · 크레딧 · 납품 파일 · 특별 조건처럼 직접 적는 칸은 적은 그대로 고객에게 보여요. 고객 언어로 적어 주세요. 조문과 항목 이름은 고른 언어로 자동으로 나와요."}),
-    E("h4",{textContent:"기본"}),E("div",{className:"gq-f"},[lab("문서 언어",lang),lab("고객 (상호 · 활동명)",tx(F,"cust_name",{maxLength:120})),lab("담당자 · 연락처",tx(F,"cust_contact",{maxLength:200,placeholder:"이름 · 이메일 또는 디스코드"})),lab("작업명",tx(F,"title",{maxLength:200})),lab("주문 지역",region),lab("통화",curS),lab("견적일",tx(F,"quote_date",{type:"date"})),lab("서명 기한 (유효기간)",tx(F,"valid_until",{type:"date"}))]),
-    E("h4",{textContent:"작업 내용과 금액"}),itBox,add,E("h4",{textContent:"옵션"}),opBox,E("label",{className:"gq-ck"},[pre,E("span",{textContent:"전액 선결제 (착수금 · 잔금으로 나누지 않아요)"})]),sumBox,
+    E("h4",{textContent:"기본"}),E("div",{className:"gq-f"},[lab("문서 언어",lang),lab("고객 (상호 · 활동명)",tx(F,"cust_name",{maxLength:120})),lab("담당자 · 연락처",tx(F,"cust_contact",{maxLength:200,placeholder:"이름 · 이메일 또는 디스코드"})),lab("작업명",tx(F,"title",{maxLength:200})),lab("주문 지역",region),lab("통화 (지역을 바꾸면 따라 바뀌어요)",curS),lab("견적일",tx(F,"quote_date",{type:"date"})),lab("서명 기한 (유효기간)",tx(F,"valid_until",{type:"date"}))]),
+    E("h4",{textContent:"작업 내용과 금액"}),autoRow,fxBox,itBox,add,E("h4",{textContent:"옵션"}),opBox,E("label",{className:"gq-ck"},[pre,E("span",{textContent:"전액 선결제 (착수금 · 잔금으로 나누지 않아요)"})]),sumBox,
     E("h4",{textContent:"조건"}),E("div",{className:"gq-f"},[lab("마감일 (납품 예정일)",tx(q,"due",{type:"date"})),lab("납품 파일",tx(q,"files",{maxLength:200,placeholder:"예: WAV 48kHz/24bit · MP3"})),lab("독점 여부",excl),lab("크레딧 표기 (꼭 적어요)",tx(q,"credit",{maxLength:200,placeholder:"예: Mix: 활동명 (RIF STUDIO)"})),lab("공개",pub),lab("공개 시기",pw),
-      lab("추가 수정 단가 (1회당)",num(q,"rev_price")),lab("급행 가산",tx(q,"rush_rate",{maxLength:80,placeholder:"예: +30%"})),lab("오류 수정 기간 (승인 후 며칠, 14일 이상)",bind(q,"fix_days",E("input",{type:"number",min:14,max:730,step:1,value:q.fix_days||14}))),lab("정기 주문 (해당할 때만)",tx(q,"sub",{maxLength:300,placeholder:"월 분량 · 결제일 · 남은 분량 · 해지 방법"})),
+      lab("추가 수정 단가 (1회당)",revBox),lab("급행 가산",tx(q,"rush_rate",{maxLength:80,placeholder:"예: +30%"})),lab("오류 수정 기간 (승인 후 며칠, 14일 이상)",bind(q,"fix_days",E("input",{type:"number",min:14,max:730,step:1,value:q.fix_days||14}))),lab("정기 주문 (해당할 때만)",tx(q,"sub",{maxLength:300,placeholder:"월 분량 · 결제일 · 남은 분량 · 해지 방법"})),
       lab("특별 조건",bind(q,"special",E("textarea",{value:q.special||"",maxLength:1500,rows:3})),"w2")]),
     E("h4",{textContent:"안에서만 보는 것"}),E("div",{className:"gq-f"},[lab("내부 메모 (고객에게 보이지 않아요)",bind(F,"memo",E("textarea",{value:F.memo||"",maxLength:1000,rows:2})),"w2")]),
     E("label",{className:"gq-ck"},[tst,E("span",{textContent:"시험용 문서로 만들기 (문서에 '시험용 · 효력 없음'이 찍히고, 서명이 끝나도 대표가 지울 수 있어요)"})]),
     E("div",{className:"gq-bar",style:"margin:16px 0 0"},[bSave,bPrev,bSend,bDel,bClose]),pv);
-  sums();return w}
+  fxNote();sums();return w}
 
 /* ── 서명하고 보내기 (대표) ── */
 function sender(){const r=cur,w=E("div",{className:"gq-card"}),pv=E("div");
@@ -196,7 +226,7 @@ function draw(){const box=$("pg");if(!box)return;
     rows.length?E("div",{className:"mtw"},[E("table",{className:"mt"},[E("thead",{},[E("tr",{},["번호","고객 · 작업","언어","합계","상태","날짜"].map(t=>E("th",{textContent:t})))]),E("tbody",{},trs)])]):E("p",{className:"note",textContent:"아직 만든 문서가 없어요."}))}
 
 async function signs(){try{const {data}=await db.from("doc_signs").select("kind,img");SIGNS={};(data||[]).forEach(x=>{if(typeof x.img==="string"&&x.img.startsWith("data:image/png;base64,"))SIGNS[x.kind]=x.img})}catch(_){SIGNS={}}}
-function start(){const tb=document.querySelector('#tabs button[data-t="g"]');if(!tb)return;tb.addEventListener("click",async()=>{if(!SIGNS)await signs();load(true)});
+function start(){const tb=document.querySelector('#tabs button[data-t="g"]');if(!tb)return;tb.addEventListener("click",async()=>{if(!SIGNS)await signs();await fxLoad();load(true)});
   /* 직책은 로그인한 뒤에만 물어봐요. 대표 · 경영지원이면 탭을 보이고, 다른 계정으로 바뀌면 다시 확인해요 */
   let who="";setInterval(async()=>{const m=me();if(m===who)return;who=m;ROLE=null;rows=[];cur=null;F=null;mode="list";SIGNS=null;badge(0);if(chan){try{db.removeChannel(chan)}catch(_){}chan=null}
     if(!m){tb.hidden=true;return}

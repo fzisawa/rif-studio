@@ -18,7 +18,7 @@ const UI={
   ja:{need:"必須",opt:"任意",tap:"タップして署名",redo:"タップして署名し直す",sigT:"署名",sigH:"下の枠に指またはマウスで署名してください。",sigG:"こちらに署名",clear:"消去",cancel:"キャンセル",ok:"署名を確定",gname:"法定代理人の氏名",gsign:"法定代理人の署名",phName:"氏名",phDisp:"商号または活動名",phBiz:"事業者の場合",phAddr:"事業者の場合",phCont:"メールアドレスまたは連絡先",making:"PDFを作成しています"},
   en:{need:"Required",opt:"Optional",tap:"Tap to sign",redo:"Tap to sign again",sigT:"Signature",sigH:"Please sign in the box below with your finger or mouse.",sigG:"Sign here",clear:"Clear",cancel:"Cancel",ok:"Use this signature",gname:"Name of legal guardian",gsign:"Signature of legal guardian",phName:"Full name",phDisp:"Business or activity name",phBiz:"If a business",phAddr:"If a business",phCont:"Email or other contact",making:"Preparing your PDF"}};
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],MONF=["January","February","March","April","May","June","July","August","September","October","November","December"];
-const money=(n,cur)=>{n=Number(n)||0;return cur==="USD"?"US$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"₩"+Math.round(n).toLocaleString("en-US")};
+const money=(n,cur)=>{n=Number(n)||0;return cur==="JPY"?"¥"+Math.round(n).toLocaleString("en-US"):cur==="USD"?"US$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"₩"+Math.round(n).toLocaleString("en-US")};
 const date=(s,L)=>{if(!s)return"";const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s));if(!m)return String(s);const y=+m[1],mo=+m[2],d=+m[3];return L==="ja"?y+"年"+mo+"月"+d+"日":L==="en"?MONF[mo-1]+" "+d+", "+y:y+". "+mo+". "+d+"."};
 const month=(s,L)=>{const m=/^(\d{4})-(\d{2})$/.exec(String(s||""));if(!m)return"";const y=+m[1],mo=+m[2];return L==="ja"?y+"年"+mo+"月":L==="en"?MONF[mo-1]+" "+y:y+"년 "+mo+"월"};
 /* 시각은 한국 시간으로 적어요 (어느 나라에서 열어도 같은 글자) */
@@ -62,7 +62,7 @@ function signPad(o){o=o||{};css();const u=o.ui||UI.ko;return new Promise(done=>{
 /* 문서 그리기 */
 function render(d,o){o=o||{};
   const L=o.lang||d.lang||"ko",T=d.terms&&(d.terms[L]||d.terms[d.lang]||d.terms.ko);if(!T)throw new Error("terms missing");
-  const u=UI[o.uiLang]||UI[L]||UI.ko,q=d.quote||{},cur=q.cur==="USD"?"USD":"KRW",W=T.w,Q=T.q,C=T.c,DOC=T.doc,signed=d.status==="signed",fill=o.mode==="fill"&&d.status==="sent"&&!d.expired;
+  const u=UI[o.uiLang]||UI[L]||UI.ko,q=d.quote||{},cur=q.cur==="USD"||q.cur==="JPY"?q.cur:"KRW",W=T.w,Q=T.q,C=T.c,DOC=T.doc,signed=d.status==="signed",fill=o.mode==="fill"&&d.status==="sent"&&!d.expired;
   const st=o.state||{},req=[],changed=()=>{if(o.onChange)try{o.onChange()}catch(_){}};
   fontFor(L);
   const root=E("div",{className:"rd rd-"+L+(fill?" rd-fillmode":""),lang:L});
@@ -85,7 +85,7 @@ function render(d,o){o=o||{};
   const qs=E("section",{className:"rd-sheet rd-q"+(d.test?" rd-istest":"")},[test(),...head(Q.tag,Q.title,Q.lead)]);
   qs.append(kv([[Q.no,d.no||"",Q.date,[E("span",{className:"rd-nw",textContent:date(d.quote_date,L)}),d.valid_until?" · ":null,d.valid_until?E("span",{className:"rd-nw",textContent:Q.until.replace("{d}",date(d.valid_until,L))}):null]],
     [Q.cust,d.cust_name||"",Q.contact,d.cust_contact||""],
-    [Q.region,q.region==="ov"?Q.region_ov:Q.region_kr,Q.cur,cur==="USD"?Q.cur_USD:Q.cur_KRW],
+    [Q.region,q.region==="jp"?(Q.region_jp||Q.region_ov):q.region==="ov"?Q.region_ov:Q.region_kr,Q.cur,Q["cur_"+cur]||cur],
     [Q.supplier,[DOC.supplier,E("br"),DOC.addr]]]));
   qs.append(E("h2",{textContent:Q.s1}));
   const cat=c=>(W.cats&&W.cats[c])||c||"",rev=r=>/^\d+$/.test(String(r||""))?W.rev_n.replace("{n}",r):(r||"");
