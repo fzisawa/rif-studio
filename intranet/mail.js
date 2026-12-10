@@ -55,7 +55,7 @@ const unreadIn=m=>!m.deleted_at&&!m.done&&!irds.has(m.id);
    (다른 직원 개인 주소로 온 메일은 대표의 '전체 메일'에서만 보이니 숫자에 넣지 않아요) */
 function title(){const n=inbox.filter(m=>unreadIn(m)&&(mineMsg(m)||boxesOf(m).length||(isMgmt()&&isOrph(m)))).length;
   const t=$("ib");if(t){t.hidden=!n;t.textContent=n}
-  document.title=(n?"("+n+") ":"")+"Intranet · RIF STUDIO";return n}
+  document.title=(n?"("+n+") ":"")+((window.RIFZONE&&RIFZONE.id!=="home"&&RIFZONE.name)||"Intranet")+" · RIF STUDIO";return n}
 async function refresh(quiet){await load();if(mode==="list"||quiet!==true)render();else drawFolders();loadUsage()}
 async function loadUsage(){const {data}=await db.rpc("mail_usage");usage=data||null;drawUsage()}
 
@@ -505,6 +505,6 @@ function init(ctx){
     catch(_){}finally{ticking=false}};
   poll=setInterval(tick,60000);
   if(!wake){wake=true;document.addEventListener("visibilitychange",()=>{if(!document.hidden&&started&&Date.now()-lastTick>55000)tick()})}}
-function reset(){started=false;X=null;clearInterval(poll);mailSig=null;inbox=[];outbox=[];boxes=[];drafts=[];tpls=[];bodies={};notes={};picked.clear();compose=null;mode="list";fold="in";selId=null;document.title="Intranet · RIF STUDIO";const t=$("ib");if(t)t.hidden=true}
+function reset(){started=false;X=null;clearInterval(poll);mailSig=null;inbox=[];outbox=[];boxes=[];drafts=[];tpls=[];bodies={};notes={};picked.clear();compose=null;mode="list";fold="in";selId=null;document.title=((window.RIFZONE&&RIFZONE.id!=="home"&&RIFZONE.name)||"Intranet")+" · RIF STUDIO";const t=$("ib");if(t)t.hidden=true}
 return{init,reset,refresh,show:()=>{if(X&&mode==="list")fillRows()}}
 })();
