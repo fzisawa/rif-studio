@@ -68,7 +68,7 @@ const SITE=/^(https:\/\/(www\.)?rif-studio\.com|http:\/\/localhost(:\d+)?)$/.tes
 const link=r=>SITE+"/contract/#t="+r.token;
 const termsOf=async v=>{if(TERMS[v])return TERMS[v];const {data,error}=await db.from("cust_terms").select("ver,body").eq("ver",v).maybeSingle();if(error||!data)throw new Error("조건 문구를 불러오지 못했어요");return TERMS[v]=data.body};
 /* 문서 미리 보기는 따로 떨어진 상자(그림자 DOM) 안에 그려요. 인트라넷의 제목 · 표 스타일이 종이 문서 모양을 바꾸지 않게 */
-const paper=el=>{const host=E("div",{className:"gq-doc"}),sh=host.attachShadow({mode:"open"});sh.append(E("link",{rel:"stylesheet",href:"../contract/doc.css?v=1"}),el);return host};
+const paper=el=>{const host=E("div",{className:"gq-doc"}),sh=host.attachShadow({mode:"open"});sh.append(E("link",{rel:"stylesheet",href:RIFDOC.cssHref}),el);return host};
 const docData=async r=>{const b=await termsOf(r.terms_ver),t={ko:b.ko};t[r.lang]=b[r.lang];return Object.assign({},r,{terms:t,expired:r.status==="sent"&&r.valid_until<today()})};
 
 /* 고객에게 보낼 안내 문구 (고객 언어) + 한국어 뜻 */
@@ -81,7 +81,7 @@ const MSG={
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t)}catch(_){const a=E("textarea",{value:t,style:"position:fixed;opacity:0"});document.body.append(a);a.select();try{document.execCommand("copy")}catch(e){}a.remove()}toast(ok||"복사했어요")};
 
 async function load(keep){const box=$("pg");if(!box)return;
-  if(!$("gqcss")){document.head.append(E("style",{id:"gqcss",textContent:css}));if(!document.querySelector('link[data-gq]')){const l=E("link",{rel:"stylesheet",href:"../contract/doc.css?v=1"});l.dataset.gq="1";document.head.append(l)}}
+  if(!$("gqcss")){document.head.append(E("style",{id:"gqcss",textContent:css}));RIFDOC.css()}
   if(!ROLE){const {data}=await db.rpc("my_roles");ROLE=data||{}}
   if(!(ROLE.mgmt||ROLE.boss||ROLE.owner))return box.replaceChildren(E("p",{className:"note",textContent:"대표와 경영지원만 볼 수 있어요."}));
   const {data,error}=await db.from("cust_contracts").select(LIST).order("created_at",{ascending:false}).limit(400);

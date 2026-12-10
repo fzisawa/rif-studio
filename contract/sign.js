@@ -77,26 +77,26 @@ async function decide(payload,err,btns,setLock){btns.forEach(b=>b.disabled=true)
 
 function submitDlg(){if(!doc||!doc.fill)return;if(doc.left().length){toast(s().missing);next();return}
   const T=D.terms[D.lang]||D.terms.ko,q=D.quote||{},cur=q.cur;
-  modal((c,close,setLock)=>{const ck=E("input",{type:"checkbox"}),cb=E("span",{className:"rd-cb"},[svg(IC.ok)]),lab=E("label",{className:"rd-ckrow rd-fill"},[ck,cb,E("span",{className:"tx",textContent:(T.w&&T.w.esign)||s().esign})]);
-    const err=E("p",{className:"cx-err"}),no=E("button",{type:"button",className:"rd-b",textContent:s().back}),ok=E("button",{type:"button",className:"rd-b p",textContent:s().cfOk,disabled:true});
-    ck.onchange=()=>{lab.classList.toggle("done",ck.checked);ok.disabled=!ck.checked};no.onclick=close;
+  modal((c,close,setLock)=>{const ck=E("input",{type:"checkbox"}),cb=E("span",{className:"rd-cb"},[svg(IC.ok)]),lab=E("label",{className:"rd-ckrow rd-fill"},[ck,cb,E("span",{className:"rd-tx",textContent:(T.w&&T.w.esign)||s().esign})]);
+    const err=E("p",{className:"cx-err"}),no=E("button",{type:"button",className:"rd-b",textContent:s().back}),ok=E("button",{type:"button",className:"rd-b rd-pri",textContent:s().cfOk,disabled:true});
+    ck.onchange=()=>{lab.classList.toggle("rd-done",ck.checked);ok.disabled=!ck.checked};no.onclick=close;
     ok.onclick=async()=>{const st=doc.state,good=await decide({ok:true,quote_ok:!!st.quote_ok,checks:(T.c.checks||[]).map((_,i)=>!!(st.checks&&st.checks[i])),esign:ck.checked,name:st.name||"",display:st.display||"",biz_no:st.biz_no||"",addr:st.addr||"",contact:st.contact||"",
         minor:!!st.minor,guardian_name:st.minor?(st.guardian_name||""):"",guardian_sign:st.minor?(st.guardian_sign||""):"",sign:st.sign||""},err,[ok,no,ck],setLock);
       if(good){close();await load();scrollTo(0,0)}};
     const rows=[[T.q.no,D.no],[T.c.work,D.title],[T.q.total,RIFDOC.money(q.total,cur)]];
     c.append(E("h2",{textContent:s().cfT}),E("p",{textContent:s().cfB}),E("dl",{className:"cx-dl"},rows.flatMap(r=>[E("dt",{textContent:r[0]}),E("dd",{textContent:r[1]||""})])),lab,err,E("div",{className:"cx-modb"},[no,ok]))})}
-function declineDlg(){modal((c,close,setLock)=>{const ta=E("textarea",{maxLength:1000,placeholder:s().dcPh}),err=E("p",{className:"cx-err"}),no=E("button",{type:"button",className:"rd-b",textContent:s().back}),ok=E("button",{type:"button",className:"rd-b p",textContent:s().dcOk});
+function declineDlg(){modal((c,close,setLock)=>{const ta=E("textarea",{maxLength:1000,placeholder:s().dcPh}),err=E("p",{className:"cx-err"}),no=E("button",{type:"button",className:"rd-b",textContent:s().back}),ok=E("button",{type:"button",className:"rd-b rd-pri",textContent:s().dcOk});
     ta.setAttribute("aria-label",s().dcB);no.onclick=close;ok.onclick=async()=>{if(await decide({ok:false,reason:ta.value},err,[ok,no,ta],setLock)){close();await load();scrollTo(0,0)}};
     c.append(E("h2",{textContent:s().dcT}),E("p",{textContent:s().dcB}),ta,err,E("div",{className:"cx-modb"},[no,ok]))})}
 
 /* 다음 작성 칸으로 */
 function next(){if(!doc)return;const left=doc.left();if(!left.length){toast(s().allDone);if(bar)bar.ok.focus();return}
-  const r=left[0];r.el.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});r.el.classList.remove("pulse");void r.el.offsetWidth;r.el.classList.add("pulse");setTimeout(()=>r.el.classList.remove("pulse"),2400);setTimeout(()=>{if(r.focus)r.focus()},420)}
+  const r=left[0];r.el.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});r.el.classList.remove("rd-pulse");void r.el.offsetWidth;r.el.classList.add("rd-pulse");setTimeout(()=>r.el.classList.remove("rd-pulse"),2400);setTimeout(()=>{if(r.focus)r.focus()},420)}
 function progress(){if(!doc||!bar)return;const all=doc.req(),n=all.filter(r=>r.ok()).length;bar.txt.textContent=s().prog.replace("{a}",n).replace("{b}",all.length);bar.fill.style.width=(all.length?Math.round(n/all.length*100):0)+"%";
   const full=n===all.length;bar.prog.classList.toggle("full",full);bar.ok.classList.toggle("wait",!full);bar.nx.hidden=full;
   try{const st=doc.state;sessionStorage.setItem(SK,JSON.stringify({quote_ok:!!st.quote_ok,checks:st.checks||[],name:st.name||"",display:st.display,biz_no:st.biz_no||"",addr:st.addr||"",contact:st.contact,minor:!!st.minor,guardian_name:st.guardian_name||""}))}catch(_){}}
 function showBar(on){const b=$("cxbar");document.body.classList.toggle("cx-filling",on);b.hidden=!on;if(!on){bar=null;b.replaceChildren();return}
-  const txt=E("b"),fill=E("i"),prog=E("div",{className:"cx-prog"},[txt,E("div",{className:"tr"},[fill])]),nx=E("button",{type:"button",className:"rd-b nx",textContent:s().next}),no=E("button",{type:"button",className:"rd-b no",textContent:s().decline}),ok=E("button",{type:"button",className:"rd-b p",textContent:s().agree});
+  const txt=E("b"),fill=E("i"),prog=E("div",{className:"cx-prog"},[txt,E("div",{className:"tr"},[fill])]),nx=E("button",{type:"button",className:"rd-b nx",textContent:s().next}),no=E("button",{type:"button",className:"rd-b no",textContent:s().decline}),ok=E("button",{type:"button",className:"rd-b rd-pri",textContent:s().agree});
   nx.onclick=next;no.onclick=declineDlg;ok.onclick=submitDlg;bar={txt,fill,prog,nx,no,ok};b.replaceChildren(E("div",{className:"cx-barin"},[prog,nx,no,ok]))}
 /* PDF 저장: 한 번 만든 파일은 기억해 두었다가, 다시 누르면 바로 저장 창을 열어요 (휴대폰은 누른 직후에만 저장 창이 열리기 때문) */
 const made={};
@@ -114,7 +114,7 @@ function draw(){const m=main(),t=s();setLang();$("cxno").textContent=(D&&D.no)||
   if(st==="signed"){showBar(false);doc=RIFDOC.render(D,{lang:VL,mode:"view"});
     const pr=E("button",{type:"button",className:"rd-b",textContent:t.print});pr.onclick=()=>window.print();
     m.replaceChildren(...[testBar(),stateCard("","ok",t.doneT,t.doneB,[E("dl",{className:"cx-dl"},[E("dt",{textContent:(D.terms[D.lang]||D.terms.ko).q.no}),E("dd",{textContent:D.no}),E("dt",{textContent:t.signedAt}),E("dd",{textContent:RIFDOC.kst(D.decided_at)})]),
-      E("div",{className:"cx-acts"},[pdfBtn(t.pdf,"rd-b p"),pr]),D.link_until?E("p",{className:"sub",style:"margin-top:12px",textContent:t.until.replace("{d}",dayOf(D.link_until))}):null]),doc.el,priv()].filter(Boolean));return}
+      E("div",{className:"cx-acts"},[pdfBtn(t.pdf,"rd-b rd-pri"),pr]),D.link_until?E("p",{className:"sub",style:"margin-top:12px",textContent:t.until.replace("{d}",dayOf(D.link_until))}):null]),doc.el,priv()].filter(Boolean));return}
   if(D.expired){showBar(false);doc=RIFDOC.render(D,{lang:VL,mode:"view"});m.replaceChildren(...[testBar(),stateCard("w","clock",t.expT,t.expB.replace("{d}",RIFDOC.date(D.valid_until,L))),doc.el].filter(Boolean));return}
   /* 작성 화면 */
   doc=RIFDOC.render(D,{lang:VL,uiLang:L,mode:"fill",state,onChange:progress});

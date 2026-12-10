@@ -7,7 +7,12 @@ window.RIFDOC=(()=>{
 "use strict";
 const E=(t,p,k)=>{const e=Object.assign(document.createElement(t),p||{});[].concat(k==null?[]:k).forEach(c=>{if(c!=null&&c!==false)e.append(c)});return e};
 const TH=(t,cls,html)=>{const e=document.createElement(t);if(cls)e.className=cls;e.innerHTML=html;return e}; /* 등록된 조문 문구에만 써요 */
-const MARK="/img/logo-mark-light.png";
+const MARK="/img/logo-mark-light.png",CSS="/contract/doc.css?v=2";
+/* 문서 스타일 파일이 이 페이지에 없으면 스스로 넣고, 다 읽힐 때까지 기다려요 (스타일 없이 그리면 PDF 모양이 깨져요) */
+let cssP=null;
+const css=()=>{if(cssP)return cssP;const has=[...document.querySelectorAll('link[rel="stylesheet"]')].find(l=>/(^|\/)doc\.css(\?|$)/.test(l.getAttribute("href")||""));
+  if(has)return cssP=has.sheet?Promise.resolve():new Promise(r=>{has.addEventListener("load",r);has.addEventListener("error",r);setTimeout(r,4000)});
+  return cssP=new Promise(r=>{const l=E("link",{rel:"stylesheet",href:CSS});l.onload=r;l.onerror=r;setTimeout(r,4000);document.head.append(l)})};
 const UI={
   ko:{need:"필수",opt:"선택",tap:"눌러서 서명",redo:"눌러서 다시 서명",sigT:"서명",sigH:"아래 칸에 손가락이나 마우스로 서명해 주십시오.",sigG:"여기에 서명",clear:"지우기",cancel:"취소",ok:"서명 완료",gname:"법정대리인 성명",gsign:"법정대리인 서명",phName:"성명",phDisp:"상호 또는 활동명",phBiz:"사업자인 경우",phAddr:"사업자인 경우",phCont:"이메일 또는 연락처",making:"PDF를 만드는 중입니다"},
   ja:{need:"必須",opt:"任意",tap:"タップして署名",redo:"タップして署名し直す",sigT:"署名",sigH:"下の枠に指またはマウスで署名してください。",sigG:"こちらに署名",clear:"消去",cancel:"キャンセル",ok:"署名を確定",gname:"法定代理人の氏名",gsign:"法定代理人の署名",phName:"氏名",phDisp:"商号または活動名",phBiz:"事業者の場合",phAddr:"事業者の場合",phCont:"メールアドレスまたは連絡先",making:"PDFを作成しています"},
@@ -21,16 +26,16 @@ const kst=ts=>{if(!ts)return"";const d=new Date(ts);if(isNaN(d))return"";const p
 const kstDay=ts=>kst(ts).slice(0,10);
 const okImg=s=>typeof s==="string"&&s.startsWith("data:image/png;base64,");
 const fontFor=L=>{if(L!=="ja"||document.getElementById("rdjpfont"))return;document.head.append(E("link",{id:"rdjpfont",rel:"stylesheet",href:"https://cdn.jsdelivr.net/npm/pretendard-jp@1.3.9/dist/web/variable/pretendardvariable-jp-dynamic-subset.css"}))};
-const mk=on=>E("span",{className:"rd-mk"+(on?" on":"")},on?[E("i")]:[]);
+const mk=on=>E("span",{className:"rd-mk"+(on?" rd-on":"")},on?[E("i")]:[]);
 const cbBox=()=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d","M5 12.5l4.5 4.5L19 7.5");s.append(p);return E("span",{className:"rd-cb"},[s])};
 const penIcon=()=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d","M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 7.5l3 3");s.append(p);return s};
 const cols=(cls)=>E("colgroup",{},cls.map(c=>E("col",{className:c})));
 
 /* 손으로 서명하는 창 */
-function signPad(o){o=o||{};const u=o.ui||UI.ko;return new Promise(done=>{
-  const cv=E("canvas"),ctx=cv.getContext("2d"),ghost=E("div",{className:"ghost",textContent:u.sigG});
-  const bClr=E("button",{type:"button",className:"rd-b",textContent:u.clear}),bNo=E("button",{type:"button",className:"rd-b",textContent:u.cancel}),bOk=E("button",{type:"button",className:"rd-b p",textContent:u.ok,disabled:true});
-  const card=E("div",{className:"rd-sigcard"},[E("h3",{textContent:o.title||u.sigT}),E("p",{textContent:u.sigH}),E("div",{className:"rd-sigarea"},[cv,E("div",{className:"base"}),ghost]),E("div",{className:"rd-sigbar"},[bClr,E("span",{className:"sp"}),bNo,bOk])]);
+function signPad(o){o=o||{};css();const u=o.ui||UI.ko;return new Promise(done=>{
+  const cv=E("canvas"),ctx=cv.getContext("2d"),ghost=E("div",{className:"rd-ghost",textContent:u.sigG});
+  const bClr=E("button",{type:"button",className:"rd-b",textContent:u.clear}),bNo=E("button",{type:"button",className:"rd-b",textContent:u.cancel}),bOk=E("button",{type:"button",className:"rd-b rd-pri",textContent:u.ok,disabled:true});
+  const card=E("div",{className:"rd-sigcard"},[E("h3",{textContent:o.title||u.sigT}),E("p",{textContent:u.sigH}),E("div",{className:"rd-sigarea"},[cv,E("div",{className:"rd-base"}),ghost]),E("div",{className:"rd-sigbar"},[bClr,E("span",{className:"rd-grow"}),bNo,bOk])]);
   const mod=E("div",{className:"rd-sigmod"},[card]);mod.setAttribute("role","dialog");mod.setAttribute("aria-modal","true");mod.setAttribute("aria-label",o.title||u.sigT);
   const html=document.documentElement,prevOv=html.style.overflow;html.style.overflow="hidden";document.body.append(mod);
   let dpr=1,down=false,drawn=false,last=null,mid=null,bb=null;
@@ -63,16 +68,16 @@ function render(d,o){o=o||{};
   const root=E("div",{className:"rd rd-"+L+(fill?" rd-fillmode":""),lang:L});
   const top=()=>E("div",{className:"rd-top"},[E("div",{className:"rd-brand"},[E("img",{src:o.mark||MARK,alt:""}),"RIF STUDIO"]),E("div",{className:"rd-meta"},[DOC.meta,E("br"),d.no||""])]);
   const head=(tag,title,lead)=>[top(),E("span",{className:"rd-tag",textContent:tag}),E("h1",{textContent:title}),E("p",{className:"rd-lead",textContent:lead})];
-  const kv=rows=>E("table",{className:"rd-f"},[cols(["k","v","k","v"]),E("tbody",{},rows.map(r=>{const tr=E("tr");for(let i=0;i<r.length;i+=2){const td=E("td",{},r[i+1]);if(r.length===2)td.colSpan=3;tr.append(E("td",{className:"k",textContent:r[i]}),td)}return tr}))]);
+  const kv=rows=>E("table",{className:"rd-f"},[cols(["rd-k","rd-v","rd-k","rd-v"]),E("tbody",{},rows.map(r=>{const tr=E("tr");for(let i=0;i<r.length;i+=2){const td=E("td",{},r[i+1]);if(r.length===2)td.colSpan=3;tr.append(E("td",{className:"rd-k",textContent:r[i]}),td)}return tr}))]);
   const dash=v=>v==null||v===""?"—":v;
-  const tag=(on,t)=>E("span",{className:"rd-opt"+(on?"":" off")},[mk(on),E("span",{textContent:t})]);
+  const tag=(on,t)=>E("span",{className:"rd-opt"+(on?"":" rd-off")},[mk(on),E("span",{textContent:t})]);
   const test=()=>d.test?E("div",{className:"rd-test",textContent:W.test}):null;
   /* 체크 한 줄: 작성 화면에서는 누르는 칸, 그 밖에는 표시만 */
   const ck=(key,idx,html,on)=>{
     if(!fill)return E("div",{className:"rd-ckrow"},[mk(on),TH("span","",html)]);
     const get=()=>idx==null?!!st[key]:!!(st[key]&&st[key][idx]);
-    const inp=E("input",{type:"checkbox",checked:get()}),lab=E("label",{className:"rd-ckrow rd-fill"+(get()?" done":"")},[inp,cbBox(),TH("span","tx",html),E("span",{className:"rd-need",textContent:u.need})]);
-    inp.onchange=()=>{if(idx==null)st[key]=inp.checked;else{if(!Array.isArray(st[key]))st[key]=[];st[key][idx]=inp.checked}lab.classList.toggle("done",inp.checked);changed()};
+    const inp=E("input",{type:"checkbox",checked:get()}),lab=E("label",{className:"rd-ckrow rd-fill"+(get()?" rd-done":"")},[inp,cbBox(),TH("span","rd-tx",html),E("span",{className:"rd-need",textContent:u.need})]);
+    inp.onchange=()=>{if(idx==null)st[key]=inp.checked;else{if(!Array.isArray(st[key]))st[key]=[];st[key][idx]=inp.checked}lab.classList.toggle("rd-done",inp.checked);changed()};
     req.push({key:key+(idx==null?"":idx),el:lab,ok:get,focus:()=>{try{inp.focus({preventScroll:true})}catch(_){}}});return lab};
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
@@ -84,13 +89,13 @@ function render(d,o){o=o||{};
     [Q.supplier,[DOC.supplier,E("br"),DOC.addr]]]));
   qs.append(E("h2",{textContent:Q.s1}));
   const cat=c=>(W.cats&&W.cats[c])||c||"",rev=r=>/^\d+$/.test(String(r||""))?W.rev_n.replace("{n}",r):(r||"");
-  const items=(q.items||[]).map(it=>E("tr",{},[E("td",{className:"c",textContent:cat(it.cat)}),E("td",{className:"d",textContent:it.desc||""}),E("td",{className:"c",textContent:it.creator||""}),E("td",{className:"c",textContent:rev(it.rev)}),E("td",{className:"r",textContent:money(it.amt,cur)})]));
+  const items=(q.items||[]).map(it=>E("tr",{},[E("td",{className:"rd-x",textContent:cat(it.cat)}),E("td",{className:"rd-d",textContent:it.desc||""}),E("td",{className:"rd-x",textContent:it.creator||""}),E("td",{className:"rd-x",textContent:rev(it.rev)}),E("td",{className:"rd-r",textContent:money(it.amt,cur)})]));
   items.forEach(tr=>[...tr.children].forEach((td,i)=>td.setAttribute("data-l",Q.th[i])));
-  qs.append(E("table",{className:"rd-items"},[cols(["c1","c2","c3","c4","c5"]),E("tbody",{},[E("tr",{className:"hd"},Q.th.map(t=>E("th",{textContent:t}))),...items])]));
+  qs.append(E("table",{className:"rd-items"},[cols(["rd-c1","rd-c2","rd-c3","rd-c4","rd-c5"]),E("tbody",{},[E("tr",{className:"rd-hd"},Q.th.map(t=>E("th",{textContent:t}))),...items])]));
   const OK=["goods","copy","files","rush","direct"],op=q.opts||{};
-  const orow=OK.map((k,i)=>{const on=!!(op[k]&&op[k].on);return E("tr",{className:"opt"},[i===0?E("td",{className:"k c",rowSpan:OK.length,textContent:Q.opt}):null,E("td",{colSpan:3},[tag(on,Q.opts[k])]),E("td",{className:"r",textContent:on?money(op[k].amt,cur):""})])});
-  const sum=(label,v)=>E("tr",{className:"rd-sum"},[E("td",{className:"k",colSpan:4,textContent:label}),E("td",{className:"r",textContent:money(v,cur)})]);
-  qs.append(E("table",{className:"rd-items rd-atom",style:"margin-top:-9px"},[cols(["c1","c2","c3","c4","c5"]),E("tbody",{},[...orow,sum(Q.total,q.total),...(q.prepay?[sum(Q.prepay,q.total)]:[sum(Q.deposit,q.deposit),sum(Q.balance,q.balance)])])]));
+  const orow=OK.map((k,i)=>{const on=!!(op[k]&&op[k].on);return E("tr",{className:"rd-o"},[i===0?E("td",{className:"rd-k rd-x",rowSpan:OK.length,textContent:Q.opt}):null,E("td",{colSpan:3},[tag(on,Q.opts[k])]),E("td",{className:"rd-r",textContent:on?money(op[k].amt,cur):""})])});
+  const sum=(label,v)=>E("tr",{className:"rd-sum"},[E("td",{className:"rd-k",colSpan:4,textContent:label}),E("td",{className:"rd-r",textContent:money(v,cur)})]);
+  qs.append(E("table",{className:"rd-items rd-atom",style:"margin-top:-9px"},[cols(["rd-c1","rd-c2","rd-c3","rd-c4","rd-c5"]),E("tbody",{},[...orow,sum(Q.total,q.total),...(q.prepay?[sum(Q.prepay,q.total)]:[sum(Q.deposit,q.deposit),sum(Q.balance,q.balance)])])]));
   qs.append(E("h2",{textContent:Q.s2}));
   const useTags=E("div",{},[E("div",{className:"rd-tags"},[tag(true,Q.use_v.basic),tag(!!(op.goods&&op.goods.on),Q.use_v.goods),tag(!!(op.copy&&op.copy.on),Q.use_v.transfer)]),E("span",{className:"rd-hint",textContent:Q.use_v.master})]);
   const pubWhen=q.pub!=="private"&&q.pub_when?" ("+W.pub_when.replace("{m}",month(q.pub_when,L))+")":"";
@@ -101,44 +106,44 @@ function render(d,o){o=o||{};
     [Q.rev_price,Number(q.rev_price)>0?W.per_rev.replace("{m}",money(q.rev_price,cur)):"—",Q.rush_rate,dash(q.rush_rate)],
     [Q.fix,Q.fix_v.replace("{n}",q.fix_days||14),Q.sub,dash(q.sub)],
     [Q.special,E("span",{className:"rd-pre",textContent:q.special||W.none})]]));
-  qs.append(E("div",{className:"rd-box"},[E("b",{className:"t",textContent:Q.must_t}),E("ol",{},Q.must.map(m=>E("li",{},[E("b",{textContent:m[0]})," — "+m[1]]))),E("p",{textContent:Q.must_tail})]));
+  qs.append(E("div",{className:"rd-box"},[E("b",{className:"rd-t",textContent:Q.must_t}),E("ol",{},Q.must.map(m=>E("li",{},[E("b",{textContent:m[0]})," — "+m[1]]))),E("p",{textContent:Q.must_tail})]));
   qs.append(E("div",{className:"rd-qok"},[ck("quote_ok",null,esc(Q.confirm),signed&&!!(d.checks&&d.checks.quote))]));
 
   /* ── 제작 의뢰 계약서 ── */
   const cs=E("section",{className:"rd-sheet rd-c"+(d.test?" rd-istest":"")},[test(),...head(C.tag,C.title,C.lead)]);
   cs.append(kv([[C.ref,d.no||"",C.work,d.title||""],[C.sum,money(q.total,cur),C.due,date(q.due,L)]]));
-  const kill=()=>E("table",{className:"rd-kill"},[E("tbody",{},[E("tr",{className:"hd"},C.kill.head.map(h=>E("th",{textContent:h}))),...C.kill.rows.map(r=>E("tr",{},r.map((c,i)=>{const td=E("td",{textContent:c});if(i){td.setAttribute("data-l",C.kill.head[i]);if(c==="-")td.className="dash"}return td})))])]);
+  const kill=()=>E("table",{className:"rd-kill"},[E("tbody",{},[E("tr",{className:"rd-hd"},C.kill.head.map(h=>E("th",{textContent:h}))),...C.kill.rows.map(r=>E("tr",{},r.map((c,i)=>{const td=E("td",{textContent:c});if(i){td.setAttribute("data-l",C.kill.head[i]);if(c==="-")td.className="rd-dash"}return td})))])]);
   C.arts.forEach(a=>{const ol=E("ol");a.items.forEach((it,i)=>{const li=TH("li","",it);if(a.kill===i)li.append(kill());ol.append(li)});cs.append(E("div",{className:"rd-art"},[E("h2",{textContent:a.h}),ol]))});
   const ckd=signed&&d.checks&&Array.isArray(d.checks.items)?d.checks.items:[];
-  cs.append(E("div",{className:"rd-box rd-checks"},[E("b",{className:"t",textContent:C.chk_t}),fill?null:" "+C.chk_h,E("ul",{className:"rd-cklist"},C.checks.map((t,i)=>E("li",{},[ck("checks",i,esc(t),!!ckd[i])])))]));
+  cs.append(E("div",{className:"rd-box rd-checks"},[E("b",{className:"rd-t",textContent:C.chk_t}),fill?null:" "+C.chk_h,E("ul",{className:"rd-cklist"},C.checks.map((t,i)=>E("li",{},[ck("checks",i,esc(t),!!ckd[i])])))]));
   cs.append(E("p",{className:"rd-agree",textContent:C.agree}),E("p",{className:"rd-dt",textContent:C.sign_date+": "+(signed?date(kstDay(d.decided_at),L):"—")}));
   const R=C.rows,ex=d.sign_extra||{};
   /* 서명 표: 한 줄에 [항목 · 회사 · (항목) · 고객]. 넓으면 줄이 맞는 표로, 좁으면 회사 묶음 다음에 고객 묶음으로 보여요 */
   const sgRows=[];
   const sg=(label,a,b,cls)=>sgRows.push([label,a,b,cls||""]);
-  const coSig=[okImg(d.co_sign)?E("img",{className:"s",src:d.co_sign,alt:""}):E("span",{className:"ph",textContent:W.seal_ph}),okImg(d.co_stamp)?E("img",{className:"st",src:d.co_stamp,alt:""}):null];
+  const coSig=[okImg(d.co_sign)?E("img",{className:"rd-s",src:d.co_sign,alt:""}):E("span",{className:"rd-ph",textContent:W.seal_ph}),okImg(d.co_stamp)?E("img",{className:"rd-st",src:d.co_stamp,alt:""}):null];
   if(fill){
     if(st.display==null)st.display=d.cust_name||"";if(st.contact==null)st.contact=d.cust_contact||"";
     const tf=(key,need,ph,auto)=>{const inp=E("input",{className:"rd-in",value:st[key]||"",placeholder:ph,maxLength:key==="addr"||key==="contact"?200:key==="display"?120:80,autocomplete:auto||"off"});inp.setAttribute("aria-label",ph);
-      const w=E("div",{className:"rd-fill"+(need?"":" opt")+((st[key]||"").trim()?" done":"")},[inp]);inp.oninput=()=>{st[key]=inp.value;w.classList.toggle("done",!!inp.value.trim());changed()};
+      const w=E("div",{className:"rd-fill"+(need?"":" rd-o")+((st[key]||"").trim()?" rd-done":"")},[inp]);inp.oninput=()=>{st[key]=inp.value;w.classList.toggle("rd-done",!!inp.value.trim());changed()};
       if(need)req.push({key,el:w,ok:()=>!!String(st[key]||"").trim(),focus:()=>{try{inp.focus({preventScroll:true})}catch(_){}} ,on:need===true?null:need});return w};
     const sf=(key,title,on)=>{const btn=E("button",{type:"button",className:"rd-sigbtn"}),w=E("div",{className:"rd-fill"},[btn]);
-      const paint=()=>{btn.replaceChildren(...(okImg(st[key])?[E("img",{src:st[key],alt:title}),E("span",{className:"re",textContent:u.redo})]:[E("span",{className:"pen"},[penIcon(),u.tap])]));w.classList.toggle("done",okImg(st[key]))};
+      const paint=()=>{btn.replaceChildren(...(okImg(st[key])?[E("img",{src:st[key],alt:title}),E("span",{className:"rd-re",textContent:u.redo})]:[E("span",{className:"rd-pen"},[penIcon(),u.tap])]));w.classList.toggle("rd-done",okImg(st[key]))};
       btn.onclick=async()=>{const v=await signPad({title,ui:u});if(v){st[key]=v;paint();changed()}try{btn.focus({preventScroll:true})}catch(_){}} ;paint();
       req.push({key,el:w,ok:()=>okImg(st[key]),focus:()=>{try{btn.focus({preventScroll:true})}catch(_){}} ,on:on||null});return w};
     const gbox=E("div",{className:"rd-guard",hidden:!st.minor},[tf("guardian_name",()=>!!st.minor,u.gname,"off"),sf("guardian_sign",u.gsign,()=>!!st.minor)]);
     const mnr=E("input",{type:"checkbox",checked:!!st.minor});mnr.onchange=()=>{st.minor=mnr.checked;gbox.hidden=!st.minor;changed()};
-    sg(R.name,DOC.co,tf("display",false,u.phDisp,"organization"),"fl");sg(R.biz,DOC.biz_no,tf("biz_no",false,u.phBiz,"off"),"fl");sg(R.rep,DOC.rep,tf("name",true,u.phName,"name"),"fl");sg(R.addr,DOC.addr,tf("addr",false,u.phAddr,"street-address"),"fl");sg(R.contact,DOC.contact,tf("contact",true,u.phCont,"email"),"fl");
-    sg(R.guardian,"—",[E("label",{className:"rd-minor"},[mnr,E("span",{textContent:W.minor})]),gbox],"fl");sg(R.sign,coSig,sf("sign",u.sigT),"fl sgc");
+    sg(R.name,DOC.co,tf("display",false,u.phDisp,"organization"),"rd-fl");sg(R.biz,DOC.biz_no,tf("biz_no",false,u.phBiz,"off"),"rd-fl");sg(R.rep,DOC.rep,tf("name",true,u.phName,"name"),"rd-fl");sg(R.addr,DOC.addr,tf("addr",false,u.phAddr,"street-address"),"rd-fl");sg(R.contact,DOC.contact,tf("contact",true,u.phCont,"email"),"rd-fl");
+    sg(R.guardian,"—",[E("label",{className:"rd-minor"},[mnr,E("span",{textContent:W.minor})]),gbox],"rd-fl");sg(R.sign,coSig,sf("sign",u.sigT),"rd-fl sgc");
   }else{
     const hint=t=>signed?"—":E("span",{className:"rd-hint",textContent:t});
     sg(R.name,DOC.co,signed?(ex.display||d.cust_name||""):(d.cust_name||""));sg(R.biz,DOC.biz_no,signed&&ex.biz_no?ex.biz_no:hint(C.biz_h));sg(R.rep,DOC.rep,signed?(d.sign_name||""):"");sg(R.addr,DOC.addr,signed&&ex.addr?ex.addr:hint(C.biz_h));sg(R.contact,DOC.contact,signed?(ex.contact||""):"");
-    sg(R.guardian,"—",signed&&ex.minor?[ex.guardian_name||"",okImg(ex.guardian_sign)?E("img",{className:"gsig",src:ex.guardian_sign,alt:""}):null]:hint(C.guard_h));
-    sg(R.sign,coSig,signed&&okImg(d.sign_img)?E("img",{className:"s",src:d.sign_img,alt:""}):E("span",{className:"ph",textContent:W.sign_ph}),"sgc");
+    sg(R.guardian,"—",signed&&ex.minor?[ex.guardian_name||"",okImg(ex.guardian_sign)?E("img",{className:"rd-gsig",src:ex.guardian_sign,alt:""}):null]:hint(C.guard_h));
+    sg(R.sign,coSig,signed&&okImg(d.sign_img)?E("img",{className:"rd-s",src:d.sign_img,alt:""}):E("span",{className:"rd-ph",textContent:W.sign_ph}),"sgc");
   }
-  const grid=E("div",{className:"rd-signgrid"}),cell=(cls,o,kids)=>{const c=E("div",{className:"c "+cls},kids);c.style.setProperty("--o",o);return c};
-  grid.append(cell("h hx",0,""),cell("h hco",0,C.co),cell("h h2",100,""),cell("h hcu",100,C.cu));
-  sgRows.forEach((r,i)=>{const sgc=/sgc/.test(r[3]),last=i===sgRows.length-1?" last":"";grid.append(cell("k"+last,2+i*2,r[0]),cell("co"+(sgc?" sg":"")+last,3+i*2,r[1]),cell("k k2"+last,102+i*2,r[0]),cell("cu "+(sgc&&!fill?"sg ":"")+r[3].replace("sgc","")+last,103+i*2,r[2]))});
+  const grid=E("div",{className:"rd-signgrid"}),cell=(cls,o,kids)=>{const c=E("div",{className:"rd-x "+cls},kids);c.style.setProperty("--o",o);return c};
+  grid.append(cell("rd-h rd-hx",0,""),cell("rd-h rd-hco",0,C.co),cell("rd-h rd-h2x",100,""),cell("rd-h rd-hcu",100,C.cu));
+  sgRows.forEach((r,i)=>{const sgc=/sgc/.test(r[3]),last=i===sgRows.length-1?" rd-last":"";grid.append(cell("rd-k"+last,2+i*2,r[0]),cell("rd-co"+(sgc?" rd-sg":"")+last,3+i*2,r[1]),cell("rd-k rd-k2"+last,102+i*2,r[0]),cell("rd-cu "+(sgc&&!fill?"rd-sg ":"")+r[3].replace("sgc","")+last,103+i*2,r[2]))});
   cs.append(grid,E("p",{className:"rd-note",textContent:C.note}));
   if(d.sent_at){const rec=[[W.rec.no,d.no],[W.rec.ver,d.terms_ver],[W.rec.sent,kst(d.sent_at)],[W.rec.sha,d.doc_sha]];if(signed){rec.push([W.rec.signed,kst(d.decided_at)],[W.rec.fsha,d.final_sha]);if(d.checks&&d.checks.esign)rec.push([W.rec.esign,W.esigned])}
     cs.append(E("div",{className:"rd-rec"},[E("b",{textContent:W.rec_t}),E("dl",{},rec.filter(r=>r[1]).flatMap(r=>[E("dt",{textContent:r[0]}),E("dd",{textContent:r[1]})]))]))}
@@ -152,7 +157,7 @@ function render(d,o){o=o||{};
 /* PDF: 문서를 A4 너비로 그린 뒤, 줄 · 표의 칸이 쪽 경계에 걸리지 않게 밀어서 쪽마다 그림으로 떠요 */
 const loadJs=src=>new Promise((ok,no)=>{const f=document.querySelector('script[data-rd="'+src+'"]');if(f){if(f.dataset.done)return ok();f.addEventListener("load",ok);f.addEventListener("error",()=>no(new Error("load")));return}
   const s=E("script",{src});s.dataset.rd=src;s.onload=()=>{s.dataset.done="1";ok()};s.onerror=()=>{s.remove();no(new Error("load "+src))};document.head.append(s)});
-async function pdf(d,o){o=o||{};
+async function pdf(d,o){o=o||{};await css();
   await loadJs("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");await loadJs("https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js");
   const W=794,PH=1123,MT=46,MB=52;
   /* 한 번 배치해 보기: cs는 계약서 글자 크기 비율(1 = 기본). 쪽 수와 마지막 쪽에 담긴 높이를 돌려줘요 */
@@ -206,5 +211,5 @@ async function deliver(r){const touch=window.matchMedia&&matchMedia("(pointer:co
   if(touch&&navigator.canShare&&window.File){try{const f=new File([r.blob],r.name,{type:"application/pdf"});if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:r.name});return "share"}}catch(e){if(e&&e.name==="AbortError")return "cancel"}}
   const a=E("a",{href:URL.createObjectURL(r.blob),download:r.name});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);return "download"}
 async function save(d,o){const r=await pdf(d,o);r.how=await deliver(r);return r}
-return {render,signPad,pdf,save,deliver,money,date,month,kst,UI};
+return {render,signPad,pdf,save,deliver,css,cssHref:CSS,money,date,month,kst,UI};
 })();
