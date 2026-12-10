@@ -27,7 +27,7 @@
     new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){
       if(!n.classList||!n.classList.contains("ash-sheet"))return;var box=n.querySelector(".ash-sbox");if(!box||box.querySelector("[data-thm]"))return;
       var b=document.createElement("button"),i=document.createElement("span"),s=document.createElement("span");b.type="button";b.className="ash-row";
-      i.className="ash-ic";i.setAttribute("data-thmi","");i.textContent=get()==="dark"?"밝게":"어둡게";s.setAttribute("data-thm","");s.textContent=label();b.append(i,s);
+      i.className="ash-ic ash-thmi";s.setAttribute("data-thm","");s.textContent=label();b.append(i,s);
       b.addEventListener("click",flip);
-      var last=box.querySelector(".ash-row.out");if(last)box.insertBefore(b,last);else box.append(b)})})}).observe(document.body,{childList:true})});
+      var last=box.querySelector(".ash-row.out");if(last)last.parentNode.insertBefore(b,last);else box.append(b)})})}).observe(document.body,{childList:true})});
 })();

@@ -1,12 +1,22 @@
 /* ===== 인트라넷 앱 화면 (폰 너비 760px 이하에서만) =====
    shell.js 가 <html class="ash"> 를 붙였을 때만 적용돼요. PC 화면은 그대로예요. */
 .ash-bar,.tabs2 button.ash-more,.ash-cbk{display:none}
-.ash-sheet{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:flex-end;justify-content:center}
-.ash-sbox{width:100%;max-width:520px;background:var(--bg);color:var(--fg);border-radius:22px 22px 0 0;padding:8px 12px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0005;max-height:86vh;overflow:auto}
+.ash-sheet{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;animation:ashfade .22s ease both;transition:background-color .2s ease}
+.ash-sbox{width:100%;max-width:520px;background:var(--bg);color:var(--fg);border-radius:22px 22px 0 0;padding:8px 12px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px #0005;max-height:86vh;overflow:auto;overscroll-behavior:contain;animation:ashup .3s cubic-bezier(.2,.85,.25,1) both;transition:transform .24s cubic-bezier(.2,.85,.25,1);will-change:transform}
+.ash-sheet.closing{background-color:rgba(0,0,0,0)!important;pointer-events:none}.ash-sheet.closing .ash-sbox{transform:translateY(105%)!important;transition:transform .2s ease-in}
+@keyframes ashfade{from{background-color:rgba(0,0,0,0)}}@keyframes ashup{from{transform:translateY(105%)}}
+@media (prefers-reduced-motion:reduce){.ash-sheet,.ash-sbox{animation:none;transition:none}}
 .ash-grip{width:40px;height:4px;border-radius:2px;background:var(--ln2);margin:4px auto 10px}
+.ash-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:8px 0 10px;border-bottom:1px solid var(--ln);margin-bottom:6px}
+.ash-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;padding:10px 2px 8px;border:0;border-radius:16px;background:none;color:var(--fg);font:inherit;font-size:12.5px;line-height:1.3;text-align:center;word-break:keep-all;cursor:pointer}
+.ash-tile i{display:grid;place-items:center;width:52px;height:52px;border-radius:17px;background:var(--soft);color:var(--ac);transition:transform .12s}.ash-tile svg{width:26px;height:26px}
+.ash-tile:active i{transform:scale(.93)}.ash-tile.on i{background:var(--ac);color:#fff}.ash-tile.on span{font-weight:800;color:var(--ac)}
+.ash-tile em{position:absolute;top:4px;left:calc(50% + 12px);min-width:19px;padding:0 5px;border-radius:99px;border:2px solid var(--bg);background:var(--ac);color:#fff;font-style:normal;font-size:10.5px;font-weight:700;line-height:1.6}
 .ash-me{display:flex;align-items:center;gap:12px;padding:8px 10px 14px;border-bottom:1px solid var(--ln);margin-bottom:6px}.ash-me b{display:block;font-size:16px}.ash-me span{font-size:13px;color:var(--mut);word-break:break-all}
-.ash-row{display:flex;align-items:center;gap:14px;width:100%;min-height:52px;padding:0 12px;border:0;border-radius:14px;background:none;color:var(--fg);font:inherit;font-size:16px;text-align:left;cursor:pointer}
-.ash-row:active{background:var(--hv)}.ash-row.out{color:var(--bad)}.ash-ic{width:28px;text-align:center;font-size:19px}
+.ash-row{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:0 12px;border:0;border-radius:14px;background:none;color:var(--fg);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.ash-row:active{background:var(--hv)}.ash-row.out{color:var(--bad)}.ash-ic{display:grid;place-items:center;flex:none;width:24px;height:24px;color:var(--mut)}.ash-ic svg{width:22px;height:22px}.ash-row.out .ash-ic{color:var(--bad)}
+.ash-thmi{background:currentColor;-webkit-mask:var(--i) center/22px no-repeat;mask:var(--i) center/22px no-repeat;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z'/%3E%3C/svg%3E")}
+html[data-theme="dark"] .ash-thmi{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4'/%3E%3C/svg%3E")}
 .ash-av{width:34px;height:34px;border-radius:50%;border:0;background:var(--soft) center/cover no-repeat;color:var(--ac);font:inherit;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0;cursor:pointer}
 .ash-av.big{width:46px;height:46px;font-size:18px}
 
@@ -25,13 +35,19 @@ html.ash-in .ash-bar{display:flex;align-items:center;gap:10px;height:56px;margin
 /* 하단 탭 */
 html.ash-in .tabs2{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--ln)}
 html.ash-in .tabs2 button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;width:auto;height:52px;padding:0;border:0;border-radius:14px;background:none!important;color:var(--mut);font-size:11px;font-weight:600;line-height:1.2;text-align:center}
-html.ash-in .tabs2 button[data-t="q"],html.ash-in .tabs2 button[data-t="e"],html.ash-in .tabs2 button[data-t="s"],html.ash-in .tabs2 button[data-t="k"],html.ash-in .tabs2 button[data-t="m"]{display:none}
+html.ash-in .tabs2 button[data-t="q"],html.ash-in .tabs2 button[data-t="e"],html.ash-in .tabs2 button[data-t="s"],html.ash-in .tabs2 button[data-t="k"],html.ash-in .tabs2 button[data-t="m"],html.ash-in .tabs2 button[data-t="v"],html.ash-in .tabs2 button[data-t="a"],html.ash-in .tabs2 button[data-t="g"]{display:none}
+/* 아래 탭 순서: 게시판 · 업무 · 더보기(가운데) · 메일 · 채팅 */
+html.ash-in .tabs2 button[data-t="b"]{order:1}html.ash-in .tabs2 button[data-t="t"]{order:2}html.ash-in .tabs2 button.ash-more{order:3}html.ash-in .tabs2 button[data-t="i"]{order:4}html.ash-in .tabs2 button[data-t="c"]{order:5}
 html.ash-in .tabs2 button::before{content:"";width:56px;height:30px;border-radius:99px;background-color:transparent;transition:background-color .15s}
 html.ash-in .tabs2 button::after{content:"";position:absolute;top:3px;left:50%;width:24px;height:24px;margin-left:-12px;background:currentColor;-webkit-mask:var(--i) center/24px no-repeat;mask:var(--i) center/24px no-repeat}
 html.ash-in .tabs2 button[aria-pressed="true"]{color:var(--ac);font-weight:800}
 html.ash-in .tabs2 button[aria-pressed="true"]::before{background-color:var(--soft)}
 html.ash-in .tabs2 .bd,html.ash-in .tabs2 button[aria-pressed="true"] .bd{position:absolute;top:0;left:calc(50% + 6px);background:var(--ac);color:#fff;font-size:10px;padding:0 6px;min-width:17px;line-height:1.7;border:2px solid var(--bg)}
-html.ash-in .tabs2 button.ash-more{display:flex}
+html.ash-in .tabs2 button.ash-more{display:flex;color:var(--ac);font-weight:700}
+html.ash-in .tabs2 button.ash-more::before,html.ash-in .tabs2 button.ash-more[aria-pressed="true"]::before{width:46px;height:46px;margin:-17px 0 1px;border-radius:50%;background-color:var(--ac);box-shadow:0 0 0 4px var(--bg),0 6px 16px rgba(0,0,0,.18);transition:transform .12s}
+html.ash-in .tabs2 button.ash-more:active::before{transform:scale(.94)}
+html.ash-in .tabs2 button.ash-more::after{top:-6px;background:#fff}
+html.ash-in .tabs2 button.ash-more .bd{top:-16px;left:calc(50% + 10px)}
 html.ash-in.ash-kb .tabs2{display:none}
 html.ash-in .tabs2 button[data-t="b"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10v4h3l6 4V6L7 10H4z'/%3E%3Cpath d='M16.5 9a4 4 0 0 1 0 6'/%3E%3C/svg%3E")}
 html.ash-in .tabs2 button[data-t="t"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='4'/%3E%3Cpath d='M8.5 12.2l2.4 2.4 4.6-5'/%3E%3C/svg%3E")}
@@ -40,7 +56,7 @@ html.ash-in .tabs2 button[data-t="c"]{--i:url("data:image/svg+xml,%3Csvg xmlns='
 html.ash-in .tabs2 button[data-t="v"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3Cpath d='M14 3.5V8h4.5'/%3E%3Cpath d='M9 12.5h6M9 16h6'/%3E%3C/svg%3E")}
 html.ash-in .tabs2 button[data-t="a"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3Cpath d='M14 3.5V8h4.5'/%3E%3Cpath d='M8.5 11.5h3.500'/%3E%3Cpath d='M8.500 16.800c.900-2.400 1.800-2.400 2.300-.900s1.200 1.400 1.900 0 1.500-1 2.800.300'/%3E%3C/svg%3E")}
 html.ash-in .tabs2 button[data-t="g"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.500 20V6.500a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1V20'/%3E%3Cpath d='M2.500 20h19'/%3E%3Cpath d='M6.500 9h2M6.500 12.500h2M6.500 16h2'/%3E%3Ccircle cx='17' cy='10.500' r='2.300'/%3E%3Cpath d='M13.500 20v-1.300a3.500 3.500 0 0 1 7 0V20'/%3E%3C/svg%3E")}
-html.ash-in .tabs2 .ash-more{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='5.5' cy='12' r='1.4'/%3E%3Ccircle cx='12' cy='12' r='1.4'/%3E%3Ccircle cx='18.5' cy='12' r='1.4'/%3E%3C/svg%3E")}
+html.ash-in .tabs2 .ash-more{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='4.5' width='6' height='6' rx='1.8'/%3E%3Crect x='13.5' y='4.5' width='6' height='6' rx='1.8'/%3E%3Crect x='4.5' y='13.5' width='6' height='6' rx='1.8'/%3E%3Crect x='13.5' y='13.5' width='6' height='6' rx='1.8'/%3E%3C/svg%3E")}
 /* 소메뉴 · 도구줄 */
 html.ash-in .sub,html.ash-in .msub{flex-wrap:nowrap;overflow-x:auto;margin:4px -14px 12px;padding:0 14px;scrollbar-width:none}
 html.ash-in .sub::-webkit-scrollbar,html.ash-in .msub::-webkit-scrollbar,html.ash-in #tflt::-webkit-scrollbar,html.ash-in .of::-webkit-scrollbar{display:none}

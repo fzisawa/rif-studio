@@ -181,6 +181,12 @@ details.pnl>summary,.sgmk summary,.igrp>summary{cursor:pointer;font-weight:700}
   html.ash-in .tabs2 button::after{top:9px}
   html.ash-in .tabs2 button[aria-pressed="true"]{color:var(--fg);border-top-color:var(--ac);box-shadow:none}
   html.ash-in .tabs2 .bd,html.ash-in .tabs2 button[aria-pressed="true"] .bd{top:5px;background:var(--ac);color:var(--onac);border-color:var(--bg)}
+  /* 가운데 '더보기': 등꽃색 네모 단추가 탭 줄 위로 살짝 올라와 있어요 */
+  html.ash-in .tabs2 button.ash-more,html.ash-in .tabs2 button.ash-more[aria-pressed="true"]{color:var(--ac);border-top-color:transparent;font-weight:800}
+  html.ash-in .tabs2 button.ash-more::before,html.ash-in .tabs2 button.ash-more[aria-pressed="true"]::before{background:var(--ac)!important;width:44px;height:44px;margin:-20px 0 2px;box-shadow:4px 4px 0 var(--shade)}
+  html.ash-in .tabs2 button.ash-more:active::before{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--shade)}
+  html.ash-in .tabs2 button.ash-more::after{top:-4px;background:var(--onac)}
+  html.ash-in .tabs2 button.ash-more .bd,html.ash-in .tabs2 button.ash-more[aria-pressed="true"] .bd{top:-22px;left:calc(50% + 12px)}
   html.ash-in #tadd,html.ash-in #nw,html.ash-in #dw,html.ash-in .onew{box-shadow:5px 5px 0 var(--shade);font-weight:600}
   html.ash-in .jt tbody tr,html.ash-in .mt tbody tr{border-color:var(--ln2)}
   html.ash .mbox,html.ash .mbox.wd{border:0;border-top:2px solid var(--rule);box-shadow:none}

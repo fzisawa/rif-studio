@@ -4,37 +4,67 @@
 const $=i=>document.getElementById(i),H=document.documentElement,mq=matchMedia("(max-width:760px)");
 const tabs=$("tabs"),app=$("app"),box=$("box");if(!tabs||!app||!box)return;
 const mk=(t,p,c)=>{const e=Object.assign(document.createElement(t),p||{});(c||[]).forEach(x=>e.append(x));return e};
-const NAME={b:"게시판",t:"업무",k:"작업·단가",m:"정산",i:"메일",c:"채팅",q:"문의 게시판",e:"사원 정보",s:"내 프로필"};
+const NAME={b:"게시판",t:"업무",k:"작업·단가",m:"정산",i:"메일",c:"채팅",q:"문의 게시판",e:"사원 정보",s:"내 프로필",v:"문서",a:"계약",g:"고객 계약"};
+/* 더보기 창의 그림 (24칸 선 그림) */
+const IC={
+  v:"<path d='M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z'/><path d='M14 3.5V8h4.5'/><path d='M9 12.5h6M9 16h6'/>",
+  a:"<path d='M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z'/><path d='M14 3.5V8h4.5'/><path d='M8.5 11.5h3.5'/><path d='M8.5 16.8c.9-2.4 1.8-2.4 2.3-.9s1.2 1.4 1.9 0 1.5-1 2.8.3'/>",
+  g:"<path d='M3.5 20V6.5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1V20'/><path d='M2.5 20h19'/><path d='M6.5 9h2M6.5 12.5h2M6.5 16h2'/><circle cx='17' cy='10.5' r='2.3'/><path d='M13.5 20v-1.3a3.5 3.5 0 0 1 7 0V20'/>",
+  k:"<rect x='5.5' y='4.5' width='13' height='16' rx='2'/><path d='M9.5 4.5v-1h5v1'/><path d='M9 10h6M9 13.5h6M9 17h3.5'/>",
+  m:"<path d='M4 20h16'/><rect x='6' y='11' width='3' height='6.5' rx='.8'/><rect x='10.5' y='6' width='3' height='11.5' rx='.8'/><rect x='15' y='9' width='3' height='8.5' rx='.8'/>",
+  q:"<path d='M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z'/><path d='M10 9.6a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.4'/><path d='M12 14.9v.1'/>",
+  e:"<circle cx='9' cy='9' r='3'/><path d='M3.5 19v-.5a5.5 5.5 0 0 1 11 0v.5'/><circle cx='17' cy='10' r='2.3'/><path d='M16.8 14.6a4.2 4.2 0 0 1 3.7 4.2v.2'/>",
+  s:"<circle cx='12' cy='12' r='8.5'/><circle cx='12' cy='10' r='2.8'/><path d='M6.8 18.2a5.5 5.5 0 0 1 10.4 0'/>",
+  adm:"<path d='M5 7h9M18 7h1M5 12h2M11 12h8M5 17h7M16 17h3'/><circle cx='16' cy='7' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='14' cy='17' r='2'/>",
+  inst:"<rect x='7' y='3' width='10' height='18' rx='2.5'/><path d='M12 8v6M9.5 11.5L12 14l2.5-2.5'/>",
+  site:"<circle cx='12' cy='12' r='8.5'/><path d='M3.5 12h17'/><path d='M12 3.5c2.4 2.5 3.5 5.4 3.5 8.5s-1.1 6-3.5 8.5c-2.4-2.5-3.5-5.4-3.5-8.5s1.1-6 3.5-8.5z'/>",
+  out:"<path d='M14 4.5H7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h7'/><path d='M10.5 12H20M17 8.5l3.5 3.5-3.5 3.5'/>"};
+const svg=k=>{const t=document.createElement("template");t.innerHTML="<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>"+IC[k]+"</svg>";return t.content.firstChild};
+/* 아래 탭에는 게시판 · 업무 · 더보기 · 메일 · 채팅만 두고, 나머지는 더보기 창 안에 있어요 */
+const HID="vagkmqes";
 H.classList.add("ash");
 const sa=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;if(sa)H.classList.add("ash-sa");
 /* 상단 바 */
 const ttl=mk("b",{className:"ash-ttl",textContent:"게시판"}),av=mk("button",{type:"button",className:"ash-av",ariaLabel:"더보기"});
 const bar=mk("div",{className:"ash-bar"},[mk("span",{className:"ash-logo"}),ttl,av]);box.prepend(bar);
 /* 더보기 버튼 (하단 탭 5번째) */
-const more=mk("button",{type:"button",className:"ash-more",textContent:"더보기"});more.setAttribute("aria-pressed","false");tabs.append(more);
+const mbd=mk("span",{className:"bd",hidden:true}),more=mk("button",{type:"button",className:"ash-more"},["더보기 ",mbd]);more.setAttribute("aria-pressed","false");tabs.append(more);
+/* 더보기 안으로 들어간 탭의 알림 수를 더해 더보기 버튼에 보여 줘요 */
+const bdOf=t=>{const b=tabs.querySelector('button[data-t="'+t+'"]');if(!b||b.hidden)return 0;const x=b.querySelector(".bd");return x&&!x.hidden?(parseInt(x.textContent,10)||0):0};
+const sumBd=()=>{const n=[...HID].reduce((a,t)=>a+bdOf(t),0),tx=n>99?"99+":String(n||"");if(mbd.hidden!==!n)mbd.hidden=!n;if(mbd.textContent!==tx)mbd.textContent=tx};
+new MutationObserver(sumBd).observe(tabs,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden"]});sumBd();
 const cur=()=>{const b=tabs.querySelector('button[data-t][aria-pressed="true"]');return b?b.dataset.t:"b"};
-const sync=()=>{const t=cur();H.dataset.tab=t;ttl.textContent=NAME[t]||"";more.setAttribute("aria-pressed",String("qeskm".includes(t)));
+const sync=()=>{const t=cur();H.dataset.tab=t;ttl.textContent=NAME[t]||"";more.setAttribute("aria-pressed",String(HID.includes(t)));
   const pa=$("pfav");if(pa){av.style.backgroundImage=pa.style.backgroundImage;av.textContent=pa.style.backgroundImage?"":pa.textContent}};
 const inSync=()=>{H.classList.toggle("ash-in",!app.hidden&&!box.hidden);sync()};
 new MutationObserver(inSync).observe(app,{attributes:true,attributeFilter:["hidden"]});
 new MutationObserver(inSync).observe(box,{attributes:true,attributeFilter:["hidden"]});
 {const pa=$("pfav");if(pa)new MutationObserver(sync).observe(pa,{attributes:true,childList:true,characterData:true,subtree:true})}
-/* 더보기 시트 */
+/* 더보기 시트: 아래에서 올라오고, 아래로 끌어 내리거나 바깥을 누르면 닫혀요 */
 let sheet=null;
-const closeSheet=()=>{if(sheet){sheet.remove();sheet=null}};
-function openSheet(){closeSheet();
-  const row=(ic,t,fn,cls)=>{const b=mk("button",{type:"button",className:"ash-row "+(cls||"")},[...(ic?[mk("span",{className:"ash-ic",textContent:ic})]:[]),mk("span",{textContent:t})]);b.onclick=()=>{closeSheet();fn()};return b};
+const closeSheet=()=>{if(!sheet)return;const el=sheet;sheet=null;el.classList.add("closing");setTimeout(()=>el.remove(),220)};
+function openSheet(){if(sheet)return closeSheet();
   const go=t=>()=>{const b=tabs.querySelector('button[data-t="'+t+'"]');if(b)b.click();scrollTo(0,0)};
-  const who=($("who")||{}).textContent||"",items=[];
-  const qb=tabs.querySelector('button[data-t="q"]');if(qb&&!qb.hidden)items.push(row("","문의 게시판",go("q")));
-  const gb=tabs.querySelector('button[data-t="g"]');if(gb&&!gb.hidden)items.push(row("","고객 계약 (견적 · 전자서명)",go("g")));
-  items.push(row("","작업 배정서 · 단가표",go("k")),row("","ERP",go("m")),row("","사원 정보",go("e")),row("","내 프로필",go("s")));
-  const adm=$("admlink");if(adm&&!adm.hidden)items.push(row("","관리자 페이지",()=>{location.href=adm.href}));
-  if(!sa)items.push(row("","앱으로 설치하기",()=>{const d=document.querySelector("details.inst");if(!d)return;const pm=$("pm"),pb=$("pmb");if(pm&&pb){pb.replaceChildren(mk("h2",{textContent:"앱으로 설치하기"}),d.querySelector(".instb").cloneNode(true));pm.hidden=false}}));
-  items.push(row("","RIF STUDIO 사이트",()=>{location.href="../"}),row("↩","로그아웃",()=>{const o=$("out");if(o&&confirm("로그아웃할까요?"))o.click()},"out"));
+  const shown=t=>{const b=tabs.querySelector('button[data-t="'+t+'"]');return !!b&&!b.hidden},now=cur();
+  const tile=(t,label)=>{const n=bdOf(t),b=mk("button",{type:"button",className:"ash-tile"+(now===t?" on":"")},[mk("i",{},[svg(t)]),mk("span",{textContent:label}),...(n?[mk("em",{textContent:n>99?"99+":String(n)})]:[])]);b.onclick=()=>{closeSheet();go(t)()};return b};
+  const row=(ic,t,fn,cls)=>{const b=mk("button",{type:"button",className:"ash-row "+(cls||"")},[mk("span",{className:"ash-ic"},[svg(ic)]),mk("span",{textContent:t})]);b.onclick=()=>{closeSheet();fn()};return b};
+  const tiles=[["v","문서"],["a","계약"],["g","고객 계약"],["k","작업 · 단가"],["m","ERP"],["q","문의 게시판"],["e","사원 정보"],["s","내 프로필"]].filter(([t])=>shown(t)).map(([t,l])=>tile(t,l));
+  const who=($("who")||{}).textContent||"",rows=[];
+  const adm=$("admlink");if(adm&&!adm.hidden)rows.push(row("adm","관리자 페이지",()=>{location.href=adm.href}));
+  if(!sa)rows.push(row("inst","앱으로 설치하기",()=>{const d=document.querySelector("details.inst");if(!d)return;const pm=$("pm"),pb=$("pmb");if(pm&&pb){pb.replaceChildren(mk("h2",{textContent:"앱으로 설치하기"}),d.querySelector(".instb").cloneNode(true));pm.hidden=false}}));
+  rows.push(row("site","RIF STUDIO 사이트",()=>{location.href="../"}),row("out","로그아웃",()=>{const o=$("out");if(o&&confirm("로그아웃할까요?"))o.click()},"out"));
   const pa=mk("span",{className:"ash-av big"});pa.style.backgroundImage=av.style.backgroundImage;pa.textContent=av.textContent;
-  sheet=mk("div",{className:"ash-sheet"},[mk("div",{className:"ash-sbox"},[mk("div",{className:"ash-grip"}),mk("div",{className:"ash-me"},[pa,mk("div",{},[mk("b",{textContent:"RIF Intranet"}),mk("span",{textContent:who})])]),...items])]);
-  sheet.onclick=e=>{if(e.target===sheet)closeSheet()};document.body.append(sheet)}
+  const sbox=mk("div",{className:"ash-sbox"},[mk("div",{className:"ash-grip"}),mk("div",{className:"ash-me"},[pa,mk("div",{},[mk("b",{textContent:"RIF Intranet"}),mk("span",{textContent:who})])]),mk("div",{className:"ash-grid"},tiles),mk("div",{className:"ash-rows"},rows)]);
+  const el=mk("div",{className:"ash-sheet"},[sbox]);sheet=el;
+  el.onclick=e=>{if(e.target===el)closeSheet()};
+  /* 아래로 끌어 내려 닫기: 손가락을 따라 내려가고, 조금만 내렸으면 제자리로 돌아와요 */
+  let y0=null,dy=0,t0=0;
+  sbox.addEventListener("touchstart",e=>{if(sbox.scrollTop>0||e.touches.length!==1){y0=null;return}y0=e.touches[0].clientY;dy=0;t0=Date.now()},{passive:true});
+  sbox.addEventListener("touchmove",e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy<=0){dy=0;sbox.style.transform="";return}if(e.cancelable)e.preventDefault();sbox.style.transition="none";sbox.style.transform="translateY("+dy+"px)";el.style.backgroundColor="rgba(0,0,0,"+Math.max(0,.5*(1-dy/sbox.offsetHeight)).toFixed(3)+")"},{passive:false});
+  const end=()=>{if(y0===null)return;y0=null;sbox.style.transition="";const fast=dy>24&&dy/(Date.now()-t0||1)>.6;
+    if(dy>sbox.offsetHeight*.28||fast){el.style.backgroundColor="";closeSheet()}else{sbox.style.transform="";el.style.backgroundColor=""}dy=0};
+  sbox.addEventListener("touchend",end);sbox.addEventListener("touchcancel",end);
+  document.body.append(el)}
 more.onclick=e=>{e.stopPropagation();openSheet()};av.onclick=openSheet;
 /* 채팅: 목록 → 대화방 */
 const chat=document.querySelector("#pc .chat"),ch2=$("ch2");
