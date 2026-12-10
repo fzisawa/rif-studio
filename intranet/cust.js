@@ -32,6 +32,7 @@ const css=`#pg [hidden]{display:none!important}
 #pg .gq-f .w2{grid-column:1/-1}
 #pg .gq-card input:not([type=checkbox]):not([type=radio]),#pg .gq-card select,#pg .gq-card textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0}
 #pg .gq-link input{width:auto}
+#pg .gq-pdf{display:grid;gap:12px;justify-items:center;margin:6px 0 12px;padding:12px;background:var(--hv);border:1px solid var(--ln)}#pg .gq-pdf:empty{display:none}#pg .gq-pdf img{display:block;width:100%;max-width:794px;height:auto;background:#fff;border:1px solid var(--ln2);box-shadow:0 2px 10px #0002}
 #pg .gq-mw{display:grid;gap:3px;min-width:0}#pg .gq-cv{font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums;min-height:1em}
 #pg .gq-note{font-size:12.5px;color:var(--mut);line-height:1.55;margin:6px 0 0}
 #pg .gq-it{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(180px,2.2fr) minmax(90px,.9fr) 74px minmax(110px,1fr) auto;gap:8px;align-items:start;margin:0 0 8px}
@@ -166,8 +167,8 @@ function editor(){const q=F.quote,w=E("div",{className:"gq-card"});
   const save=async()=>{if(busy)return null;busy=true;try{const {data,error}=await db.rpc("cc_save",{p:{id:F.id,lang:F.lang,cust_name:F.cust_name,cust_contact:F.cust_contact,title:F.title,quote_date:F.quote_date,valid_until:F.valid_until,memo:F.memo,test:F.test,quote:q,src:{auto:!!F.auto,m:(FX||{}).m||0,usd:(FX||{}).usd||0,jpy:(FX||{}).jpy||0,items:q.items.map(i=>i.krw==null?"":i.krw),opts:OPTS.reduce((a,[k])=>{const o=q.opts[k];if(o&&o.krw!=null&&o.krw!=="")a[k]=o.krw;return a},{}),rev:q.rev_price_krw==null?"":q.rev_price_krw}}});if(error)throw error;F.id=data.id;F.no=data.no;return data}catch(e){err(e);return null}finally{busy=false}};
   const bSave=btn("저장","btn",async()=>{if(await save()){toast("저장했어요");const f=await full(F.id);if(f){cur=f;F=fromRow(f)}await load();mode="edit";draw()}});
   const bPrev=btn("저장하고 미리 보기","btn ghost",async()=>{if(!(await save()))return;const f=await full(F.id);if(!f)return;cur=f;try{const d=await docData(f);pv.replaceChildren(E("p",{className:"gq-note",textContent:"고객에게 보이는 모습이에요 ("+LN[f.lang]+"). 먼저 견적서만 보내고, 고객이 진행하겠다고 알려 오면 계약서를 서명해서 보내요."}),paper(RIFDOC.render(d,{lang:f.lang,mode:"view"}).el));pv.scrollIntoView({block:"start",behavior:"smooth"})}catch(e){err(e)}});
-  const bSend=ROLE.boss||ROLE.owner?btn("견적서 보내기","btn",async()=>{if(!(await save()))return;if(!confirm((F.no||"이")+" 견적서를 고객에게 보낼 링크를 만들까요? 보낸 뒤에는 내용을 고칠 수 없어요 (고치려면 취소하고 복사해서 새로 만들어요)."))return;
-    const {error}=await db.rpc("cc_quote_send",{p_id:F.id});if(error)return err(error);toast("견적서 링크를 만들었어요. 고객에게 보내 주세요");cur=await full(F.id);F=null;mode="view";showDoc=false;await load();$("pg").scrollIntoView({block:"start"})}):null;
+  /* 보내기 전에 고객이 받을 견적서 PDF를 그대로 보여 주고, 사람이 확인한 뒤에만 보내요. 경영지원은 PDF 미리 보기까지만 할 수 있어요 */
+  const bSend=btn(ROLE.boss||ROLE.owner?"PDF로 확인하고 견적서 보내기":"견적서 PDF 미리 보기",ROLE.boss||ROLE.owner?"btn":"btn ghost",async()=>{if(!(await save()))return;const f=await full(F.id);if(!f)return;cur=f;mode="qsend";draw();$("pg").scrollIntoView({block:"start"})});
   const bDel=F.id?btn("지우기","btn danger",async()=>{if(!confirm((F.no||"이 문서")+"를 지울까요? 되돌릴 수 없어요."))return;const {error}=await db.rpc("cc_delete",{p_id:F.id});if(error)return err(error);toast("지웠어요");cur=null;F=null;mode="list";load()}):null;
   const bClose=btn("닫기","btn ghost",()=>{cur=null;F=null;mode="list";load()});
   w.append(E("h3",{textContent:F.no?F.no+" 고치기":"새 견적 · 계약"}),E("p",{className:"gq-note",textContent:"작업 내용 · 크레딧 · 납품 파일 · 특별 조건처럼 직접 적는 칸은 적은 그대로 고객에게 보여요. 고객 언어로 적어 주세요. 조문과 항목 이름은 고른 언어로 자동으로 나와요."}),
@@ -180,6 +181,30 @@ function editor(){const q=F.quote,w=E("div",{className:"gq-card"});
     E("label",{className:"gq-ck"},[tst,E("span",{textContent:"시험용 문서로 만들기 (문서에 '시험용 · 효력 없음'이 찍히고, 서명이 끝나도 대표가 지울 수 있어요)"})]),
     E("div",{className:"gq-bar",style:"margin:16px 0 0"},[bSave,bPrev,bSend,bDel,bClose]),pv);
   fxNote();sums();return w}
+
+/* ── 견적서 PDF 확인하고 보내기 ──
+   고객이 받을 견적서를 PDF로 만들어 쪽 그림 그대로 보여 줘요. 요약 표와 PDF를 사람이 확인하고 체크해야 보내기 단추가 켜져요 */
+function quoteSender(){const r=cur,q=r.quote||{},boss=!!(ROLE.boss||ROLE.owner),w=E("div",{className:"gq-card"}),pv=E("div",{className:"gq-pdf"}),st=E("p",{className:"gq-note",textContent:"PDF를 만드는 중이에요…"});
+  const kv=[],add=(k,v)=>{kv.push(E("span",{textContent:k}),E("div",{},v==null||v===""?"(비어 있어요)":v))};
+  add("고객",r.cust_name);add("담당자 · 연락처",r.cust_contact);add("작업명",r.title);add("문서 언어",LN[r.lang]||r.lang);
+  add("합계",money(q.total,q.cur)+(q.prepay?" (전액 선결제)":" · 착수금 "+money(q.deposit,q.cur)+" · 잔금 "+money(q.balance,q.cur)));
+  add("견적일 · 유효기간",dd(r.quote_date)+" · "+dd(r.valid_until)+"까지");add("마감일 (납품 예정일)",q.due?dd(q.due):"");add("크레딧 표기",q.credit);
+  const ok=E("input",{type:"checkbox",disabled:true}),okRow=E("label",{className:"gq-ck"},[ok,E("span",{textContent:"위 요약과 아래 PDF를 끝까지 읽었고, 고객 이름 · 금액 · 마감일 · 조건이 맞는 것을 확인했어요."})]);
+  let made=null;
+  const go=btn("견적서 보내기","btn",async()=>{if(busy||!made)return;if(!ok.checked)return alert("PDF를 확인한 뒤 확인 항목에 체크해 주세요.");
+    if(!confirm(r.no+" 견적서를 고객에게 보낼 링크를 만들까요? 보낸 뒤에는 내용을 고칠 수 없어요 (고치려면 취소하고 복사해서 새로 만들어요)."))return;busy=true;
+    try{const {error}=await db.rpc("cc_quote_send",{p_id:r.id});if(error)throw error;toast("견적서 링크를 만들었어요. 고객에게 보내 주세요");cur=await full(r.id);F=null;mode="view";showDoc=false;await load();$("pg").scrollIntoView({block:"start"})}catch(e){err(e)}finally{busy=false}});
+  go.disabled=true;ok.onchange=()=>{go.disabled=!(ok.checked&&made)};
+  const dl=btn("PDF 파일로 저장","btn ghost",async()=>{if(!made)return;try{await RIFDOC.deliver(made)}catch(e){alert("PDF를 저장하지 못했어요. 잠시 뒤 다시 해 주세요.")}});dl.disabled=true;
+  const back=btn("돌아가서 고치기","btn ghost",()=>{F=fromRow(cur);mode="edit";draw()});
+  w.append(E("h3",{textContent:r.no+(boss?" 견적서 확인하고 보내기":" 견적서 PDF 미리 보기")}),
+    E("p",{className:"gq-note",textContent:"고객이 링크에서 내려받게 될 견적서 PDF와 같은 모습이에요 ("+LN[r.lang]+"). "+(boss?"잘못 적힌 곳이 없는지 사람이 직접 확인한 뒤에 보내 주세요. 보낸 뒤에는 고칠 수 없어요.":"보내기는 대표만 할 수 있어요. 잘못 적힌 곳이 있으면 돌아가서 고쳐 주세요.")}),
+    E("div",{className:"gq-kv"},kv),E("h4",{textContent:"견적서 PDF"}),st,pv,...(boss?[okRow]:[]),E("div",{className:"gq-bar",style:"margin:14px 0 0"},[...(boss?[go]:[]),dl,back]));
+  (async()=>{try{const d=await docData(r);const res=await RIFDOC.pdf(d,{lang:r.lang,part:"q",images:true,onPage:(a,n)=>{st.textContent="PDF를 만드는 중이에요… "+a+" / "+n}});
+      if(cur!==r||mode!=="qsend")return;made=res;st.textContent="모두 "+res.pages+"쪽이에요. 아래로 내려 끝까지 확인해 주세요.";
+      pv.replaceChildren(...res.imgs.map((u,i)=>{const im=E("img",{src:u,alt:r.no+" 견적서 "+(i+1)+"쪽"});return im}));ok.disabled=false;dl.disabled=false}
+    catch(e){st.textContent="PDF를 만들지 못했어요. 통신 상태를 확인하고 '돌아가서 고치기'를 누른 뒤 다시 해 주세요.";st.classList.add("err")}})();
+  return w}
 
 /* ── 서명하고 보내기 (대표) ── */
 function sender(){const r=cur,w=E("div",{className:"gq-card"}),pv=E("div");
@@ -236,7 +261,7 @@ function draw(){const box=$("pg");if(!box)return;
   const add=btn("＋ 새 견적 · 계약","btn",()=>{cur=null;F=blank();mode="edit";draw()});
   const open=async r=>{const f=await full(r.id);if(!f)return load();cur=f;showDoc=false;if(f.status==="draft"){F=fromRow(f);mode="edit"}else mode="view";draw();$("pg").scrollIntoView({block:"start"})};
   const trs=rows.map(r=>{const q=r.quote||{},when=r.status==="draft"?r.updated_at:r.status==="quoted"?r.quoted_at:r.status==="sent"?r.sent_at:r.decided_at||r.updated_at,tr=E("tr",{className:"r"},[E("td",{className:"nw",textContent:r.no}),E("td",{},[E("b",{textContent:r.cust_name||"(고객 미정)"}),E("br"),r.title||""]),E("td",{className:"nw",textContent:LN[r.lang]||r.lang}),E("td",{className:"nw",textContent:money(q.total,q.cur)}),E("td",{},chip(r)),E("td",{className:"nw",textContent:dt(when)})]);tr.onclick=()=>open(r);return tr});
-  const panel=mode==="edit"&&F?editor():mode==="send"&&cur?sender():mode==="view"&&cur?viewer():null;
+  const panel=mode==="edit"&&F?editor():mode==="qsend"&&cur?quoteSender():mode==="send"&&cur?sender():mode==="view"&&cur?viewer():null;
   box.replaceChildren(E("p",{className:"gq-hint",textContent:"고객에게 보낼 견적서와 제작 의뢰 계약서를 여기서 만들어요. 먼저 견적서 링크를 보내고, 고객이 그 견적대로 진행하겠다고 알려 오면 대표가 서명해서 계약서를 보내요. 고객은 같은 링크에서 동의(서명) 또는 미동의를 눌러요. 보낸 뒤에는 내용을 바꿀 수 없고, 서명이 끝난 계약은 지울 수 없어요 (5년 보관). 처음에는 '시험용'으로 만들어 직접 눌러 보세요."}),
     E("div",{className:"gq-bar"},[add]),...(panel?[panel]:[]),
     rows.length?E("div",{className:"mtw"},[E("table",{className:"mt"},[E("thead",{},[E("tr",{},["번호","고객 · 작업","언어","합계","상태","날짜"].map(t=>E("th",{textContent:t})))]),E("tbody",{},trs)])]):E("p",{className:"note",textContent:"아직 만든 문서가 없어요."}))}

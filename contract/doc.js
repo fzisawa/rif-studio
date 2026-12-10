@@ -199,11 +199,12 @@ async function pdf(d,o){o=o||{};await css();
     if(d.test)for(let i=0;i<pages;i++){const w=E("div",{className:"rd-wm"},[E("span",{textContent:doc.wm})]);w.style.top=i*PH+"px";w.style.height=PH+"px";host.append(w)}
     const {jsPDF}=window.jspdf,out=new jsPDF({unit:"pt",format:"a4",compress:true}),pw=out.internal.pageSize.getWidth(),ph=out.internal.pageSize.getHeight();
     const scale=o.scale||(pages>6?1.6:2),ign=e=>e.parentElement===document.body&&e!==host&&!/^(STYLE|LINK|SCRIPT)$/.test(e.tagName);
+    const imgs=[];   /* 쪽마다의 그림. 보내기 전 미리 보기에서 PDF와 똑같은 모습을 보여 줄 때 써요 */
     for(let i=0;i<pages;i++){if(o.onPage)try{o.onPage(i+1,pages)}catch(_){}
       const c=await window.html2canvas(host,{scale,backgroundColor:"#ffffff",useCORS:true,logging:false,x:0,y:i*PH,width:W,height:PH,windowWidth:Math.max(W,document.documentElement.clientWidth),ignoreElements:ign});
-      if(i)out.addPage();out.addImage(c.toDataURL("image/jpeg",0.9),"JPEG",0,0,pw,ph,undefined,"FAST");out.setFontSize(7);out.setTextColor(140);out.text((d.no||"")+"   "+(i+1)+" / "+pages,pw/2,ph-16,{align:"center"})}
+      const ju=c.toDataURL("image/jpeg",0.9);if(o.images)imgs.push(ju);if(i)out.addPage();out.addImage(ju,"JPEG",0,0,pw,ph,undefined,"FAST");out.setFontSize(7);out.setTextColor(140);out.text((d.no||"")+"   "+(i+1)+" / "+pages,pw/2,ph-16,{align:"center"})}
     out.setProperties({title:(d.no||"")+" RIF STUDIO",subject:"Quotation and Production Commission Agreement",creator:"RIF STUDIO"});
-    return {blob:out.output("blob"),pages,name:(d.no||"RIF-STUDIO")+(d.status==="quoted"&&o.part!=="all"||o.part==="q"?"_quote":"")+"_"+(doc.lang||"ko")+".pdf"};
+    return {blob:out.output("blob"),pages,imgs,name:(d.no||"RIF-STUDIO")+(d.status==="quoted"&&o.part!=="all"||o.part==="q"?"_quote":"")+"_"+(doc.lang||"ko")+".pdf"};
   }finally{host.remove()}
 }
 /* 만든 PDF를 내려받게 해요. 휴대폰에서는 공유 창(파일에 저장 · 메일 등)을 먼저 쓰고, 안 되면 내려받기로 넘어가요 */
