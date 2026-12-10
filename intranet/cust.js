@@ -51,6 +51,7 @@ const css=`#pg [hidden]{display:none!important}
 #pg .gq-link{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #pg .gq-link input{flex:1 1 260px;min-width:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 #pg .gq-msg{border:1px solid var(--ln2);padding:12px 14px;font-size:13.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+#pg .gq-mail{display:grid;gap:10px;margin:0}#pg .gq-mail textarea{min-height:230px;line-height:1.6;resize:vertical;font:inherit;font-size:13.5px}#pg .gq-mail .gq-ck{margin:0}
 #pg .gq-ko{font-size:13px;color:var(--mut);line-height:1.6;white-space:pre-line;border-left:2px solid var(--ln2);padding:2px 0 2px 12px;margin:8px 0 0}
 #pg .gq-doc{background:#e9eaee;padding:16px;margin:14px 0 0;border:1px solid var(--ln)}
 #pg .gq-sg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:8px 0}
@@ -87,6 +88,30 @@ const MSGQ={
   ja:r=>[r.cust_name+" 様\n\nこのたびは RIF STUDIO にお問い合わせいただき、誠にありがとうございます。\nお見積書（"+r.no+"）をご用意いたしました。下記のリンクよりご確認ください。\nお見積りの有効期限は"+RIFDOC.date(r.valid_until,"ja")+"です。\n\n"+link(r)+"\n\nこの内容で進める場合は、このメッセージにご返信ください。同じリンクにご署名用の契約書をお送りいたします。\n調整が必要な点がございましたら、お気軽にお知らせください。\nどうぞよろしくお願いいたします。\n\nRIF STUDIO",
     r.cust_name+" 님\n이번에 리후 스튜디오에 문의해 주셔서 진심으로 감사합니다.\n견적서("+r.no+")를 준비했습니다. 아래 링크에서 확인해 주세요.\n견적의 유효기간은 "+dd(r.valid_until)+"입니다.\n이 내용으로 진행하시려면 이 메시지에 답장해 주세요. 같은 링크로 서명용 계약서를 보내 드리겠습니다.\n조정이 필요한 부분이 있으면 편하게 알려 주세요. 잘 부탁드립니다."],
   ko:r=>[r.cust_name+" 님, 안녕하세요. 리후 스튜디오입니다.\n문의해 주신 작업의 견적서("+r.no+")를 준비했습니다. 아래 링크에서 확인해 주세요.\n견적은 "+dd(r.valid_until)+"까지 유효합니다.\n\n"+link(r)+"\n\n이 견적대로 진행을 원하시면 말씀해 주세요. 같은 링크로 서명하실 계약서를 보내 드리겠습니다.\n조정이 필요한 부분이 있으면 편하게 말씀해 주세요.\n감사합니다.",""]};
+/* ── biz@ 메일로 바로 보내기 ──
+   안내 문구를 고쳐 쓸 수 있는 칸. biz@ 메일함을 쓸 수 있는 사람(대표 · 메일함 멤버)에게만 보여요 */
+const BIZ="biz@rif-studio.com";let BOX;
+const bizBox=async()=>{if(BOX!==undefined)return BOX;try{const {data}=await db.from("mail_boxes").select("id,addr").eq("addr",BIZ).maybeSingle();BOX=data?data.id:null}catch(_){BOX=null}return BOX};
+const EM=/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
+const SUBJ={ko:(r,q)=>"[RIF STUDIO] "+(q?"견적서":"견적서 · 계약서")+" 안내 ("+r.no+")",en:(r,q)=>"[RIF STUDIO] Your "+(q?"quote":"quote and agreement")+" ("+r.no+")",ja:(r,q)=>"[RIF STUDIO] "+(q?"お見積書":"お見積書・契約書")+"のご案内（"+r.no+"）"};
+const b64=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(",")[1]||"");f.onerror=rej;f.readAsDataURL(blob)});
+function mailForm(r,QD){const m=((QD?MSGQ:MSG)[r.lang]||(QD?MSGQ:MSG).ko)(r),found=(String(r.cust_contact||"").match(/[^@\s,;<>()]+@[^@\s,;<>()]+\.[A-Za-z]{2,}/)||[""])[0];
+  const to=E("input",{type:"email",inputMode:"email",autocomplete:"off",placeholder:"고객 이메일 주소",value:r.mailed_to||found}),sub=E("input",{maxLength:200,value:(SUBJ[r.lang]||SUBJ.ko)(r,QD)}),body=E("textarea",{value:m[0]}),att=E("input",{type:"checkbox",checked:true});
+  const el=E("div",{className:"gq-mail"},[lab("받는 사람",to,"gq-lab"),lab("제목",sub,"gq-lab"),lab("내용 ("+LN[r.lang]+") — 고쳐 써도 돼요",body,"gq-lab"),
+    E("label",{className:"gq-ck"},[att,E("span",{textContent:(QD?"견적서":"견적서 · 계약서")+" PDF도 메일에 붙이기"})]),
+    E("p",{className:"gq-note",style:"margin:0",textContent:"보내는 곳은 "+BIZ+"예요. 고객이 답장하면 biz@ 메일함으로 들어오고, 보낸 메일은 메일 탭의 biz@ 보낸 메일에 남아요."}),
+    m[1]?E("div",{className:"gq-ko",style:"margin:0"},["한국어 뜻 (처음 문구)\n"+m[1]]):null]);
+  const check=()=>{const t=to.value.trim();if(!EM.test(t)){to.focus();return"받는 사람 이메일 주소를 확인해 주세요."}if(!sub.value.trim()){sub.focus();return"제목을 적어 주세요."}if(!body.value.trim()){body.focus();return"내용을 적어 주세요."}
+    if(!body.value.includes(link(r))&&!confirm("내용에 고객 링크가 빠져 있어요. 이대로 보낼까요?"))return"stop";return""};
+  /* pdf: 이미 만들어 둔 PDF가 있으면 그것을, 없으면 지금 만들어 붙여요 */
+  const send=async(pdf,note)=>{const box=await bizBox();if(!box)throw new Error("biz@ 메일함을 쓸 수 없는 계정이에요");let attachments=[],skipped=false;
+    if(att.checked){try{if(!pdf){note&&note("PDF를 만드는 중이에요…");const d=await docData(r);pdf=await RIFDOC.pdf(d,{lang:r.lang,part:QD?"q":"all"})}const c=await b64(pdf.blob);if(c&&c.length<9e6)attachments=[{filename:pdf.name,content:c}];else skipped=true}catch(_){skipped=true}}
+    note&&note("메일을 보내는 중이에요…");const t=to.value.trim();
+    const {data,error}=await db.functions.invoke("send-mail",{body:{to:t,subject:sub.value.trim(),body:body.value.trim(),as:"box:"+box,...(attachments.length?{attachments}:{})}});
+    if(error||!data||!data.ok){let msg=data&&data.error;if(!msg&&error&&error.context&&error.context.json){try{msg=(await error.context.json()).error}catch(_){}}throw new Error(msg||"메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요.")}
+    try{await db.rpc("cc_mailed",{p_id:r.id,p_to:t})}catch(_){}
+    return {to:t,skipped}};
+  return {el,to,check,send}}
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t)}catch(_){const a=E("textarea",{value:t,style:"position:fixed;opacity:0"});document.body.append(a);a.select();try{document.execCommand("copy")}catch(e){}a.remove()}toast(ok||"복사했어요")};
 
 async function load(keep){const box=$("pg");if(!box)return;
@@ -189,17 +214,26 @@ function quoteSender(){const r=cur,q=r.quote||{},boss=!!(ROLE.boss||ROLE.owner),
   add("고객",r.cust_name);add("담당자 · 연락처",r.cust_contact);add("작업명",r.title);add("문서 언어",LN[r.lang]||r.lang);
   add("합계",money(q.total,q.cur)+(q.prepay?" (전액 선결제)":" · 착수금 "+money(q.deposit,q.cur)+" · 잔금 "+money(q.balance,q.cur)));
   add("견적일 · 유효기간",dd(r.quote_date)+" · "+dd(r.valid_until)+"까지");add("마감일 (납품 예정일)",q.due?dd(q.due):"");add("크레딧 표기",q.credit);
-  const ok=E("input",{type:"checkbox",disabled:true}),okRow=E("label",{className:"gq-ck"},[ok,E("span",{textContent:"위 요약과 아래 PDF를 끝까지 읽었고, 고객 이름 · 금액 · 마감일 · 조건이 맞는 것을 확인했어요."})]);
-  let made=null;
+  const ok=E("input",{type:"checkbox",disabled:true}),okRow=E("label",{className:"gq-ck"},[ok,E("span",{textContent:"위 요약과 PDF를 끝까지 읽었고, 고객 이름 · 금액 · 마감일 · 조건이 맞는 것을 확인했어요."})]);
+  let made=null,MF=null;const mailBox=E("div");
   const go=btn("견적서 보내기","btn",async()=>{if(busy||!made)return;if(!ok.checked)return alert("PDF를 확인한 뒤 확인 항목에 체크해 주세요.");
-    if(!confirm(r.no+" 견적서를 고객에게 보낼 링크를 만들까요? 보낸 뒤에는 내용을 고칠 수 없어요 (고치려면 취소하고 복사해서 새로 만들어요)."))return;busy=true;
-    try{const {error}=await db.rpc("cc_quote_send",{p_id:r.id});if(error)throw error;toast("견적서 링크를 만들었어요. 고객에게 보내 주세요");cur=await full(r.id);F=null;mode="view";showDoc=false;await load();$("pg").scrollIntoView({block:"start"})}catch(e){err(e)}finally{busy=false}});
+    const viaMail=!!(MF&&MF.to.value.trim());
+    if(viaMail){const c=MF.check();if(c){if(c!=="stop")alert(c);return}
+      if(!confirm(r.no+" 견적서를 "+MF.to.value.trim()+" 주소로 보낼까요?\n"+BIZ+"에서 메일이 바로 나가요. 보낸 뒤에는 내용을 고칠 수 없어요 (고치려면 취소하고 복사해서 새로 만들어요)."))return}
+    else if(!confirm((MF?"받는 사람 이메일이 비어 있어요. 메일은 보내지 않고 ":"")+r.no+" 견적서를 고객에게 보낼 링크만 만들까요? 보낸 뒤에는 내용을 고칠 수 없어요 (고치려면 취소하고 복사해서 새로 만들어요)."))return;
+    busy=true;go.disabled=true;const t0=go.textContent;let done=false;
+    try{const {error}=await db.rpc("cc_quote_send",{p_id:r.id});if(error)throw error;done=true;
+      if(viaMail){const res=await MF.send(made,t=>{go.textContent=t});toast(res.to+" 주소로 견적서를 보냈어요"+(res.skipped?" (PDF는 붙이지 못했어요)":""))}else toast("견적서 링크를 만들었어요. 고객에게 보내 주세요")}
+    catch(e){if(done)alert("견적서 링크는 만들었지만 메일은 보내지 못했어요.\n"+((e&&e.message)||"")+"\n다음 화면의 '메일 보내기'에서 다시 보낼 수 있어요.");else err(e)}
+    finally{busy=false;go.textContent=t0;go.disabled=false}
+    if(done){cur=await full(r.id);F=null;mode="view";showDoc=false;await load();$("pg").scrollIntoView({block:"start"})}});
   go.disabled=true;ok.onchange=()=>{go.disabled=!(ok.checked&&made)};
   const dl=btn("PDF 파일로 저장","btn ghost",async()=>{if(!made)return;try{await RIFDOC.deliver(made)}catch(e){alert("PDF를 저장하지 못했어요. 잠시 뒤 다시 해 주세요.")}});dl.disabled=true;
   const back=btn("돌아가서 고치기","btn ghost",()=>{F=fromRow(cur);mode="edit";draw()});
   w.append(E("h3",{textContent:r.no+(boss?" 견적서 확인하고 보내기":" 견적서 PDF 미리 보기")}),
     E("p",{className:"gq-note",textContent:"고객이 링크에서 내려받게 될 견적서 PDF와 같은 모습이에요 ("+LN[r.lang]+"). "+(boss?"잘못 적힌 곳이 없는지 사람이 직접 확인한 뒤에 보내 주세요. 보낸 뒤에는 고칠 수 없어요.":"보내기는 대표만 할 수 있어요. 잘못 적힌 곳이 있으면 돌아가서 고쳐 주세요.")}),
-    E("div",{className:"gq-kv"},kv),E("h4",{textContent:"견적서 PDF"}),st,pv,...(boss?[okRow]:[]),E("div",{className:"gq-bar",style:"margin:14px 0 0"},[...(boss?[go]:[]),dl,back]));
+    E("div",{className:"gq-kv"},kv),E("h4",{textContent:"견적서 PDF"}),st,pv,...(boss?[mailBox,okRow]:[]),E("div",{className:"gq-bar",style:"margin:14px 0 0"},[...(boss?[go]:[]),dl,back]));
+  if(boss)bizBox().then(b=>{if(!b||cur!==r||mode!=="qsend")return;MF=mailForm(r,true);mailBox.replaceChildren(E("h4",{textContent:"메일로 바로 보내기"}),E("p",{className:"gq-note",style:"margin:0 0 10px",textContent:"받는 사람을 적고 아래 '견적서 보내기'를 누르면 "+BIZ+"에서 고객에게 바로 나가요. 비워 두면 링크만 만들어요."}),MF.el)});
   (async()=>{try{const d=await docData(r);const res=await RIFDOC.pdf(d,{lang:r.lang,part:"q",images:true,onPage:(a,n)=>{st.textContent="PDF를 만드는 중이에요… "+a+" / "+n}});
       if(cur!==r||mode!=="qsend")return;made=res;st.textContent="모두 "+res.pages+"쪽이에요. 아래로 내려 끝까지 확인해 주세요.";
       pv.replaceChildren(...res.imgs.map((u,i)=>{const im=E("img",{src:u,alt:r.no+" 견적서 "+(i+1)+"쪽"});return im}));ok.disabled=false;dl.disabled=false}
@@ -234,6 +268,7 @@ function viewer(){const r=cur,w=E("div",{className:"gq-card"}),q=r.quote||{},ex=
   const seen=r.viewed_at?"처음 "+dt(r.viewed_at)+" · 모두 "+r.views+"회"+(r.last_view_at?" · 마지막 "+dt(r.last_view_at):""):"아직 열지 않았어요";
   add("견적 보낸 때",r.quoted_at?dt(r.quoted_at):"");
   if(r.status==="quoted")add("고객 열람 (견적서)",seen);else if(r.quoted_at)add("고객 열람 (견적서)",r.q_viewed_at?"처음 "+dt(r.q_viewed_at)+" · 모두 "+r.q_views+"회":"열지 않았어요");
+  if(r.mailed_at)add("메일 보낸 때",dt(r.mailed_at)+" · "+r.mailed_to+(r.mail_n>1?" · 모두 "+r.mail_n+"번":""));
   add("계약서 보낸 때",r.sent_at?dt(r.sent_at)+(r.co_name?" · "+r.co_name:""):"");if(r.sent_at)add("고객 열람"+(r.quoted_at?" (계약서)":""),r.viewed_at||r.status==="sent"?seen:"");
   if(r.status==="signed"){add("서명한 때",dt(r.decided_at));add("서명한 사람",(r.sign_name||"")+(ex.display?" ("+ex.display+")":""));add("연락처",ex.contact);add("사업자등록번호",ex.biz_no);add("주소",ex.addr);if(ex.minor)add("법정대리인",ex.guardian_name);add("고객 링크",r.link_until?(new Date(r.link_until)>new Date()?dt(r.link_until)+"까지 열려 있어요":"열람 기간이 끝났어요 ("+dt(r.link_until)+"까지였어요)"):"")}
   if(r.status==="declined"){add("미동의한 때",dt(r.decided_at));add("고객이 적은 말",r.decline_reason||"(적지 않았어요)")}
@@ -242,7 +277,13 @@ function viewer(){const r=cur,w=E("div",{className:"gq-card"}),q=r.quote||{},ex=
   w.append(E("h3",{textContent:r.no+" · "+r.cust_name+" — "+r.title}),E("div",{className:"gq-kv"},kv));
   if(r.status==="sent"||r.status==="quoted"){const QD=r.status==="quoted",li=E("input",{readOnly:true,value:link(r)});li.onfocus=()=>li.select();const m=((QD?MSGQ:MSG)[r.lang]||(QD?MSGQ:MSG).ko)(r),ta=E("div",{className:"gq-msg",textContent:m[0]});
     w.append(E("h4",{textContent:"고객에게 보낼 링크"}),E("div",{className:"gq-link"},[li,btn("링크 복사","btn small p",()=>copy(link(r),"링크를 복사했어요"))]),E("p",{className:"gq-note",textContent:QD?"지금은 이 링크에서 견적서만 보여요 (고객이 입력하거나 서명하는 것은 없어요). 고객이 이 견적대로 진행하겠다고 알려 오면 아래 '계약서 보내기'를 눌러 주세요. 같은 링크에서 계약서가 열려요. 직접 열어 봐도 열람 횟수에 들어가요.":"이 링크를 가진 사람은 누구나 문서를 열고 서명할 수 있어요. 고객 본인에게만 보내 주세요 (메일 · 디스코드 DM 등). 견적서를 보낼 때와 같은 링크예요. 직접 열어 봐도 열람 횟수에 들어가요."}),
-      E("h4",{textContent:"함께 보낼 안내 문구 ("+LN[r.lang]+")"}),ta,E("div",{className:"gq-bar",style:"margin:8px 0 0"},[btn("문구 복사","btn small p",()=>copy(m[0],"안내 문구를 복사했어요"))]),m[1]?E("div",{className:"gq-ko"},["한국어 뜻\n"+m[1]]):null)}
+      E("h4",{textContent:"함께 보낼 안내 문구 ("+LN[r.lang]+")"}));
+    const plain=[ta,E("div",{className:"gq-bar",style:"margin:8px 0 0"},[btn("문구 복사","btn small p",()=>copy(m[0],"안내 문구를 복사했어요"))]),...(m[1]?[E("div",{className:"gq-ko"},["한국어 뜻\n"+m[1]])]:[])],slot=E("div",{},plain);w.append(slot);
+    bizBox().then(b=>{if(!b||cur!==r||mode!=="view")return;const MF=mailForm(r,QD),head=slot.previousElementSibling;if(head)head.textContent="메일로 보내기 ("+LN[r.lang]+")";
+      const bs=btn(r.mailed_at?"메일 다시 보내기":"메일 보내기","btn small",async()=>{if(busy)return;const c=MF.check();if(c){if(c!=="stop")alert(c);return}
+        if(!confirm(r.no+(QD?" 견적서":" 견적서 · 계약서")+" 안내를 "+MF.to.value.trim()+" 주소로 보낼까요?\n"+BIZ+"에서 메일이 바로 나가요."))return;busy=true;bs.disabled=true;const t0=bs.textContent;
+        try{const res=await MF.send(null,t=>{bs.textContent=t});toast(res.to+" 주소로 보냈어요"+(res.skipped?" (PDF는 붙이지 못했어요)":""));busy=false;await load(true)}catch(e){err(e);bs.textContent=t0;bs.disabled=false}finally{busy=false}});
+      slot.replaceChildren(MF.el,E("div",{className:"gq-bar",style:"margin:10px 0 0"},[bs,btn("문구 복사","btn small p",()=>copy(MF.el.querySelector("textarea").value,"안내 문구를 복사했어요"))]))})}
   const docBox=E("div"),langs=r.lang==="ko"?["ko"]:[r.lang,"ko"];docLang=langs.includes(docLang)?docLang:r.lang;
   const paint=async()=>{if(!showDoc)return docBox.replaceChildren();try{const d=await docData(r);docBox.replaceChildren(paper(RIFDOC.render(d,{lang:docLang,mode:"view"}).el))}catch(e){docBox.replaceChildren(E("p",{className:"note err",textContent:e.message}))}};
   const bDoc=btn(showDoc?"문서 접기":"문서 보기","btn ghost",()=>{showDoc=!showDoc;bDoc.textContent=showDoc?"문서 접기":"문서 보기";paint()});
