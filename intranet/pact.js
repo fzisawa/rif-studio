@@ -23,7 +23,7 @@ const css=`#pa .abar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center
 #pa .sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}#pa .sigs div{border:1px solid var(--ln);padding:10px 12px;font-size:13px}#pa .sigs img{display:block;height:64px;background:#fff;margin:6px 0}
 #pa .ck{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:6px 0}#pa tr.row{cursor:pointer}
 #pa .grp{margin:0 0 12px}#pa .grp>b{display:block;font-size:13px;margin:0 0 4px}#pa .grp>small{display:block;color:var(--mut);font-size:12.5px;line-height:1.5;margin:0 0 6px}
-#pa .dl li.on{background:var(--hv)}#pa .af label.ck{flex-direction:row;align-items:flex-start;gap:8px}#pa .af .dl li label,#pa .dl li label{display:flex;flex-direction:row;font-size:14px;gap:9px;align-items:center;flex:1 1 220px;min-width:0;cursor:pointer}#pa .dl li label span{min-width:0;overflow-wrap:anywhere}
+#pa .dl li[hidden]{display:none}#pa .dl:not(:has(li:not([hidden]))){display:none}#pa .dl li.on{background:var(--hv)}#pa .af label.ck{flex-direction:row;align-items:flex-start;gap:8px}#pa .af .dl li label,#pa .dl li label{display:flex;flex-direction:row;font-size:14px;gap:9px;align-items:center;flex:1 1 220px;min-width:0;cursor:pointer}#pa .dl li label span{min-width:0;overflow-wrap:anywhere}
 #pa .sumx{border:1px solid var(--ln2);padding:10px 14px;font-size:13.5px;line-height:1.7}#pa .sumx b{font-weight:700}#pa .sumx ul{margin:4px 0 0;padding:0 0 0 1.1em}
 #pa .pv{border:1px solid var(--ln2);background:#2b2932;margin:10px 0 0}#pa .pv-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--bg,#fff);border-bottom:1px solid var(--ln)}#pa .pv-h b{flex:1 1 160px;min-width:0;font-size:13.5px;overflow-wrap:anywhere}#pa .pv-h small{color:var(--mut);white-space:nowrap}
 #pa .pv-b{max-height:78vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 8px 20px}#pa .pv-b canvas{display:block;margin:0 auto 10px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 10px #0005}#pa .pv-m{color:#fff;padding:30px 14px;text-align:center;line-height:1.7;font-size:14px}
@@ -118,7 +118,9 @@ function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.
   const pOf=()=>DIR.find(r=>r.email.toLowerCase()===who.value),nameOf=()=>{const p=pOf();return p?(p.nickname||p.name):""};
   const mv=()=>({sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});
   /* 파트너를 고르면 그 사람의 공방 특약을 미리 골라 둬요 (직접 고친 뒤에는 건드리지 않아요) */
-  who.onchange=()=>{const p=pOf();if(!labTouched&&p)of("lab").forEach(x=>{x.c.checked=!!p.team&&x.d.scope===p.team});upd();if(MF)MF.fill(Object.assign({to:who.value},mv()))};
+  const labNote=el("small",{}),labShow=()=>{const p=pOf(),t=p&&p.team||"";let n=0;of("lab").forEach(x=>{const m=!!t&&x.d.scope===t;x.li.hidden=!m;if(!m)x.c.checked=false;else{n++;if(!labTouched)x.c.checked=true}});
+    labNote.textContent=!p?"파트너를 고르면 그 사람이 속한 공방의 특약만 여기에 나와요.":!t?"이 파트너는 소속 공방이 적혀 있지 않아 특약이 없어요. 직원 명부에서 소속을 먼저 적어 주세요.":n?t+"의 특약이에요.":t+"의 특약이 문서 보관함에 없어요."};
+  who.onchange=()=>{labTouched=false;labShow();upd();if(MF)MF.fill(Object.assign({to:who.value},mv()))};
   ti.oninput=()=>{if(MF)MF.fill(mv())};
   bizBox().then(b=>{if(!b||!mailBox.isConnected)return;MF=mailForm(Object.assign({to:who.value},mv()));
     mailBox.replaceChildren(el("span",{style:"font-size:13px;font-weight:700",textContent:"메일로 바로 알리기"}),el("p",{className:"note",style:"margin:4px 0 10px;font-size:12.5px;color:var(--mut);line-height:1.55",textContent:"'서명하고 보내기'를 누르면 계약을 보내면서 "+BIZ+"에서 파트너에게 서명 요청 메일이 바로 나가요. 받는 사람을 비우면 메일 없이 계약만 보내요."}),MF.box);mailBox.hidden=false});
@@ -138,10 +140,10 @@ function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.
   const etc=of("etc").length?el("details",{className:"grp"},[el("summary",{style:"font-size:13px;cursor:pointer;margin:0 0 6px",textContent:"그 밖의 규정도 함께 서명받기 (필요할 때만)"}),list("etc")]):null;
   $("aform").replaceChildren(el("div",{className:"af"},[L("파트너",who),L("계약 이름",ti),L("시작일",st),L("만료일 (비우면 기한 없음)",en),el("label",{className:"ck w2"},[ar,el("span",{textContent:"만료 30일 전까지 어느 쪽도 끝내겠다고 알리지 않으면 1년씩 자동 갱신"})]),
     el("div",{className:"w2"},[el("span",{style:"display:block;font-size:14px;font-weight:700;margin:0 0 8px",textContent:"보낼 계약 문서"}),
-      ...(VD.length?[G("common","모든 파트너가 서명하는 기본 약속서예요."),G("lab","파트너가 속한 공방의 특약이에요. 파트너를 고르면 그 공방 것이 미리 골라져요."),
+      ...(VD.length?[G("common","모든 파트너가 서명하는 기본 약속서예요."),of("lab").length?el("div",{className:"grp"},[el("b",{textContent:GN.lab}),labNote,list("lab")]):null,
         el("div",{className:"grp"},[el("b",{textContent:GN.minor}),el("label",{className:"ck",style:"margin:0 0 6px"},[minor,el("span",{textContent:"미성년 파트너예요 — 법정대리인 동의서를 함께 보내고, 서명할 때 법정대리인의 성명 · 서명도 받아요"})]),...(gdoc?[list("minor")]:[el("small",{textContent:"문서 보관함에 법정대리인 동의서가 아직 없어요."})])]),etc].filter(Boolean)
         :[el("p",{className:"note",textContent:"문서 보관함에 올린 계약 문서가 없어요. 먼저 '문서' 탭에 약속서와 공방 특약 PDF를 올려 주세요."})]),pvBox]),
-    el("div",{className:"w2"},[sum]),L("파트너에게 남길 말",mm,"w2"),mailBox,el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"대표 서명"}),sg.box]),el("div",{className:"abar w2",style:"margin:0"},[ok,no])]));upd()}
+    el("div",{className:"w2"},[sum]),L("파트너에게 남길 말",mm,"w2"),mailBox,el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"대표 서명"}),sg.box]),el("div",{className:"abar w2",style:"margin:0"},[ok,no])]));labShow();upd()}
 function detail(r){const mine=r.partner_email.toLowerCase()===me(),canSign=mine&&r.status==="sent",seen=new Set();
   const w=el("div",{className:"card"+(r.status==="signed"?" pr":"")}),[sl,sc]=ST[r.status]||[r.status,""];
   const pvBox=el("div",{className:"noprint"});
