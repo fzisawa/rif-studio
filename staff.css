@@ -11,6 +11,8 @@
   --ok:#4cc38a;--bad:#ff7070;--ln:#ffffff24;--ln2:#ffffff5c;--hv:#ffffff0d;--soft:#a793ff29;--soft2:#a793ff52;--shade:#00000080;--onac:#131316}
 *,*::before,*::after{border-radius:0!important}
 .av,.avs,.ash-av,.orp .ci,.ritem .x,.lkico,.vp i,.del,.pl,.spin,.mchk,.tdel2,.ownc.big button,.ochip button{border-radius:50%!important}
+/* 아이패드 · 아이폰 사파리가 일부 글자만 제멋대로 키우지 않게 (글자 크기가 서로 어긋나 보이는 원인) */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{font-family:var(--text);background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}
 ::selection{background:var(--ac);color:var(--onac)}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
