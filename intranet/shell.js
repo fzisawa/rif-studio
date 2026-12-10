@@ -5,9 +5,10 @@ const $=i=>document.getElementById(i),H=document.documentElement,mq=matchMedia("
 const tabs=$("tabs"),app=$("app"),box=$("box");if(!tabs||!app||!box)return;
 const mk=(t,p,c)=>{const e=Object.assign(document.createElement(t),p||{});(c||[]).forEach(x=>e.append(x));return e};
 const ZN=window.RIFZONE||{id:"home",zones:{},badge:()=>0,others:()=>[]},ZID=ZN.id;
-const NAME={b:"게시판",t:ZID==="sales"?"스토어 주문":"업무",k:"작업·단가",m:"정산",i:"메일",c:"채팅",q:"문의 게시판",e:"사원 정보",s:"내 프로필",v:ZID==="erp"?"문서 결재":"문서",a:"계약",g:"고객 계약"};
+const NAME={b:"게시판",t:ZID==="sales"?"스토어 주문":"업무",k:"작업·단가",m:"정산",i:"메일",c:"채팅",q:"문의 게시판",e:"사원 정보",s:"내 프로필",v:ZID==="erp"?"문서 결재":"문서",a:"계약",g:"고객 계약",d:"드라이브"};
 /* 더보기 창의 그림 (24칸 선 그림) */
 const IC={
+  d:"<path d='M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z'/><path d='M3.5 11h17'/>",
   v:"<path d='M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z'/><path d='M14 3.5V8h4.5'/><path d='M9 12.5h6M9 16h6'/>",
   a:"<path d='M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z'/><path d='M14 3.5V8h4.5'/><path d='M8.5 11.5h3.5'/><path d='M8.5 16.8c.9-2.4 1.8-2.4 2.3-.9s1.2 1.4 1.9 0 1.5-1 2.8.3'/>",
   g:"<path d='M3.5 20V6.5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1V20'/><path d='M2.5 20h19'/><path d='M6.5 9h2M6.5 12.5h2M6.5 16h2'/><circle cx='17' cy='10.5' r='2.3'/><path d='M13.5 20v-1.3a3.5 3.5 0 0 1 7 0V20'/>",
@@ -59,7 +60,7 @@ function openSheet(){if(sheet)return closeSheet();
   const shown=t=>{const b=tabs.querySelector('button[data-t="'+t+'"]');return !!b&&!b.hidden},now=cur();
   const tile=(t,label)=>{const n=bdOf(t),b=mk("button",{type:"button",className:"ash-tile"+(now===t?" on":"")},[mk("i",{},[svg(t)]),mk("span",{textContent:label}),...(n?[mk("em",{textContent:n>99?"99+":String(n)})]:[])]);b.onclick=()=>{closeSheet();go(t)()};return b};
   const row=(ic,t,fn,cls)=>{const b=mk("button",{type:"button",className:"ash-row "+(cls||"")},[mk("span",{className:"ash-ic"},[svg(ic)]),mk("span",{textContent:t})]);b.onclick=()=>{closeSheet();fn()};return b};
-  const TL={v:NAME.v,a:"계약",g:"고객 계약",k:"작업 · 단가",m:"ERP",q:"문의 게시판",e:"사원 정보",s:"내 프로필",t:NAME.t,b:"게시판",i:"메일",c:"채팅"};
+  const TL={v:NAME.v,d:"드라이브",a:"계약",g:"고객 계약",k:"작업 · 단가",m:"ERP",q:"문의 게시판",e:"사원 정보",s:"내 프로필",t:NAME.t,b:"게시판",i:"메일",c:"채팅"};
   const tiles=sheetTabs().map(t=>tile(t,TL[t]||NAME[t]||t));
   /* 다른 구역으로 가는 칸 */
   const ztile=z=>{const n=ZN.badge(z),b=mk("button",{type:"button",className:"ash-tile zone"},[mk("i",{},[svg("z"+z)]),mk("span",{textContent:ZN.zones[z].name}),...(n?[mk("em",{textContent:n>99?"99+":String(n)})]:[])]);b.onclick=()=>{location.href=ZN.zones[z].url};return b};

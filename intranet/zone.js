@@ -8,11 +8,11 @@
 (()=>{try{
 const H=document.documentElement,Z=H.dataset.zone||"home",$=i=>document.getElementById(i),tabs=$("tabs"),box=$("box"),app=$("app");if(!tabs||!box)return;
 const ZONES={
-  home:{name:"인트라넷",url:"/intranet/",tabs:["b","t","i","c","v","e","s"],bar:["b","t","i","c"]},
+  home:{name:"인트라넷",url:"/intranet/",tabs:["b","t","i","c","v","d","e","s"],bar:["b","t","i","c"]},
   sales:{name:"주문 · 작업",url:"/intranet/orders/",tabs:["t","q","g","k"],bar:["t","q","g","k"]},
   erp:{name:"경영 · 정산",url:"/intranet/erp/",tabs:["m","a","v"],bar:["m","a","v"]}};
 /* 탭이 원래 속한 구역 (업무 t · 문서 v 는 두 구역에 있고, 다른 곳에서 부르면 인트라넷으로 가요) */
-const HOME={b:"home",t:"home",i:"home",c:"home",v:"home",e:"home",s:"home",q:"sales",g:"sales",k:"sales",m:"erp",a:"erp"};
+const HOME={b:"home",t:"home",i:"home",c:"home",v:"home",e:"home",s:"home",q:"sales",g:"sales",k:"sales",m:"erp",a:"erp",d:"home"};
 const me=ZONES[Z]||ZONES.home,btn=t=>tabs.querySelector('button[data-t="'+t+'"]'),all=()=>[...tabs.querySelectorAll("button[data-t]")];
 const label=(b,t)=>{const n=[...b.childNodes].find(x=>x.nodeType===3);if(n)n.nodeValue=t+" ";else b.prepend(t+" ")};
 all().forEach(b=>{const t=b.dataset.t,i=me.bar.indexOf(t);if(!me.tabs.includes(t))b.setAttribute("data-zx","1");else if(i>=0)b.setAttribute("data-bar",String(i+1))});
