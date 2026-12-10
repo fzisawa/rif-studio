@@ -42,7 +42,7 @@ new MutationObserver(inSync).observe(box,{attributes:true,attributeFilter:["hidd
 {const pa=$("pfav");if(pa)new MutationObserver(sync).observe(pa,{attributes:true,childList:true,characterData:true,subtree:true})}
 /* 더보기 시트: 아래에서 올라오고, 아래로 끌어 내리거나 바깥을 누르면 닫혀요 */
 let sheet=null;
-const closeSheet=()=>{if(!sheet)return;const el=sheet;sheet=null;el.classList.add("closing");setTimeout(()=>el.remove(),220)};
+const closeSheet=()=>{if(!sheet)return;const el=sheet;sheet=null;H.classList.remove("ash-lock");el.classList.add("closing");setTimeout(()=>el.remove(),220)};
 function openSheet(){if(sheet)return closeSheet();
   const go=t=>()=>{const b=tabs.querySelector('button[data-t="'+t+'"]');if(b)b.click();scrollTo(0,0)};
   const shown=t=>{const b=tabs.querySelector('button[data-t="'+t+'"]');return !!b&&!b.hidden},now=cur();
@@ -64,7 +64,11 @@ function openSheet(){if(sheet)return closeSheet();
   const end=()=>{if(y0===null)return;y0=null;sbox.style.transition="";const fast=dy>24&&dy/(Date.now()-t0||1)>.6;
     if(dy>sbox.offsetHeight*.28||fast){el.style.backgroundColor="";closeSheet()}else{sbox.style.transform="";el.style.backgroundColor=""}dy=0};
   sbox.addEventListener("touchend",end);sbox.addEventListener("touchcancel",end);
-  document.body.append(el)}
+  /* 아이폰: 어두운 바깥을 문질러도 뒤 화면이 움직이지 않게 */
+  el.addEventListener("touchmove",e=>{if(e.target===el&&e.cancelable)e.preventDefault()},{passive:false});
+  H.classList.add("ash-lock");document.body.append(el)}
+/* 아이폰 사파리는 터치 듣는 곳이 있어야 누르는 동안의 모양(:active)이 보여요 */
+document.addEventListener("touchstart",()=>{},{passive:true});
 more.onclick=e=>{e.stopPropagation();openSheet()};av.onclick=openSheet;
 /* 채팅: 목록 → 대화방 */
 const chat=document.querySelector("#pc .chat"),ch2=$("ch2");
