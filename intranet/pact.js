@@ -22,8 +22,26 @@ const css=`#pa .abar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center
 #pa .pad{border:1px solid var(--ln2);background:#fff;touch-action:none;display:block;max-width:100%;cursor:crosshair}
 #pa .sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}#pa .sigs div{border:1px solid var(--ln);padding:10px 12px;font-size:13px}#pa .sigs img{display:block;height:64px;background:#fff;margin:6px 0}
 #pa .ck{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:6px 0}#pa tr.row{cursor:pointer}
+#pa .ml{display:grid;gap:10px}#pa .ml label{display:flex;flex-direction:column;gap:4px;font-size:13px;min-width:0}#pa .ml input,#pa .ml textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0}#pa .ml textarea{min-height:190px;line-height:1.6;resize:vertical;font:inherit;font-size:13.5px}#pa .ml .note{margin:0;font-size:12.5px;color:var(--mut);line-height:1.55}
 @media print{body *{visibility:hidden}#pa .card.pr,#pa .card.pr *{visibility:visible}#pa .card.pr{position:absolute;left:0;top:0;width:100%;border:0}#pa .card.pr .noprint{display:none}}`;
 const sel=(opts,v)=>{const s=el("select",{},opts.map(([a,b])=>el("option",{value:a,textContent:b})));if(v!=null)s.value=v;return s};
+/* ── 서명 요청을 biz@ 메일로 알리기 ──
+   메일에는 계약 이름과 인트라넷 주소만 넣어요. 계약 문서와 조건은 넣지 않아요 (로그인한 본인만 인트라넷에서 볼 수 있게) */
+const BIZ="biz@rif-studio.com",LINK="https://rif-studio.com/intranet/erp/#t=a",EM=/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;let BOX;
+const bizBox=async()=>{if(BOX!==undefined)return BOX;try{const {data}=await db.from("mail_boxes").select("id,addr").eq("addr",BIZ).maybeSingle();BOX=data?data.id:null}catch(_){BOX=null}return BOX};
+const mSub=t=>("[RIF STUDIO] 계약서 서명 요청 — "+(t||"")).slice(0,200);
+const mBody=(name,t,no)=>(name?name+" 님, ":"")+"안녕하세요. 리후 스튜디오입니다.\n'"+(t||"")+"'"+(no?" ("+no+")":"")+" 계약서를 보내 드렸습니다.\n아래 주소로 인트라넷에 로그인하신 뒤 '계약' 탭에서 문서를 모두 열어 읽고 서명해 주시기 바랍니다.\n\n"+LINK+"\n\n계약 문서는 로그인한 본인만 볼 수 있도록 메일에는 붙이지 않았습니다.\n궁금한 점이 있으면 이 메일에 답장해 주세요.\n감사합니다.";
+function mailForm(init){const to=el("input",{type:"email",inputMode:"email",autocomplete:"off",placeholder:"파트너 이메일 주소",value:init.to||""}),sub=el("input",{maxLength:200,value:init.sub||""}),body=el("textarea",{value:init.body||""});let dirty=false;sub.oninput=body.oninput=()=>{dirty=true};
+  const L=(t,x)=>el("label",{},[el("span",{textContent:t}),x]);
+  const box=el("div",{className:"ml"},[L("받는 사람",to),L("제목",sub),L("내용 — 고쳐 써도 돼요",body),el("p",{className:"note",textContent:"보내는 곳은 "+BIZ+"예요. 답장은 biz@ 메일함으로 들어오고, 보낸 메일은 메일 탭의 biz@ 보낸 메일에 남아요. 계약 문서 파일과 조건은 메일에 넣지 않아요."})]);
+  const check=()=>{const t=to.value.trim();if(!EM.test(t)){to.focus();return"받는 사람 이메일 주소를 확인해 주세요."}if(!sub.value.trim()){sub.focus();return"메일 제목을 적어 주세요."}if(!body.value.trim()){body.focus();return"메일 내용을 적어 주세요."}return""};
+  const send=async id=>{const b=await bizBox();if(!b)throw new Error("biz@ 메일함을 쓸 수 없는 계정이에요");const t=to.value.trim();
+    const {data,error}=await db.functions.invoke("send-mail",{body:{to:t,subject:sub.value.trim(),body:body.value.trim(),as:"box:"+b}});
+    if(error||!data||!data.ok){let m=data&&data.error;if(!m&&error&&error.context&&error.context.json){try{m=(await error.context.json()).error}catch(_){}}throw new Error(m||"메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요.")}
+    try{await db.rpc("pa_mailed",{p_id:id,p_to:t})}catch(_){}return t};
+  /* 파트너 · 계약 이름을 바꾸면, 손대지 않은 동안에는 받는 사람 · 제목 · 내용을 따라 바꿔요 */
+  const fill=v=>{if(v.to!=null)to.value=v.to;if(!dirty){sub.value=v.sub;body.value=v.body}};
+  return {box,to,check,send,fill}}
 /* 서명 칸 */
 function pad(){const c=el("canvas",{className:"pad",width:420,height:130}),x=c.getContext("2d");let on=false,used=false;x.lineWidth=2.2;x.lineCap="round";x.lineJoin="round";x.strokeStyle="#111";
   const pos=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
@@ -52,18 +70,26 @@ function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.
   const cks=VD.map(d=>{const c=el("input",{type:"checkbox"});return [c,d,el("li",{},[c,el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title}),el("span",{className:"sp"}),(()=>{const b=el("button",{type:"button",className:"btn small ghost",textContent:"열어 보기"});b.onclick=()=>openDoc(d);return b})()])]});
   const ok=el("button",{type:"button",className:"btn",textContent:"서명하고 보내기"}),no=el("button",{type:"button",className:"btn ghost",textContent:"닫기"});no.onclick=()=>{$("aform").replaceChildren()};
   const L=(t,x,c)=>el("label",{className:c||""},[el("span",{textContent:t}),x]);
+  const mailBox=el("div",{className:"w2",hidden:true});let MF=null;
+  const nameOf=()=>{const p=DIR.find(r=>r.email.toLowerCase()===who.value);return p?(p.nickname||p.name):""};
+  bizBox().then(b=>{if(!b||!mailBox.isConnected)return;MF=mailForm({to:who.value,sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});
+    who.onchange=()=>MF.fill({to:who.value,sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});ti.oninput=()=>MF.fill({sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});
+    mailBox.replaceChildren(el("span",{style:"font-size:13px;font-weight:700",textContent:"메일로 바로 알리기"}),el("p",{className:"note",style:"margin:4px 0 10px",textContent:"'서명하고 보내기'를 누르면 계약을 보내면서 "+BIZ+"에서 파트너에게 서명 요청 메일이 바로 나가요. 받는 사람을 비우면 메일 없이 계약만 보내요."}),MF.box);mailBox.hidden=false});
   ok.onclick=async()=>{const ds=cks.filter(x=>x[0].checked).map(x=>x[1]),p=DIR.find(r=>r.email.toLowerCase()===who.value);
     if(!p)return alert("파트너를 골라 주세요.");if(!ti.value.trim())return alert("계약 이름을 적어 주세요.");if(!ds.length)return alert("문서를 하나 이상 골라 주세요.");if(en.value&&st.value&&en.value<st.value)return alert("만료일이 시작일보다 빨라요.");
     const s=sg.get();if(!s)return alert("서명 칸에 서명해 주세요.");
-    if(!confirm((p.nickname||p.name)+"에게 '"+ti.value.trim()+"'을 보낼까요?\n문서 "+ds.length+"개: "+ds.map(d=>d.doc_no).join(", ")+"\n\n보낸 뒤에는 내용을 바꿀 수 없어요. 고치려면 취소하고 다시 보내야 해요."))return;
+    const viaMail=!!(MF&&MF.to.value.trim());if(viaMail){const c=MF.check();if(c)return alert(c)}
+    if(!confirm((p.nickname||p.name)+"에게 '"+ti.value.trim()+"'을 보낼까요?\n문서 "+ds.length+"개: "+ds.map(d=>d.doc_no).join(", ")+"\n"+(viaMail?"서명 요청 메일: "+MF.to.value.trim()+" ("+BIZ+"에서 바로 나가요)":MF?"받는 사람 이메일이 비어 있어 메일은 보내지 않아요.":"")+"\n\n보낸 뒤에는 내용을 바꿀 수 없어요. 고치려면 취소하고 다시 보내야 해요."))return;
     ok.disabled=true;ok.textContent="문서 지문을 계산하는 중…";
     try{const docs=[];for(const d of ds)docs.push({id:d.id,sha256:await shaOf(d.path)});
       const {data,error}=await db.rpc("pa_issue",{p:{partner_email:who.value,partner_name:p.nickname||p.name,title:ti.value.trim(),docs,start_on:st.value,end_on:en.value,auto_renew:ar.checked,memo:mm.value.trim(),boss_sig:s,boss_name:(window.RIFAPP&&RIFAPP.myName)||""}});
-      if(error)throw new Error(error.message);toast("계약을 보냈어요 · "+data.no);$("aform").replaceChildren();load()}
+      if(error)throw new Error(error.message);
+      if(viaMail){ok.textContent="메일을 보내는 중…";try{const t=await MF.send(data.id);toast("계약을 보내고 "+t+" 주소로 알렸어요 · "+data.no)}catch(e){alert("계약("+data.no+")은 보냈지만 메일은 보내지 못했어요.\n"+e.message+"\n목록에서 계약을 열면 '메일 보내기'로 다시 보낼 수 있어요.")}}else toast("계약을 보냈어요 · "+data.no);
+      $("aform").replaceChildren();open=data.id;load()}
     catch(e){alert("보내지 못했어요: "+e.message);ok.disabled=false;ok.textContent="서명하고 보내기"}};
   $("aform").replaceChildren(el("div",{className:"af"},[L("파트너",who),L("계약 이름",ti),L("시작일",st),L("만료일 (비우면 기한 없음)",en),el("label",{className:"ck w2"},[ar,el("span",{textContent:"만료 30일 전까지 어느 쪽도 끝내겠다고 알리지 않으면 1년씩 자동 갱신"})]),
     el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"함께 서명할 문서 (문서 보관함의 표준 문서 · 계약서 · 규정)"}),VD.length?el("ul",{className:"dl",style:"margin-top:4px"},cks.map(x=>x[2])):el("p",{className:"note",textContent:"문서 보관함에 올린 문서가 없어요. 먼저 '문서' 탭에 약속서와 공방 특약 PDF를 올려 주세요."})]),
-    L("파트너에게 남길 말",mm,"w2"),el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"대표 서명"}),sg.box]),el("div",{className:"abar w2",style:"margin:0"},[ok,no])]))}
+    L("파트너에게 남길 말",mm,"w2"),mailBox,el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"대표 서명"}),sg.box]),el("div",{className:"abar w2",style:"margin:0"},[ok,no])]))}
 function detail(r){const mine=r.partner_email.toLowerCase()===me(),canSign=mine&&r.status==="sent",seen=new Set();
   const w=el("div",{className:"card"+(r.status==="signed"?" pr":"")}),[sl,sc]=ST[r.status]||[r.status,""];
   const docs=el("ul",{className:"dl"},r.docs.map(d=>{const b=el("button",{type:"button",className:"btn small",textContent:"열어 읽기"}),mk=el("span",{className:"chip off",textContent:"아직 안 읽음"});
@@ -71,7 +97,7 @@ function detail(r){const mine=r.partner_email.toLowerCase()===me(),canSign=mine&
     return el("li",{},[el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title}),...(canSign?[mk]:[]),el("span",{className:"sp"}),el("span",{className:"noprint"},[b]),el("small",{style:"flex:1 1 100%",textContent:"파일 지문 "+d.sha256})])}));
   w.append(el("div",{className:"abar",style:"margin:0 0 4px"},[el("h3",{textContent:r.title}),el("span",{className:"chip "+sc,textContent:sl})]),
     el("div",{className:"kv"},[el("span",{textContent:"계약 번호"}),el("b",{textContent:r.no}),el("span",{textContent:"회사"}),el("div",{textContent:"리후 스튜디오 (RIF STUDIO) · 대표 "+(r.boss_name||"")}),el("span",{textContent:"파트너"}),el("div",{textContent:(r.partner_name||"")+" · "+r.partner_email}),
-      el("span",{textContent:"기간"}),el("div",{textContent:(r.start_on||"서명일")+" ~ "+(r.end_on||"기한 없음")+(r.auto_renew?" · 1년씩 자동 갱신":"")}),...(r.memo?[el("span",{textContent:"남긴 말"}),el("div",{textContent:r.memo})]:[]),el("span",{textContent:"계약 지문"}),el("small",{style:"word-break:break-all",textContent:r.sha||""})]),
+      el("span",{textContent:"기간"}),el("div",{textContent:(r.start_on||"서명일")+" ~ "+(r.end_on||"기한 없음")+(r.auto_renew?" · 1년씩 자동 갱신":"")}),...(r.memo?[el("span",{textContent:"남긴 말"}),el("div",{textContent:r.memo})]:[]),...(ROLE.boss&&r.mailed_at?[el("span",{textContent:"메일 보낸 때"}),el("div",{textContent:dt(r.mailed_at)+" · "+r.mailed_to+(r.mail_n>1?" · 모두 "+r.mail_n+"번":"")})]:[]),el("span",{textContent:"계약 지문"}),el("small",{style:"word-break:break-all",textContent:r.sha||""})]),
     el("h4",{textContent:"함께 서명하는 문서"}),docs);
   const sigs=el("div",{className:"sigs"},[el("div",{},[el("b",{textContent:"회사 (대표)"}),...(r.boss_sig?[el("img",{src:r.boss_sig,alt:"대표 서명"})]:[]),el("div",{textContent:(r.boss_name||"")+" · "+dt(r.boss_signed_at)})]),
     el("div",{},[el("b",{textContent:"파트너"}),...(r.partner_sig?[el("img",{src:r.partner_sig,alt:"파트너 서명"}),el("div",{textContent:(r.partner_sign_name||"")+" · "+dt(r.partner_signed_at)})]:[el("div",{style:"color:var(--mut);margin-top:6px",textContent:r.status==="declined"?"거절"+(r.decline_reason?" · "+r.decline_reason:""):r.status==="cancelled"?"회사가 취소함":"아직 서명 전"})])])]);
@@ -87,6 +113,11 @@ function detail(r){const mine=r.partner_email.toLowerCase()===me(),canSign=mine&
     dc.onclick=async()=>{const why=prompt("거절하는 이유를 적어 주세요 (대표에게 전달돼요).","");if(why===null)return;const {error}=await db.rpc("pa_close",{p_id:r.id,p_action:"decline",p_reason:why});if(error)return alert(error.message);toast("거절했어요");load()};
     w.append(el("h4",{textContent:"확인하고 서명"}),hint,el("label",{className:"ck"},[c1,el("span",{textContent:"위 문서를 모두 열어 끝까지 읽었습니다."})]),el("label",{className:"ck"},[c2,el("span",{textContent:"문서의 내용에 동의하며, 이 전자서명이 종이 계약서의 서명과 같은 효력을 갖는 데 동의합니다."})]),el("label",{className:"ck"},[c3,el("span",{textContent:"본인이 직접 서명합니다."})]),
       el("div",{className:"af",style:"margin-top:10px"},[el("label",{},[el("span",{textContent:"이름"}),nm]),el("div",{className:"w2"},[el("span",{style:"font-size:13px",textContent:"서명"}),sg.box]),el("div",{className:"abar w2",style:"margin:0"},[ok,dc])]))}
+  if(ROLE.boss&&r.status==="sent"&&!mine){const slot=el("div",{className:"noprint"});w.append(slot);
+    bizBox().then(b=>{if(!b||!slot.isConnected)return;const MF=mailForm({to:r.mailed_to||r.partner_email,sub:mSub(r.title),body:mBody(r.partner_name,r.title,r.no)}),bs=el("button",{type:"button",className:"btn small",textContent:r.mailed_at?"메일 다시 보내기":"메일 보내기"});
+      bs.onclick=async()=>{const c=MF.check();if(c)return alert(c);if(!confirm(r.no+" 서명 요청을 "+MF.to.value.trim()+" 주소로 보낼까요?\n"+BIZ+"에서 메일이 바로 나가요."))return;bs.disabled=true;const t0=bs.textContent;bs.textContent="메일을 보내는 중…";
+        try{const t=await MF.send(r.id);toast(t+" 주소로 보냈어요");open=r.id;load()}catch(e){alert(e.message);bs.textContent=t0;bs.disabled=false}};
+      slot.replaceChildren(el("h4",{textContent:"메일로 서명 요청 알리기"}),MF.box,el("div",{className:"abar",style:"margin:10px 0 0"},[bs]))})}
   const acts=[];
   if(r.status==="signed"){const pr=el("button",{type:"button",className:"btn ghost",textContent:"인쇄 · PDF로 저장"});pr.onclick=()=>window.print();acts.push(pr)}
   if(ROLE.boss&&r.status==="sent"){const x=el("button",{type:"button",className:"btn ghost",textContent:"보낸 계약 취소"});x.onclick=async()=>{if(!confirm(r.no+" 계약을 취소할까요? 파트너 화면에서 사라져요."))return;const {error}=await db.rpc("pa_close",{p_id:r.id,p_action:"cancel"});if(error)return alert(error.message);toast("취소했어요");open=null;load()};acts.push(x)}
