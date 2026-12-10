@@ -40,6 +40,13 @@ def read(path):
     with open(path, encoding="utf-8", errors="replace") as fh:
         return fh.read()
 
+# ── 0) 인트라넷 구역 페이지(orders · erp)는 intranet/index.html 을 베낀 것이라, 어긋나면 옛 화면이 열립니다
+if os.path.exists(".github/scripts/zones.py"):
+    r = sh(sys.executable, ".github/scripts/zones.py", "--check")
+    if r.returncode:
+        add("zone_stale", "intranet/orders · intranet/erp", "high", "인트라넷 구역 페이지가 intranet/index.html 과 어긋남",
+            "python3 .github/scripts/zones.py 를 돌려 다시 만들어야 함")
+
 # ── 1) 문법: 깨진 스크립트는 그 페이지 전체를 멈춥니다
 for f in JS + TS:
     r = sh("node", "--check", f)
@@ -60,13 +67,28 @@ class Refs(HTMLParser):
     handle_startendtag = handle_starttag
 
 SKIP = ("mailto:", "tel:", "data:", "javascript:", "blob:", "about:", "#")
+_BASE = {}
+def base_dir(html):
+    """상대 주소의 기준 폴더. 페이지에 <base href="/…/"> 가 있으면 그 폴더예요 (인트라넷 구역 페이지)."""
+    if html not in _BASE:
+        d = os.path.dirname(html)
+        if html.endswith(".html"):
+            try:
+                m = re.search(r'<base\s+href="/([^"]*)"', read(html)[:3000])
+                if m:
+                    d = m.group(1).strip("/")
+            except OSError:
+                pass
+        _BASE[html] = d
+    return _BASE[html]
+
 def local_target(html, url):
     """내부 주소면 (저장소 경로, 버전) 을, 아니면 None 을 돌려줍니다."""
     if url.startswith(SKIP) or "${" in url or "{{" in url or re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I) or url.startswith("//"):
         return None
     path, _, query = url.partition("#")[0].partition("?")
     ver = (re.search(r"(?:^|&)v=([^&]+)", query) or [None, None])[1]
-    base = "" if path.startswith("/") else os.path.dirname(html)
+    base = "" if path.startswith("/") else base_dir(html)
     p = os.path.normpath(os.path.join(base, path.lstrip("/"))) if path else os.path.dirname(html) or "."
     return p.replace("\\", "/"), ver
 

@@ -19,7 +19,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 const dt=s=>{if(!s)return "";const d=new Date(s);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 const nm=(n,e)=>n||(e||"").split("@")[0];
 const who=(v,sc)=>(VIS[v]||v)+(sc?(v==="staff"?" 중 "+sc+"만":" · "+sc):"");
-let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab="list",cf="todo",fk="",q="",old=false,busy=false,selId=null,shown=null,sig=[],mySig=[],sp=false;
+let ROLE=null,ME="",rows=[],chg=[],rcp=[],revs=null,labs=null,tab=(document.documentElement.dataset.zone==="erp"?"flow":"list"),cf="todo",fk="",q="",old=false,busy=false,selId=null,shown=null,sig=[],mySig=[],sp=false;
 const css=`#pv .vbar{position:static;transform:none;z-index:auto;max-width:none;padding:0;border:0;border-radius:0;background:none;box-shadow:none;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 14px}#pv .vbar .sp{flex:1}
 #pv .vhint{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.6;padding:10px 14px;border:1px dashed var(--ln2)}
 #pv .vno{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap;font-weight:600}
@@ -126,8 +126,11 @@ const mine=c=>c.req_email===ME;
 /* 내가 지금 처리해야 하는 결재 */
 const todoOf=c=>(c.status==="review"&&c.rev_email===ME)||(c.status==="pending"&&ROLE.boss&&(!mine(c)||ROLE.owner));
 const myRcp=()=>rcp.filter(r=>r.email===ME&&!r.ack_at&&(chg.find(c=>c.id===r.change_id)||{}).status==="approved");
-function badge(){const n=ROLE?chg.filter(todoOf).length+myRcp().length:0,b=$("vb");if(b){b.hidden=!n;b.textContent=n||""}}
-async function count(){try{const {data}=await db.rpc("doc_todo");const n=data?(data.approve||0)+(data.review||0)+(data.receipt||0):0,b=$("vb");if(b){b.hidden=!n;b.textContent=n||""}}catch(_){}}
+/* 구역: 인트라넷(home)에서는 읽기 · 수신 확인만, 경영 · 정산(erp)에서는 기안 · 결재를 해요. 탭의 숫자도 구역에 맞춰요 */
+const ZN=()=>document.documentElement.dataset.zone||"home";
+const setBd=(todo,rcpt)=>{const b=$("vb");if(!b)return;b.dataset.todo=String(todo);b.dataset.rcpt=String(rcpt);const n=ZN()==="erp"?todo:rcpt;b.hidden=!n;b.textContent=n||""};
+function badge(){if(!ROLE)return setBd(0,0);setBd(chg.filter(todoOf).length,myRcp().length)}
+async function count(){try{const {data}=await db.rpc("doc_todo");setBd(data?(data.approve||0)+(data.review||0):0,data?(data.receipt||0):0)}catch(_){}}
 async function labList(){if(labs)return labs;const {data}=await db.rpc("doc_labs");labs=Array.isArray(data)?data:[];return labs}
 async function reviewers(){if(revs)return revs;const {data}=await db.rpc("doc_reviewers");revs=Array.isArray(data)?data:[];return revs}
 /* 올리기 · 기안 폼. mode: new(새 문서) / revise(개정) / meta(제목 · 볼 수 있는 사람) / retire(폐기) */
@@ -173,15 +176,15 @@ function drawList(box){const t0=today(),latest={},openBy={};rows.forEach(r=>{if(
   const trs=list.map(r=>{const locked=r.keep_until&&r.keep_until>=t0,isOld=latest[r.code]!==r.rev,ret=r.status==="retired",oc2=openBy[r.code],ctrl=CTRL(r.kind),acts=[],chips=[];
     if(isOld)chips.push("이전 판");if(ret)chips.push("폐기");
     acts.push(btn("보기","small",()=>openDoc(r)));
-    if(ctrl&&ROLE.mgmt&&!isOld&&!ret&&!oc2&&(r.visibility!=="boss"||ROLE.boss))acts.push(" ",btn("개정 기안","small ghost",()=>form("revise",r))," ",btn("정보 변경","small ghost",()=>form("meta",r))," ",btn("폐기 기안","small ghost",()=>form("retire",r)));
-    if(ROLE.boss&&!locked&&!oc2&&(!ctrl||ret))acts.push(" ",btn("삭제","small danger",async()=>{if(!confirm(r.doc_no+" · "+r.title+"\n이 문서를 삭제할까요? 되돌릴 수 없어요."))return;
+    if(ZN()==="erp"&&ctrl&&ROLE.mgmt&&!isOld&&!ret&&!oc2&&(r.visibility!=="boss"||ROLE.boss))acts.push(" ",btn("개정 기안","small ghost",()=>form("revise",r))," ",btn("정보 변경","small ghost",()=>form("meta",r))," ",btn("폐기 기안","small ghost",()=>form("retire",r)));
+    if(ZN()==="erp"&&ROLE.boss&&!locked&&!oc2&&(!ctrl||ret))acts.push(" ",btn("삭제","small danger",async()=>{if(!confirm(r.doc_no+" · "+r.title+"\n이 문서를 삭제할까요? 되돌릴 수 없어요."))return;
         const {data,error}=await db.rpc("doc_delete",{p_id:r.id});if(error)return alert("삭제하지 못했어요: "+error.message);if(data&&data.bucket==="doc-vault")await db.storage.from("doc-vault").remove([data.path]);toast("삭제했어요");load()}));
     return el("tr",{},[el("td",{},[el("span",{className:"vno",textContent:r.doc_no}),...(r.old_no?[el("br"),el("small",{textContent:"이전 번호 "+r.old_no})]:[]),...chips.flatMap(c=>[" ",el("span",{className:"chip old",textContent:c})]),...(oc2&&!isOld?[el("br"),el("span",{className:"chip lock",textContent:(oc2.status==="approved"?"수신 확인 중 ":"결재 중 ")+oc2.no})]:[])]),el("td",{textContent:KIND[r.kind]||r.kind}),
       el("td",{},[el("b",{textContent:r.title}),...(ctrl||latest[r.code]>1?[" ",el("span",{className:"chip"+(isOld?" old":""),textContent:isOld?r.rev+"판 · 지금은 "+latest[r.code]+"판":r.rev+"판 · "+(r.rev>1?"개정 "+(r.rev-1)+"회":"개정 없음")})]:[]),...(r.note?[el("br"),el("small",{textContent:r.note})]:[]),el("br"),el("small",{textContent:r.filename+(r.size?" · "+sz(r.size):"")})]),
       el("td",{},r.keep_until?[el("span",{className:"chip"+(locked?" lock":""),textContent:(locked?"보존 ":"")+r.keep_until+" 까지"})]:["-"]),el("td",{textContent:who(r.visibility,r.scope)}),
       el("td",{},[r.created_by_name||(r.created_by||"").split("@")[0],el("br"),el("small",{textContent:String(r.created_at).slice(0,10)})]),el("td",{className:"ac"},acts)])});
   box.append(el("p",{className:"vhint",textContent:"문서에 번호를 붙여 모아 두는 곳이에요. 표준 문서 · 계약서(약속서 · 특약 · 동의서) · 규정 · 기타 문서는 결재(기안 → 검토 → 승인 → 수신 확인)를 거쳐야 올리거나 바꿀 수 있고, 결재가 걸린 문서는 끝날 때까지 다른 변경이나 계약에 쓸 수 없어요. 계약 서명본 · 세무 자료는 기록 문서라 바로 등록되고, 서명이 끝난 작업 배정서와 원천징수 자료는 자동으로 모여요. 보존 기한이 남은 문서는 누구도 지울 수 없어요. 공방이 정해진 문서는 그 공방 사람과 대표 · 경영지원에게만 보여요. 보기를 누르면 개정 이력(몇 판까지 왔고 판마다 왜 바뀌었는지)이 먼저 나오고 그 뒤에 문서가 이어져요. 이전 판은 지우지 않고 남겨 두니, 개정 이력에서 열거나 문서 번호로 찾아서 볼 수 있어요."+(ROLE.mgmt?"":" 올리기와 기안은 대표 · 경영지원만 할 수 있어요.")}),
-    el("div",{className:"vbar"},[...(ROLE.mgmt?[btn("＋ 문서 올리기 · 기안","",()=>form("new"))]:[]),kf,sq,el("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},[oc,"이전 판 · 폐기 문서도 보기"]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),el("div",{id:"vform"}),
+    el("div",{className:"vbar"},[...(ROLE.mgmt&&ZN()==="erp"?[btn("＋ 문서 올리기 · 기안","",()=>form("new"))]:ROLE.mgmt?[el("a",{className:"btn ghost",href:"/intranet/erp/#t=v",textContent:"기안 · 결재는 경영 · 정산 화면에서"})]:[]),kf,sq,el("label",{style:"display:inline-flex;gap:6px;align-items:center;font-size:13px"},[oc,"이전 판 · 폐기 문서도 보기"]),el("span",{className:"sp"}),el("span",{className:"note",textContent:list.length+"건"})]),el("div",{id:"vform"}),
     list.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["문서 번호","종류","제목","보존","볼 수 있는 사람","올린 사람",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},trs)])]):el("p",{className:"note",textContent:rows.length?"조건에 맞는 문서가 없어요.":"아직 보관한 문서가 없어요."}))}
 /* 결재선을 공정처럼: 기안 → 검토 → 승인 → 수신 확인 → 종결 */
 /* 결재란: 기안 · 검토 · 승인 칸에 그때 찍은 서명(대표는 회사 도장)을 보여 줘요. 그림은 결재함을 보는 대표 · 경영지원만 받아 와요 */
@@ -265,13 +268,13 @@ function drawInbox(box){const mineR=rcp.filter(r=>r.email===ME).map(r=>({r,c:chg
       el("td",{},r.ack_at?[el("span",{className:"chip old",textContent:"확인 "+dt(r.ack_at)})]:[el("span",{className:"chip lock",textContent:needOpen?"열람 전":"확인 전"})]),el("td",{className:"ac"},acts)])});
   box.append(el("p",{className:"vhint",textContent:"새로 등록되거나 바뀐 문서가 여기로 와요. 문서를 열어 본 뒤 '수신 확인'을 눌러 주세요. 받은 사람이 모두 확인해야 그 변경이 종결돼요."}),
     mineR.length?el("div",{className:"mtw"},[el("table",{className:"mt"},[el("thead",{},[el("tr",{},["문서 번호","변경","제목","승인","상태",""].map(t=>el("th",{textContent:t})))]),el("tbody",{},trs)])]):el("p",{className:"note",textContent:"받은 문서가 없어요."}))}
-function draw(){const box=$("pv"),nt=chg.filter(todoOf).length,nr=myRcp().length;if(tab==="flow"&&!ROLE.mgmt)tab="list";
+function draw(){const box=$("pv"),nt=chg.filter(todoOf).length,nr=myRcp().length,erp=ZN()==="erp";if(tab==="flow"&&(!ROLE.mgmt||!erp))tab="list";if(tab==="inbox"&&erp)tab=ROLE.mgmt?"flow":"list";
   const tb=(k,t,n)=>{const b=el("button",{type:"button"},[t,...(n?[el("span",{className:"n",textContent:n})]:[])]);b.setAttribute("aria-pressed",String(tab===k));b.onclick=()=>{tab=k;draw()};return b};
-  box.replaceChildren(el("div",{className:"vtabs"},[tb("list","문서 목록",0),...(ROLE.mgmt?[tb("flow","결재함",nt)]:[]),tb("inbox","수신함",nr)]));
+  box.replaceChildren(el("div",{className:"vtabs"},erp?[...(ROLE.mgmt?[tb("flow","결재함",nt)]:[]),tb("list","문서 목록 · 기안",0)]:[tb("list","문서 목록",0),tb("inbox","수신함",nr)]));
   (tab==="flow"?drawFlow:tab==="inbox"?drawInbox:drawList)(box)}
 function start(){const tb=document.querySelector('#tabs button[data-t="v"]');if(tb)tb.addEventListener("click",load);
   /* 배지 숫자는 로그인한 뒤에만 물어봐요 (로그인 화면에서 실패하는 요청을 보내지 않게). 다른 계정으로 다시 로그인해도 새로 세요. */
   let who="";setInterval(()=>{const m=((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();if(m===who)return;who=m;if(m)count();else{const b=$("vb");if(b)b.hidden=true}},1500)}
 start();
-return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab="list";selId=null;shown=null;sig=[];mySig=[];sp=false}};
+return {load,put,draft,count,reset(){ROLE=null;ME="";rows=[];chg=[];rcp=[];revs=null;labs=null;tab=ZN()==="erp"?"flow":"list";selId=null;shown=null;sig=[];mySig=[];sp=false}};
 })();

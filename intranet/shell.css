@@ -40,11 +40,11 @@ html.ash-in .ash-bar{display:flex;align-items:center;gap:10px;height:56px;margin
 .ash-logo{width:20px;height:36px;flex:none;background:url(../img/logo-mark-dark.png) center/contain no-repeat}
 .ash-ttl{flex:1;font-size:20px;font-weight:800;letter-spacing:-.01em}
 /* 하단 탭 */
-html.ash-in .tabs2{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:0;padding:6px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--ln)}
+html.ash-in .tabs2{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:40;display:grid;grid-template-columns:repeat(var(--bar-n,5),minmax(0,1fr));gap:0;margin:0;padding:6px calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--ln)}
 html.ash-in .tabs2 button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;width:auto;height:52px;padding:0;border:0;border-radius:14px;background:none!important;color:var(--mut);font-size:11px;font-weight:600;line-height:1.2;text-align:center}
-html.ash-in .tabs2 button[data-t="q"],html.ash-in .tabs2 button[data-t="e"],html.ash-in .tabs2 button[data-t="s"],html.ash-in .tabs2 button[data-t="k"],html.ash-in .tabs2 button[data-t="m"],html.ash-in .tabs2 button[data-t="v"],html.ash-in .tabs2 button[data-t="a"],html.ash-in .tabs2 button[data-t="g"]{display:none}
-/* 아래 탭 순서: 게시판 · 업무 · 더보기(가운데) · 메일 · 채팅 */
-html.ash-in .tabs2 button[data-t="b"]{order:1}html.ash-in .tabs2 button[data-t="t"]{order:2}html.ash-in .tabs2 button.ash-more{order:3}html.ash-in .tabs2 button[data-t="i"]{order:4}html.ash-in .tabs2 button[data-t="c"]{order:5}
+/* 아래 줄에는 zone.js 가 data-bar 로 표시한 탭만 보여요. 순서 · 칸 수는 shell.js 가 정해요 (더보기가 가운데) */
+html.ash-in .tabs2 button[data-t]:not([data-bar]){display:none}
+html.ash-in .tabs2 button{order:var(--o,0)}
 html.ash-in .tabs2 button::before{content:"";width:56px;height:30px;border-radius:99px;background-color:transparent;transition:background-color .15s}
 html.ash-in .tabs2 button::after{content:"";position:absolute;top:3px;left:50%;width:24px;height:24px;margin-left:-12px;background:currentColor;-webkit-mask:var(--i) center/24px no-repeat;mask:var(--i) center/24px no-repeat}
 html.ash-in .tabs2 button[aria-pressed="true"]{color:var(--ac);font-weight:800}
@@ -63,6 +63,10 @@ html.ash-in .tabs2 button[data-t="c"]{--i:url("data:image/svg+xml,%3Csvg xmlns='
 html.ash-in .tabs2 button[data-t="v"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3Cpath d='M14 3.5V8h4.5'/%3E%3Cpath d='M9 12.5h6M9 16h6'/%3E%3C/svg%3E")}
 html.ash-in .tabs2 button[data-t="a"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z'/%3E%3Cpath d='M14 3.5V8h4.5'/%3E%3Cpath d='M8.5 11.5h3.500'/%3E%3Cpath d='M8.500 16.800c.900-2.400 1.800-2.400 2.300-.900s1.200 1.400 1.900 0 1.500-1 2.800.300'/%3E%3C/svg%3E")}
 html.ash-in .tabs2 button[data-t="g"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.500 20V6.500a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1V20'/%3E%3Cpath d='M2.500 20h19'/%3E%3Cpath d='M6.500 9h2M6.500 12.500h2M6.500 16h2'/%3E%3Ccircle cx='17' cy='10.500' r='2.300'/%3E%3Cpath d='M13.500 20v-1.300a3.500 3.500 0 0 1 7 0V20'/%3E%3C/svg%3E")}
+html.ash-in .tabs2 button[data-t="k"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5.5' y='4.5' width='13' height='16' rx='2'/%3E%3Cpath d='M9.5 4.5v-1h5v1'/%3E%3Cpath d='M9 10h6M9 13.5h6M9 17h3.5'/%3E%3C/svg%3E")}
+html.ash-in .tabs2 button[data-t="m"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16'/%3E%3Crect x='6' y='11' width='3' height='6.5' rx='.8'/%3E%3Crect x='10.5' y='6' width='3' height='11.5' rx='.8'/%3E%3Crect x='15' y='9' width='3' height='8.5' rx='.8'/%3E%3C/svg%3E")}
+html.ash-in .tabs2 button[data-t="q"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z'/%3E%3Cpath d='M10 9.6a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.4'/%3E%3Cpath d='M12 14.9v.1'/%3E%3C/svg%3E")}
+html[data-zone="sales"].ash-in .tabs2 button[data-t="t"]{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8h12l-1 11.5H7z'/%3E%3Cpath d='M9 8V7a3 3 0 0 1 6 0v1'/%3E%3C/svg%3E")}
 html.ash-in .tabs2 .ash-more{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='4.5' width='6' height='6' rx='1.8'/%3E%3Crect x='13.5' y='4.5' width='6' height='6' rx='1.8'/%3E%3Crect x='4.5' y='13.5' width='6' height='6' rx='1.8'/%3E%3Crect x='13.5' y='13.5' width='6' height='6' rx='1.8'/%3E%3C/svg%3E")}
 /* 소메뉴 · 도구줄 */
 html.ash-in .sub,html.ash-in .msub{flex-wrap:nowrap;overflow-x:auto;margin:4px -14px 12px;padding:0 14px;scrollbar-width:none}
@@ -195,3 +199,18 @@ html.ash-in #msb tr.r td.as{order:4}html.ash-in #msb tr.r td.as::before{content:
 html.ash-in #msb tr.r td.rd{order:4;margin-left:auto}
 html.ash-in .mbar select{flex:1 1 40%;min-width:0}
 }
+
+/* ── 구역(인트라넷 · 주문 · 작업 · 경영 · 정산) ── */
+.tabs2 button[data-zx]{display:none!important}
+html[data-zone="home"] #msub button[data-k="o"],html[data-zone="sales"] #msub,html[data-zone="home"] #tb2{display:none!important}
+html[data-zone="sales"]:not(.zready) #pb,html[data-zone="erp"]:not(.zready) #pb{display:none}
+.zsw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:2px solid var(--rule,currentColor)}
+.zsw a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:46px;padding:6px 2px;font-size:12.5px;font-weight:600;line-height:1.25;text-align:center;text-decoration:none;color:var(--mut);word-break:keep-all}
+.zsw a br{display:block}.zsw .zd{display:none;font-style:normal}@media(max-width:800px){.zsw a{flex-direction:row;gap:.3em;min-height:38px}.zsw a br{display:none}.zsw .zd{display:inline}}
+.zsw a+a{border-left:1px solid var(--ln)}.zsw a:hover{color:var(--fg);background:var(--hv)}
+.zsw a[aria-current]{background:var(--fg);color:var(--bg);font-weight:800}
+.zsw .zn{position:absolute;top:0;right:0;min-width:16px;padding:0 4px;background:var(--ac);color:var(--onac,#fff);font-size:10px;font-weight:700;line-height:1.6}
+@media(max-width:800px){.zsw{flex:1 1 100%;margin-bottom:4px}}
+@media(max-width:760px){html.ash-in .zsw{display:none}}
+.ash-sec{margin:8px 10px 0;font-size:12px;font-weight:700;color:var(--mut)}
+.ash-tile.zone i{background:none;box-shadow:inset 0 0 0 1.5px var(--ln2);color:var(--fg)}

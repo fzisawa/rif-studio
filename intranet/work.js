@@ -369,7 +369,7 @@ async function openDoc(o){
   const pr=el("button",{type:"button",className:"mbtn",textContent:"인쇄"});pr.onclick=()=>printDoc(o);acts.append(pr);d.append(acts);
 }
 function printDoc(o){const w=open("","_blank");if(!w)return alert("팝업이 막혀 있어요.");
-  w.document.write(`<!doctype html><meta charset="utf-8"><base href="${E(location.href)}"><title>${E(o.no)} 작업 배정서</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"><style>@page{size:A4;margin:12mm}body{margin:0}${DOCCSS}.wo2 tr,.wo2 li{break-inside:avoid}</style>${docHTML(o,stamp)}<script>onload=()=>setTimeout(()=>print(),400)<\/script>`);w.document.close()}
+  w.document.write(`<!doctype html><meta charset="utf-8"><base href="${E(document.baseURI)}"><title>${E(o.no)} 작업 배정서</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"><style>@page{size:A4;margin:12mm}body{margin:0}${DOCCSS}.wo2 tr,.wo2 li{break-inside:avoid}</style>${docHTML(o,stamp)}<script>onload=()=>setTimeout(()=>print(),400)<\/script>`);w.document.close()}
 
 async function offerForm(pre){
   pre=pre&&pre.part&&pre.order?pre:null;                 /* 버튼으로 열면 클릭 이벤트가 들어오므로 걸러요 */
