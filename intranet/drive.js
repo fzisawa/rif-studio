@@ -1,13 +1,14 @@
 /* 드라이브: 내부 파일을 폴더로 나눠 보관하는 곳
-   - 맨 위 폴더마다 누가 볼 수 있는지 정해요 (대표만 · 대표와 경영지원 · 한 공방의 파트너까지 · 모든 직원). 그 안의 폴더와 파일은 맨 위 폴더를 따라가요.
-   - 올리기 · 이름 바꾸기 · 옮기기 · 지우기는 대표와 경영지원이 해요 (대표만 폴더는 대표만). 파트너는 보기와 내려받기만 해요.
+   - 문서만 보관해요 (PDF · 한글 · 워드 · 엑셀 · 파워포인트 · 글 · 스캔 그림). 대표와 경영지원만 볼 수 있고, 파트너에게는 탭이 보이지 않아요.
+   - 맨 위 폴더마다 "대표만" 또는 "대표 · 경영지원"을 정해요. 그 안의 폴더와 파일은 맨 위 폴더를 따라가요.
    - 지우면 휴지통에 30일 있다가 사라져요. 그 전에는 되살릴 수 있어요. 완전히 지우기는 대표만 해요.
    - 파일은 저장소(drive)에, 폴더 구조는 대장(drive_nodes)에 있어요. 고치는 일은 모두 서버 함수(drive_*)가 권한을 확인하고 해요. */
 window.RIFDRIVE=(()=>{
 const $=id=>document.getElementById(id);
 const toast=t=>{try{RIFAPP.toast(t)}catch(_){}};
 const MAXF=50*1024*1024,CAP=1024*1024*1024;
-const AC={boss:"대표만",mgmt:"대표 · 경영지원",lab:"공방 파트너까지",staff:"모든 직원"};
+const AC={boss:"대표만",mgmt:"대표 · 경영지원"};
+const DOCX=["pdf","hwp","hwpx","doc","docx","xls","xlsx","ppt","pptx","txt","md","csv","rtf","odt","ods","odp","png","jpg","jpeg","webp"];
 let ROLE=null,nodes=[],by={},cur=null,view="files",USE=null,q="",openRow=null,ups=[],loaded=false;
 const css=`#pdr [hidden]{display:none!important}
 #pdr .dv-hint{font-size:13px;color:var(--mut);margin:0 0 14px;line-height:1.6;padding:10px 14px;border:1px dashed var(--ln2)}
@@ -56,7 +57,7 @@ const boss=()=>!!(ROLE&&(ROLE.boss||ROLE.owner));
 const kids=id=>nodes.filter(n=>!n.deleted_at&&(n.parent||null)===id).sort((a,b)=>(a.kind===b.kind?0:a.kind==="folder"?-1:1)||a.name.localeCompare(b.name,"ko",{numeric:true}));
 const pathOf=n=>{const a=[];let x=n,i=0;while(x&&i++<40){a.unshift(x);x=x.parent?by[x.parent]:null}return a};
 const pathText=n=>pathOf(n).map(x=>x.name).join(" › ");
-const acLabel=r=>r.access==="lab"?(r.lab||"공방")+" 파트너까지":AC[r.access]||"";
+const acLabel=r=>AC[r.access]||AC.mgmt;
 const rpc=async(fn,a)=>{const {data,error}=await db.rpc(fn,a);if(error)throw new Error(error.message);return data};
 const rmObjs=async keys=>{for(let i=0;i<keys.length;i+=100){try{await db.storage.from("drive").remove(keys.slice(i,i+100))}catch(_){}}};
 
@@ -83,7 +84,7 @@ function putObj(key,file,onp){return new Promise(async(res,rej)=>{let tok="";try
   x.onerror=()=>rej(new Error("통신이 끊겼어요. 다시 올려 주세요."));x.send(file)})}
 async function upload(files,parent){const p=by[parent];if(!p||!canW(p))return;const list=[...files];if(!list.length)return;
   let uid="";try{uid=(await db.auth.getUser()).data.user.id}catch(_){}if(!uid)return alert("로그인이 풀렸어요. 다시 로그인해 주세요.");
-  const jobs=list.map(f=>({f,name:f.name,p:0,st:f.size>MAXF?"err":"wait",msg:f.size>MAXF?"파일이 너무 커요 ("+sz(f.size)+"). 하나에 "+sz(MAXF)+"까지 올릴 수 있어요.":""}));ups.push(...jobs);drawUps();
+  const jobs=list.map(f=>({f,name:f.name,p:0,st:!DOCX.includes(ext(f.name))||f.size>MAXF?"err":"wait",msg:!DOCX.includes(ext(f.name))?"문서 파일만 올릴 수 있어요 (PDF · 한글 · 워드 · 엑셀 · 파워포인트 · 글 · 스캔 그림).":f.size>MAXF?"파일이 너무 커요 ("+sz(f.size)+"). 하나에 "+sz(MAXF)+"까지 올릴 수 있어요.":""}));ups.push(...jobs);drawUps();
   for(const j of jobs){if(j.st==="err")continue;j.st="up";drawUps();const key="u/"+uid+"/"+crypto.randomUUID();
     try{await putObj(key,j.f,v=>{j.p=v;drawUps()});
       try{await rpc("drive_add_file",{p_parent:parent,p_name:j.name,p_size:j.f.size,p_mime:j.f.type||"",p_obj:key})}catch(e){await rmObjs([key]);throw e}
@@ -127,28 +128,27 @@ function actions(n){const w=el("div",{className:"dv-act"}),top=!n.parent,can=can
     const s=el("select",{},fs.map(([a,b])=>el("option",{value:a,textContent:b})));
     w.replaceChildren(s,btn("여기로 옮기기","btn small",async()=>{const t=by[s.value];if(t&&rootOf(t).id!==rootOf(n).id&&!confirm("'"+rootOf(t).name+"' 폴더는 볼 수 있는 사람이 달라요 ("+acLabel(rootOf(t))+"). 옮기면 그 범위의 사람들이 보게 돼요. 옮길까요?"))return;
       try{await rpc("drive_move",{p_id:n.id,p_parent:s.value});toast("옮겼어요");load()}catch(e){err(e)}}),btn("그만두기","btn small ghost",base))};
-  const access=()=>{const f=accessForm(n.access,n.lab);w.replaceChildren(f.sel,f.lab,btn("바꾸기","btn small",async()=>{if(!confirm("'"+n.name+"' 폴더와 그 안의 모든 것을 볼 수 있는 사람을 '"+(f.sel.value==="lab"?f.lab.value+" 파트너까지":AC[f.sel.value])+"'(으)로 바꿀까요?"))return;
-      try{await rpc("drive_set_access",{p_id:n.id,p_access:f.sel.value,p_lab:f.sel.value==="lab"?f.lab.value:null});toast("바꿨어요");load()}catch(e){err(e)}}),btn("그만두기","btn small ghost",base))};
+  const access=()=>{const f=accessForm(n.access);w.replaceChildren(f.sel,btn("바꾸기","btn small",async()=>{if(!confirm("'"+n.name+"' 폴더와 그 안의 모든 것을 볼 수 있는 사람을 '"+AC[f.sel.value]+"'(으)로 바꿀까요?"))return;
+      try{await rpc("drive_set_access",{p_id:n.id,p_access:f.sel.value,p_lab:null});toast("바꿨어요");load()}catch(e){err(e)}}),btn("그만두기","btn small ghost",base))};
   const trash=async()=>{const c=n.kind==="folder"?nodes.filter(x=>!x.deleted_at&&pathOf(x).some(p=>p.id===n.id)).length-1:0;
     if(!confirm("'"+n.name+"'"+(c>0?"와 그 안의 "+c+"개":"")+"를 휴지통으로 보낼까요?\n30일 동안은 되살릴 수 있고, 그 뒤에는 완전히 사라져요."))return;
     try{await rpc("drive_trash",{p_id:n.id});toast("휴지통으로 보냈어요");load()}catch(e){err(e)}};
   base();return w}
-function accessForm(a,lab){const labs=(USE&&USE.labs)||[],sel=el("select",{},Object.keys(AC).map(k=>el("option",{value:k,textContent:k==="lab"?"대표 · 경영지원 + 한 공방의 파트너":k==="staff"?"모든 직원 (파트너 포함)":AC[k]}))),lb=el("select",{},(labs.length?labs:[lab||""]).filter(Boolean).map(x=>el("option",{value:x,textContent:x})));
-  sel.value=a||"mgmt";if(lab)lb.value=lab;const sync=()=>{lb.hidden=sel.value!=="lab"};sel.onchange=sync;sync();return {sel,lab:lb}}
+function accessForm(a){const sel=el("select",{},Object.keys(AC).map(k=>el("option",{value:k,textContent:AC[k]}))),lb=el("span",{hidden:true});sel.value=AC[a]?a:"mgmt";return {sel,lab:lb}}
 
 function draw(){const box=$("pdr");if(!box)return;const mg=!!(ROLE.boss||ROLE.owner||ROLE.mgmt),here=cur?by[cur]:null,w=here?canW(here):boss();
-  const hint=el("p",{className:"dv-hint",textContent:mg?"내부 파일을 폴더로 나눠 보관해요. 맨 위 폴더마다 누가 볼 수 있는지 정하고, 그 안의 것은 모두 그 범위를 따라가요. 지운 것은 휴지통에 30일 있다가 사라져요. 결재가 필요한 문서(약속서 · 규정)는 여기 말고 '문서' 탭에 올려 주세요.":"회사가 공유한 자료를 여기서 보고 내려받을 수 있어요."});
+  const hint=el("p",{className:"dv-hint",textContent:mg?"내부 문서를 폴더로 나눠 보관해요. 대표와 경영지원만 볼 수 있고, 맨 위 폴더마다 '대표만'인지 '대표 · 경영지원'인지 정해요. 문서 파일만 올릴 수 있어요 (PDF · 한글 · 워드 · 엑셀 · 파워포인트 · 글 · 스캔 그림). 지운 것은 휴지통에 30일 있다가 사라져요. 결재가 필요한 문서(약속서 · 규정)는 여기 말고 '문서' 탭에 올려 주세요.":"대표와 경영지원만 볼 수 있어요."});
   /* 경로 */
   const crumb=el("div",{className:"dv-crumb"},view==="trash"?[btn("드라이브","",()=>{view="files";cur=null;draw()}),el("i",{textContent:"›"}),el("b",{textContent:"휴지통"})]:
     [here?btn("드라이브","",()=>{cur=null;openRow=null;draw()}):el("b",{textContent:"드라이브"}),...(here?pathOf(here).flatMap((p,i,a)=>[el("i",{textContent:"›"}),i===a.length-1?el("b",{textContent:p.name}):btn(p.name,"",()=>{cur=p.id;openRow=null;draw()})]):[]),
      ...(here?[el("span",{className:"dv-chip",textContent:"볼 수 있는 사람: "+acLabel(rootOf(here))})]:[])]);
   /* 도구 줄 */
-  const fi=el("input",{type:"file",multiple:true,hidden:true});fi.onchange=()=>{upload(fi.files,cur);fi.value=""};
+  const fi=el("input",{type:"file",multiple:true,hidden:true,accept:DOCX.map(x=>"."+x).join(",")});fi.onchange=()=>{upload(fi.files,cur);fi.value=""};
   const formBox=el("div"),sr=el("input",{type:"search",placeholder:"이름으로 찾기",value:q});sr.oninput=()=>{q=sr.value;paint()};
-  const mk=()=>{const nm=el("input",{maxLength:120,placeholder:"폴더 이름"}),f=cur?null:accessForm("mgmt"),go=async()=>{try{await rpc("drive_mkdir",{p_parent:cur,p_name:nm.value,p_access:f?f.sel.value:null,p_lab:f&&f.sel.value==="lab"?f.lab.value:null});toast("폴더를 만들었어요");load()}catch(e){err(e)}};
+  const mk=()=>{const nm=el("input",{maxLength:120,placeholder:"폴더 이름"}),f=cur?null:accessForm("mgmt"),go=async()=>{try{await rpc("drive_mkdir",{p_parent:cur,p_name:nm.value,p_access:f?f.sel.value:null,p_lab:null});toast("폴더를 만들었어요");load()}catch(e){err(e)}};
     nm.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)go()};
-    formBox.replaceChildren(el("div",{className:"dv-form"},[el("label",{},[el("span",{textContent:cur?"새 폴더 이름":"새 맨 위 폴더 이름"}),nm]),...(f?[el("label",{},[el("span",{textContent:"볼 수 있는 사람"}),f.sel]),el("label",{},[el("span",{textContent:"공방"}),f.lab])]:[]),btn("만들기","btn",go),btn("그만두기","btn ghost",()=>formBox.replaceChildren())]));
-    if(f){const lw=f.lab.parentNode,s=()=>{lw.hidden=f.sel.value!=="lab"};f.sel.addEventListener("change",s);s()}nm.focus()};
+    formBox.replaceChildren(el("div",{className:"dv-form"},[el("label",{},[el("span",{textContent:cur?"새 폴더 이름":"새 맨 위 폴더 이름"}),nm]),...(f?[el("label",{},[el("span",{textContent:"볼 수 있는 사람"}),f.sel])]:[]),btn("만들기","btn",go),btn("그만두기","btn ghost",()=>formBox.replaceChildren())]));
+    nm.focus()};
   const trashN=nodes.filter(n=>n.deleted_at).length;
   const bar=el("div",{className:"dv-bar"},view==="trash"?[btn("드라이브로 돌아가기","btn ghost",()=>{view="files";draw()})]:
     [...(w?[btn(cur?"＋ 새 폴더":"＋ 새 맨 위 폴더","btn",mk)]:[]),...(here&&w?[btn("파일 올리기","btn",()=>fi.click()),fi]:[]),sr,...(mg?[btn("휴지통"+(trashN?" ("+trashN+")":""),"btn ghost",()=>{view="trash";draw()})]:[])]);
@@ -168,16 +168,21 @@ function draw(){const box=$("pdr");if(!box)return;const mg=!!(ROLE.boss||ROLE.ow
           ...(boss()?[btn("완전히 지우기","btn small danger",async()=>{if(!confirm("'"+n.name+"'"+(inside?"와 그 안의 "+inside+"개":"")+"를 완전히 지울까요?\n되돌릴 수 없어요."))return;try{const r=await rpc("drive_purge",{p_id:n.id});await rmObjs((r&&r.keys)||[]);toast("완전히 지웠어요");load()}catch(e){err(e)}})]:[])]);
         return el("div",{className:"dv-row"},[svg(f?"folder":"file"),el("div",{className:"dv-nm"},[el("b",{textContent:n.name}),el("small",{textContent:(n.parent&&by[n.parent]?pathText(by[n.parent]):"맨 위")+(inside?" · 안에 "+inside+"개":"")})]),el("span",{className:"dv-sz",textContent:f?"":sz(n.size)}),el("span",{className:"dv-dt",textContent:dt(n.deleted_at)+" · "+left+"일 뒤 사라져요"}),el("span",{}),acts])}));return}
     const t=q.trim().toLowerCase(),items=t?nodes.filter(n=>!n.deleted_at&&n.name.toLowerCase().includes(t)).sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true})).slice(0,300):kids(cur);
-    if(!items.length)return list.replaceChildren(el("div",{className:"dv-empty",textContent:t?"'"+q.trim()+"'이(가) 들어간 이름이 없어요.":cur?(w?"비어 있어요. '파일 올리기'를 누르거나 파일을 여기로 끌어다 놓아 주세요.":"비어 있어요."):(boss()?"아직 폴더가 없어요. '＋ 새 맨 위 폴더'로 첫 폴더를 만들어 주세요.":"볼 수 있는 폴더가 아직 없어요.")}));
+    if(!items.length)return list.replaceChildren(el("div",{className:"dv-empty",textContent:t?"'"+q.trim()+"'이(가) 들어간 이름이 없어요.":cur?(w?"비어 있어요. '파일 올리기'를 누르거나 파일을 여기로 끌어다 놓아 주세요.":"비어 있어요."):(boss()?"아직 폴더가 없어요. '＋ 새 맨 위 폴더'로 첫 폴더를 만들어 주세요.":mg?"볼 수 있는 폴더가 아직 없어요.":"대표와 경영지원만 볼 수 있어요.")}));
     list.replaceChildren(head(),...items.map(n=>row(n,!!t)))};
   /* 끌어다 놓기 */
   if(here&&w&&view==="files"){let dep=0;list.ondragenter=e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();dep++;list.classList.add("dv-drop")}};list.ondragover=e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files"))e.preventDefault()};
     list.ondragleave=()=>{if(--dep<=0){dep=0;list.classList.remove("dv-drop")}};list.ondrop=e=>{e.preventDefault();dep=0;list.classList.remove("dv-drop");if(e.dataTransfer&&e.dataTransfer.files.length)upload(e.dataTransfer.files,cur)}}
   box.replaceChildren(hint,crumb,bar,...(use&&view==="files"?[use]:[]),formBox,upBox,pv,list);paint();drawUps()}
 
-function start(){const tb=document.querySelector('#tabs button[data-t="d"]');if(tb)tb.addEventListener("click",()=>load());
-  /* 다른 계정으로 다시 로그인하면 처음부터 */
-  let who="";setInterval(()=>{const m=((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();if(m===who)return;const first=!who;who=m;if(first)return;ROLE=null;nodes=[];by={};cur=null;view="files";USE=null;q="";openRow=null;ups=[];loaded=false;load.swept=false},1500)}
+/* 탭은 대표 · 경영지원에게만 보여요 (서버도 그 밖의 사람에게는 아무것도 주지 않아요). 지난번 결과를 기억해 두었다가 바로 보여 주고, 직책을 다시 확인해요 */
+function start(){const tb=document.querySelector('#tabs button[data-t="d"]');if(!tb)return;tb.addEventListener("click",()=>load());
+  const key=m=>"rifdv:tab:"+m,show=v=>{tb.hidden=!v;if(!v&&tb.getAttribute("aria-pressed")==="true"){const b=document.querySelector('#tabs button[data-t="b"]');if(b)b.click()}};
+  let who="";const tick=async()=>{const m=((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();if(m===who)return;const first=!who;who=m;
+    if(!first){ROLE=null;nodes=[];by={};cur=null;view="files";USE=null;q="";openRow=null;ups=[];loaded=false;load.swept=false}
+    if(!m)return show(false);let c=null;try{c=localStorage.getItem(key(m))}catch(_){}if(c==="1")show(true);
+    for(let i=0;i<3;i++){try{const {data,error}=await db.rpc("my_roles");if(error)throw error;if(who!==m)return;const ok=!!(data&&(data.boss||data.owner||data.mgmt));show(ok);try{localStorage.setItem(key(m),ok?"1":"0")}catch(_){}return}catch(_){await new Promise(r=>setTimeout(r,1200))}}};
+  tick();setInterval(tick,1500)}
 start();
 return {load,reset(){ROLE=null;nodes=[];by={};cur=null;view="files";USE=null;loaded=false}};
 })();
