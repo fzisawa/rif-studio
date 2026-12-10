@@ -9,7 +9,7 @@ const won=n=>n==null||n===""?"-":Number(n).toLocaleString("ko-KR")+"원";
 const wh=a=>{const t=Math.floor(a*0.03);return t+Math.floor(t*0.1)};
 const ST={offered:["결재 완료 · 동의 대기","wt"],accepted:["동의함 · 계약 성립","on"],declined:["거절","x"],cancelled:["취소","x"],done:["완료","x"],stopped:["중도 종료 · 킬피 정산","x"]};
 const dt=s=>s?new Date(s).toLocaleString("ko-KR",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-let pk=null,orders=[],dir=[],view="o",edit=false,started=false,realBoss=false,asWho="";
+let pk=null,orders=[],dir=[],view="o",edit=false,started=false,realBoss=false,asWho="",calM="",calSel="";
 const me=()=>((window.RIFAPP&&RIFAPP.me)||"").toLowerCase();
 const css=`#pk .wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
 #pk .wkbar .sp{flex:1}#pk .seg button{padding:7px 14px;border:1px solid var(--ln2);background:var(--bg);color:var(--fg);border-radius:99px;font:inherit;font-size:14px;cursor:pointer}
@@ -44,6 +44,19 @@ const css=`#pk .wkbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;mar
 .wof .calc{font-size:13px;color:var(--mut)}
 #pk .dd{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#e8a33a2e;color:#b8741a}#pk .dd.late{background:#d6454522;color:#c0392b}
 #pk .calh{margin:16px 0 6px;font-size:14px}#pk .calh.late{color:#c0392b}#pk .calr{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--ln);font-size:14px}#pk .calr b{min-width:78px}#pk .calr .dd{margin-left:0}#pk .calr .calt{font-size:12px;color:var(--mut);min-width:96px}#pk .calr small{color:var(--mut)}
+#pk .calnav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 10px}#pk .calnav b{font-size:17px;min-width:118px;text-align:center}#pk .calnav button{min-width:38px;padding:7px 10px;border:1px solid var(--ln2);background:var(--bg);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}#pk .calnav button:hover{background:var(--hv)}
+#pk .calleg{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:12px;color:var(--mut)}#pk .calleg i{display:inline-block;width:9px;height:9px;margin-right:5px;vertical-align:-1px}
+#pk .calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:2px solid var(--rule,var(--fg));border-left:1px solid var(--ln)}
+#pk .calg .wd{padding:6px 4px;font-size:12px;font-weight:700;text-align:center;color:var(--mut);border-right:1px solid var(--ln);border-bottom:1px solid var(--ln)}#pk .calg .wd.su,#pk .cald.su>b{color:#c0392b}#pk .calg .wd.sa,#pk .cald.sa>b{color:#2f6fd0}
+#pk .cald{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;min-height:86px;padding:5px 5px 6px;border:0;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln);background:var(--bg);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+#pk .cald.out{background:var(--hv);cursor:default}#pk .cald:not(.out):hover{background:var(--hv)}#pk .cald>b{font-size:13px;font-weight:600;line-height:1.5}
+#pk .cald.today>b{align-self:flex-start;min-width:23px;padding:0 5px;background:var(--fg);color:var(--bg)!important;text-align:center}#pk .cald.sel{box-shadow:inset 0 0 0 2px var(--ac)}
+#pk .cald .ce{display:block;padding:2px 5px;font-size:11.5px;line-height:1.35;word-break:break-all;border-left:3px solid var(--ac);background:var(--soft)}
+#pk .cald .ce.c{border-left-color:#c0392b;background:#d6454518}#pk .cald .ce.n{border-left-color:#b8741a;background:#e8a33a22}#pk .cald .ce.late{border-left-color:#c0392b;background:#d6454518;color:#c0392b;font-weight:700}
+#pk .cald .dots{display:none;flex-wrap:wrap;gap:3px}#pk .cald .dots i{width:8px;height:8px;background:var(--ac)}#pk .cald .dots i.c,#pk .cald .dots i.late{background:#c0392b}#pk .cald .dots i.n{background:#b8741a}
+#pk .calleg i.o{background:var(--ac)}#pk .calleg i.c{background:#c0392b}#pk .calleg i.n{background:#b8741a}
+#pk .calday{margin:14px 0 4px;padding:10px 12px;border:1px solid var(--ln2)}#pk .calday h3{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 4px;font-size:15px}#pk .calday h3 button{margin-left:auto;padding:4px 10px;border:1px solid var(--ln2);background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+@media(max-width:640px){#pk .cald{min-height:54px;padding:4px 3px;align-items:center}#pk .cald>b{font-size:12.5px}#pk .cald .ce{display:none}#pk .cald .dots{display:flex;justify-content:center}#pk .calleg{margin-left:0;flex-basis:100%}#pk .calnav b{min-width:104px}}
 #pk .pcf{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px;align-items:end;margin:0 0 14px;padding:12px;border:1px solid var(--ln);border-radius:12px}
 #pk .wksum{margin:0 0 10px;font-size:13px;color:var(--mut)}
 .stg{border:2px solid var(--ac);border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px}.stgh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.stgh small{color:var(--mut)}
@@ -95,17 +108,37 @@ const dleft=d=>d?Math.round((new Date(d+"T00:00:00")-new Date(new Date().toDateS
 const cDay=c=>c.end_on?dleft(c.end_on):null;
 const chip=n=>el("span",{className:"dd"+(n<0?" late":""),textContent:n<0?(-n)+"일 지남":n===0?"오늘":"D-"+n});
 function drawCal(){const boss=pk&&pk.boss,nm=e=>{const r=dir.find(x=>x.email.toLowerCase()===String(e).toLowerCase());return r?(r.nickname||r.name):String(e).split("@")[0]};
-  const ev=orders.filter(o=>o.status==="accepted"&&o.due&&(+o.stage||0)<100).map(o=>({d:o.due,t:"배정서 마감",x:o.no+" · "+o.title+(boss?" · "+nm(o.assignee_email):""),s:stageLab(o),o}));
-  if(boss)contracts.forEach(c=>{if(!c.end_on)return;ev.push({d:c.end_on,t:c.auto_renew?"계약 자동 갱신일":"계약 만료",x:(c.partner_name||"")+" · "+c.title,s:""});
+  const ev=orders.filter(o=>o.status==="accepted"&&o.due&&(+o.stage||0)<100).map(o=>({d:o.due,k:"o",t:"배정서 마감",x:o.no+" · "+o.title+(boss?" · "+nm(o.assignee_email):""),s:stageLab(o),o,lab:o.title||o.no}));
+  if(boss)contracts.forEach(c=>{if(!c.end_on)return;ev.push({d:c.end_on,k:"c",t:c.auto_renew?"계약 자동 갱신일":"계약 만료",x:(c.partner_name||"")+" · "+c.title,s:"",lab:(c.partner_name||c.title)+" "+(c.auto_renew?"갱신":"만료")});
     if(c.notice_days>0){const n=new Date(c.end_on+"T00:00:00");n.setDate(n.getDate()-c.notice_days);const nd=n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0");
-      ev.push({d:nd,t:c.auto_renew?"갱신 거절 통지 기한":"갱신 협의 시작",x:(c.partner_name||"")+" · "+c.title,s:"만료 "+c.notice_days+"일 전"})}});
+      ev.push({d:nd,k:"n",t:c.auto_renew?"갱신 거절 통지 기한":"갱신 협의 시작",x:(c.partner_name||"")+" · "+c.title,s:"만료 "+c.notice_days+"일 전",lab:(c.partner_name||c.title)+" 통지"})}});
   ev.sort((a,b)=>a.d.localeCompare(b.d));const b=$("wkbody");
-  if(!ev.length)return b.replaceChildren(el("p",{className:"note",textContent:"다가오는 마감이 없어요."}));
+  const p2=n=>String(n).padStart(2,"0"),ymd=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()),today=ymd(new Date()),WD="일월화수목금토";
+  const dayName=d=>Number(d.slice(5,7))+"월 "+Number(d.slice(8))+"일 ("+WD[new Date(d+"T00:00:00").getDay()]+")";
+  const line=e=>{const r=el("div",{className:"calr"},[el("b",{textContent:e.d.slice(5).replace("-",". ")+" ("+WD[new Date(e.d+"T00:00:00").getDay()]+")"}),chip(dleft(e.d)),el("span",{className:"calt",textContent:e.t}),el("span",{textContent:e.x}),el("small",{textContent:e.s})]);
+    if(e.o){r.style.cursor="pointer";r.onclick=()=>openDoc(e.o)}return r};
+  /* 달력: 달을 넘겨 가며 날짜 칸에서 마감을 봐요. 날짜를 누르면 그날의 마감이 아래에 나와요 (좁은 화면에서는 칸에 점으로만 표시해요) */
+  if(!/^\d{4}-\d{2}$/.test(calM))calM=today.slice(0,7);
+  const Y=Number(calM.slice(0,4)),M=Number(calM.slice(5)),lead=new Date(Y,M-1,1).getDay(),days=new Date(Y,M,0).getDate(),byDay={};
+  ev.forEach(e=>(byDay[e.d]=byDay[e.d]||[]).push(e));
+  const move=n=>{const d=new Date(Y,M-1+n,1);calM=d.getFullYear()+"-"+p2(d.getMonth()+1);calSel="";drawCal()};
+  const nb=(t,lab,fn)=>{const x=el("button",{type:"button",textContent:t});x.setAttribute("aria-label",lab);x.onclick=fn;return x};
+  const nav=el("div",{className:"calnav"},[nb("‹","이전 달",()=>move(-1)),el("b",{textContent:Y+"년 "+M+"월"}),nb("›","다음 달",()=>move(1)),nb("오늘","이번 달로",()=>{calM=today.slice(0,7);calSel=today;drawCal()}),
+    el("div",{className:"calleg"},[el("span",{},[el("i",{className:"o"}),"배정서 마감"]),...(boss?[el("span",{},[el("i",{className:"c"}),"계약 만료 · 갱신"]),el("span",{},[el("i",{className:"n"}),"통지 기한"])]:[])])]);
+  const cells=[...WD].map((w,i)=>el("div",{className:"wd"+(i===0?" su":i===6?" sa":""),textContent:w}));
+  for(let i=0;i<lead;i++)cells.push(el("div",{className:"cald out"}));
+  for(let d=1;d<=days;d++){const key=calM+"-"+p2(d),list=byDay[key]||[],wd=(lead+d-1)%7,late=e=>e.k==="o"&&key<today;
+    const c=el("button",{type:"button",className:"cald"+(key===today?" today":"")+(key===calSel?" sel":"")+(wd===0?" su":wd===6?" sa":"")},[el("b",{textContent:d}),
+      ...list.map(e=>el("span",{className:"ce "+e.k+(late(e)?" late":""),textContent:e.lab})),...(list.length?[el("span",{className:"dots"},list.map(e=>el("i",{className:e.k+(late(e)?" late":"")})))]:[])]);
+    c.setAttribute("aria-label",dayName(key)+(list.length?" · 마감 "+list.length+"건":""));c.onclick=()=>{calSel=calSel===key?"":key;drawCal()};cells.push(c)}
+  for(let i=(lead+days)%7;i&&i<7;i++)cells.push(el("div",{className:"cald out"}));
+  const sel=calSel&&calSel.slice(0,7)===calM?(byDay[calSel]||[]):null;
+  const dayBox=sel?el("div",{className:"calday"},[el("h3",{},[dayName(calSel),chip(dleft(calSel)),nb("닫기","그날 보기 닫기",()=>{calSel="";drawCal()})]),...(sel.length?sel.map(line):[el("p",{className:"note",style:"margin:4px 0 0",textContent:"이 날은 마감이 없어요."})])]):null;
   const past=ev.filter(e=>dleft(e.d)<0&&e.t==="배정서 마감"),rest=ev.filter(e=>dleft(e.d)>=0),groups={};
   rest.forEach(e=>(groups[e.d.slice(0,7)]=groups[e.d.slice(0,7)]||[]).push(e));
-  const line=e=>{const r=el("div",{className:"calr"},[el("b",{textContent:e.d.slice(5).replace("-",". ")+" ("+"일월화수목금토"[new Date(e.d+"T00:00:00").getDay()]+")"}),chip(dleft(e.d)),el("span",{className:"calt",textContent:e.t}),el("span",{textContent:e.x}),el("small",{textContent:e.s})]);
-    if(e.o){r.style.cursor="pointer";r.onclick=()=>openDoc(e.o)}return r};
-  b.replaceChildren(...(past.length?[el("h3",{className:"calh late",textContent:"마감이 지난 배정서 "+past.length+"건"}),...past.map(line)]:[]),
+  b.replaceChildren(nav,el("div",{className:"calg"},cells),...(dayBox?[dayBox]:[]),
+    ...(ev.length?[]:[el("p",{className:"note",textContent:"다가오는 마감이 없어요."})]),
+    ...(past.length?[el("h3",{className:"calh late",textContent:"마감이 지난 배정서 "+past.length+"건"}),...past.map(line)]:[]),
     ...Object.keys(groups).sort().flatMap(m=>[el("h3",{className:"calh",textContent:m.slice(0,4)+"년 "+Number(m.slice(5))+"월"}),...groups[m].map(line)]))}
 function drawContracts(){const b=$("wkbody"),form=el("div",{id:"pcform"});
   const edit=c=>{c=c||{};const who=el("select",{},[el("option",{value:"",textContent:"파트너 고르기 (명부에 없으면 비워 두고 이름만)"}),...dir.map(r=>el("option",{value:r.email.toLowerCase(),textContent:(r.nickname||r.name)+" · "+r.email}))]),
