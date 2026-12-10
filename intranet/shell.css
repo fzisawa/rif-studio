@@ -202,6 +202,7 @@ html.ash-in .mbar select{flex:1 1 40%;min-width:0}
 
 /* ── 구역(인트라넷 · 주문 · 작업 · 경영 · 정산) ── */
 .tabs2 button[data-zx]{display:none!important}
+.tabs2 button[hidden][data-keep]:not([data-zx]){display:flex!important}
 html[data-zone="home"] #msub button[data-k="o"],html[data-zone="sales"] #msub,html[data-zone="home"] #tb2{display:none!important}
 html[data-zone="sales"]:not(.zready) #pb,html[data-zone="erp"]:not(.zready) #pb{display:none}
 .zsw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:2px solid var(--rule,currentColor)}

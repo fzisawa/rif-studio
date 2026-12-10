@@ -20,8 +20,13 @@ if(Z==="sales"){const b=btn("t");if(b){label(b,"스토어 주문");b.setAttribut
 if(Z==="erp"){const b=btn("v");if(b){label(b,"문서 결재");b.setAttribute("data-zx","w")}}
 /* 스토어 주문(주문 · 작업)과 문서 결재(경영 · 정산)는 대표 · 경영지원 화면이 준비된 뒤에만 탭을 보여요 */
 const subO=()=>document.querySelector('#msub button[data-k="o"]');
+/* 로그인 확인이 다시 돌 때 그 화면이 잠깐 없어졌다 다시 만들어져요. 그때마다 탭을 숨기면 깜빡이니, 1.5초 넘게 없을 때만 숨겨요 */
+let offAt=0,offT=0;
 const gate=()=>{const b=Z==="sales"?btn("t"):Z==="erp"?btn("v"):null;if(!b)return;const ok=Z==="sales"?!!subO():!!$("msub");
-  if(ok&&b.getAttribute("data-zx")==="w")b.removeAttribute("data-zx");else if(!ok&&!b.hasAttribute("data-zx"))b.setAttribute("data-zx","w")};
+  if(ok){offAt=0;if(b.getAttribute("data-zx")==="w")b.removeAttribute("data-zx");
+    /* 스토어 주문 탭을 보고 있는데 화면이 새로 만들어졌으면 스토어 주문 칸을 다시 열어요 */
+    if(Z==="sales"&&b.getAttribute("aria-pressed")==="true"){const o=subO();if(o&&o.getAttribute("aria-pressed")!=="true")o.click()}}
+  else if(!b.hasAttribute("data-zx")){if(!offAt){offAt=Date.now();clearTimeout(offT);offT=setTimeout(gate,1600)}else if(Date.now()-offAt>=1500){offAt=0;b.setAttribute("data-zx","w")}}};
 const go=(z,t)=>{const u=(ZONES[z]||ZONES.home).url+(t?"#t="+t:"");if(z===Z&&!t)return;location.href=u};
 /* 다른 구역의 탭이 눌리면 그 구역 페이지로 */
 let touched=false;
@@ -29,6 +34,9 @@ tabs.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("bu
   if(b.hasAttribute("data-zx")){e.stopImmediatePropagation();e.preventDefault();const t=b.dataset.t,z=HOME[t]||"home";if(z!==Z)go(z,t)}},true);
 /* 주문 · 작업의 '스토어 주문' 탭은 업무 화면의 스토어 주문 칸을 바로 열어요 */
 if(Z==="sales"){const b=btn("t");if(b)b.addEventListener("click",()=>setTimeout(()=>{const o=subO();if(o&&o.getAttribute("aria-pressed")!=="true")o.click()},0))}
+/* 문의 게시판 · 고객 계약 탭도 로그인 확인이 다시 도는 동안 잠깐 숨겨졌다 나타나요. 1.5초 안에 다시 나타나면 숨기지 않고 그대로 둬요 */
+["q","g"].forEach(t=>{const b=btn(t);if(!b||b.hasAttribute("data-zx"))return;let was=!b.hidden,tm=0;
+  new MutationObserver(()=>{if(b.hidden&&was){b.setAttribute("data-keep","");clearTimeout(tm);tm=setTimeout(()=>b.removeAttribute("data-keep"),1500)}else if(!b.hidden){clearTimeout(tm);b.removeAttribute("data-keep")}was=!b.hidden}).observe(b,{attributes:true,attributeFilter:["hidden"]})});
 /* 알림 숫자: 탭에 붙은 숫자를 구역별로 더해요 */
 const num=x=>x&&!x.hidden?(parseInt(x.textContent,10)||0):0;
 const bdOf=t=>{const b=btn(t);return b&&!b.hidden?num(b.querySelector(".bd")):0};
@@ -51,14 +59,19 @@ const open=t=>{const b=btn(t);if(b)b.click()};
 function start(){if(started||box.hidden||(app&&app.hidden))return;started=true;touched=false;gate();
   const clearHash=()=>{if(want)try{history.replaceState(null,"",location.pathname+location.search)}catch(_){}};
   if(want&&HOME[want]&&!me.tabs.includes(want)){go(HOME[want],want);return}
-  const first=()=>me.tabs.find(usable);
-  if(Z!=="home"||want){const t0=want&&usable(want)?want:(Z==="home"?"":first());if(t0)open(t0)}
-  H.classList.add("zready");
-  /* 권한이 조금 늦게 확인되는 탭(스토어 주문 · 문의 게시판 · 고객 계약 · 문서 결재)은 잠깐 기다렸다가 열어요. 그사이 직접 누르면 건드리지 않아요 */
-  const goal=want&&me.tabs.includes(want)?want:(Z==="home"?"":me.tabs[0]);
-  if(goal&&!(usable(goal)&&btn(goal).getAttribute("aria-pressed")==="true")){let n=0;const iv=setInterval(()=>{gate();
-    if(touched||++n>24){clearInterval(iv);clearHash();return}
-    if(usable(goal)){clearInterval(iv);open(goal);clearHash()}},250)}else clearHash()}
+  if(Z==="home"&&!want){H.classList.add("zready");return}
+  /* 열려는 탭(goal)이 권한 확인 뒤에야 나타날 수 있어요 (스토어 주문 · 문의 게시판 · 고객 계약 · 문서 결재).
+     다른 탭을 먼저 열었다가 바꾸면 화면이 번쩍이니, 그 탭이 나올 때까지 잠깐 기다려요.
+     지난번에 다른 탭으로 열렸던 계정(예: 파트너)은 기다리지 않고 그 탭을 바로 열어요. */
+  const KEY="rifzone:first:"+Z,goal=want&&me.tabs.includes(want)?want:me.tabs[0],first=()=>me.tabs.find(usable);
+  let memo="";try{memo=localStorage.getItem(KEY)||""}catch(_){}
+  const done=t=>{if(t)open(t);H.classList.add("zready");clearHash();if(!want&&t)try{localStorage.setItem(KEY,t)}catch(_){}};
+  if(usable(goal))return done(goal);
+  const quick=!want&&memo&&memo!==goal&&usable(memo);if(quick){open(memo);H.classList.add("zready")}
+  let n=0;const lim=quick?24:10,iv=setInterval(()=>{gate();
+    if(touched){clearInterval(iv);H.classList.add("zready");clearHash();return}
+    if(usable(goal)){clearInterval(iv);done(goal);return}
+    if(++n>=lim){clearInterval(iv);if(H.classList.contains("zready"))clearHash();else done(first())}},250)}
 const watch=()=>{if(box.hidden||(app&&app.hidden)){started=false;H.classList.remove("zready")}else start()};
 new MutationObserver(watch).observe(box,{attributes:true,attributeFilter:["hidden"]});
 if(app)new MutationObserver(watch).observe(app,{attributes:true,attributeFilter:["hidden"]});
