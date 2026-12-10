@@ -182,7 +182,8 @@ function start(){const tb=document.querySelector('#tabs button[data-t="d"]');if(
     if(!first){ROLE=null;nodes=[];by={};cur=null;view="files";USE=null;q="";openRow=null;ups=[];loaded=false;load.swept=false}
     if(!m)return show(false);let c=null;try{c=localStorage.getItem(key(m))}catch(_){}if(c==="1")show(true);
     for(let i=0;i<3;i++){try{const {data,error}=await db.rpc("my_roles");if(error)throw error;if(who!==m)return;const ok=!!(data&&(data.boss||data.owner||data.mgmt));show(ok);try{localStorage.setItem(key(m),ok?"1":"0")}catch(_){}return}catch(_){await new Promise(r=>setTimeout(r,1200))}}};
-  tick();setInterval(tick,1500)}
+  /* 로그인 확인이 끝나는 대로 탭이 바로 나오게, 처음 몇 초는 자주 확인해요 */
+  tick();let n=0;const fast=setInterval(()=>{tick();if(++n>=40)clearInterval(fast)},150);setInterval(tick,1500)}
 start();
 return {load,reset(){ROLE=null;nodes=[];by={};cur=null;view="files";USE=null;loaded=false}};
 })();
