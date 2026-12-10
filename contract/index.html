@@ -1,0 +1,97 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="format-detection" content="telephone=no">
+<title>RIF STUDIO</title><link rel="icon" href="../img/favicon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<link rel="stylesheet" href="doc.css?v=1">
+<style>
+/* 고객이 링크로 여는 견적 · 계약 서명 화면. 은행 창구의 전자 서식처럼: 종이 문서 + 노란 작성 칸 + 아래 고정 줄 */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding:76px 0 150px}
+body{margin:0;background:#eceef2;color:#1b1a1f;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-size:15px;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+body.cx-ja{font-family:"Pretendard JP Variable","Pretendard Variable",Pretendard,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Noto Sans JP",Meiryo,system-ui,sans-serif;word-break:normal;line-break:strict}
+body.cx-en{word-break:normal;overflow-wrap:break-word}
+button{font:inherit}
+[hidden]{display:none!important}
+.cx-top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #dcd9e3;display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left)) 10px max(16px,env(safe-area-inset-right));min-height:56px}
+.cx-brand{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.14em;font-size:13px;color:#1b1a1f;text-decoration:none;white-space:nowrap}
+.cx-brand img{height:30px;width:auto;display:block}
+.cx-no{font-size:12.5px;color:#6b6874;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cx-sp{flex:1}
+.cx-lang{display:flex;border:1px solid #cfcbd8;border-radius:99px;overflow:hidden;flex:none}
+.cx-lang button{border:0;background:#fff;color:#4a4753;padding:6px 13px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cx-lang button[aria-pressed=true]{background:#5b3fa6;color:#fff}
+.cx-lang button:focus-visible{outline:2px solid #5b3fa6;outline-offset:-2px}
+main{max-width:900px;margin:0 auto;padding:20px 14px 40px}
+body.cx-filling main{padding-bottom:170px}
+.cx-card{background:#fff;border:1px solid #dcd9e3;border-radius:10px;padding:18px 20px;margin:0 0 18px}
+.cx-card h1{font-size:19px;line-height:1.4;margin:0 0 6px;font-weight:800}
+.cx-card p{margin:0 0 6px;color:#3a3842}
+.cx-card .sub{font-size:13px;color:#6b6874}
+.cx-steps{list-style:none;margin:12px 0 2px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;counter-reset:s}
+.cx-steps li{counter-increment:s;background:#f6f4fa;border-radius:8px;padding:10px 12px 10px 42px;position:relative;font-size:13.5px;font-weight:600;line-height:1.45;min-height:44px;display:flex;align-items:center}
+.cx-steps li::before{content:counter(s);position:absolute;left:11px;top:50%;transform:translateY(-50%);width:23px;height:23px;border-radius:50%;background:#5b3fa6;color:#fff;font-size:12.5px;font-weight:700;display:grid;place-items:center}
+.cx-steps li .y{display:inline-block;background:#fff6c4;box-shadow:inset 0 0 0 1.5px #e0aa2b;border-radius:3px;padding:0 5px;margin:0 1px}
+.cx-meta{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-size:13px;color:#4a4753}
+.cx-meta b{font-weight:700}
+.cx-link{border:0;background:none;padding:0;color:#5b3fa6;font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cx-link:disabled{opacity:.55;cursor:default}
+.cx-state{text-align:center;padding:34px 22px}
+.cx-state .ic{width:54px;height:54px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;background:#e9f6ee;color:#2f8f57}
+.cx-state .ic.n{background:#f1eff5;color:#6b6874}.cx-state .ic.w{background:#fdf3d7;color:#9a6a00}
+.cx-state .ic svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cx-state h1{font-size:21px}
+.cx-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.cx-dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:12px auto 0;width:fit-content;max-width:100%;text-align:left;font-size:14px}
+.cx-dl dt{color:#6b6874}.cx-dl dd{margin:0;font-weight:600}
+.cx-test{background:#c0392b;color:#fff;font-weight:700;font-size:13.5px;text-align:center;padding:8px 14px;border-radius:8px;margin:0 0 14px}
+.cx-priv{font-size:12.5px;color:#6b6874;margin:16px 4px 0;text-align:center}
+.cx-priv a{color:#5b3fa6}
+.cx-load{text-align:center;color:#6b6874;padding:70px 0}
+/* 아래 고정 줄 */
+.cx-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid #cfcbd8;box-shadow:0 -6px 24px #1b1a1f1a;padding:10px max(14px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-right))}
+.cx-bar[hidden]{display:none}
+.cx-barin{max-width:872px;margin:0 auto;display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center}
+.cx-prog{min-width:0}
+.cx-prog b{display:block;font-size:13.5px;font-weight:700}
+.cx-prog .tr{height:6px;border-radius:3px;background:#e7e4ee;margin-top:5px;overflow:hidden;max-width:260px}
+.cx-prog .tr i{display:block;height:100%;width:0;background:#e0aa2b;border-radius:3px;transition:width .25s}
+.cx-prog.full .tr i{background:#2f8f57}
+.cx-bar .rd-b{white-space:nowrap}
+.cx-bar .rd-b.nx{border-color:#e0aa2b;background:#fff9dc;color:#7a5600}
+.cx-bar .rd-b.no{border-color:transparent;background:none;color:#6b6874;font-weight:600;padding:10px 8px;text-decoration:underline;text-underline-offset:3px}
+.cx-bar .rd-b.p.wait{background:#b9b3c9;border-color:#b9b3c9}
+@media (max-width:640px){
+  .cx-barin{grid-template-columns:1fr auto;gap:8px 10px}
+  .cx-bar .rd-b.no{grid-column:1;justify-self:start;padding-left:2px}
+  .cx-bar .rd-b.p{grid-column:2}
+  .cx-steps{grid-template-columns:1fr}
+  .cx-top{gap:8px}.cx-no{display:none}.cx-lang button{padding:6px 10px;font-size:12px}
+  main{padding:14px 8px 40px}
+  .cx-card{padding:16px}
+}
+/* 확인 창 */
+.cx-mod{position:fixed;inset:0;z-index:200;background:#14121cb3;display:flex;align-items:center;justify-content:center;padding:14px}
+.cx-modc{background:#fff;border-radius:14px;width:min(520px,100%);max-height:calc(100vh - 28px);overflow:auto;padding:20px 20px 16px;box-shadow:0 20px 60px #0006}
+.cx-modc h2{margin:0 0 6px;font-size:18px;font-weight:800}
+.cx-modc p{margin:0 0 10px;color:#3a3842;font-size:14px}
+.cx-modc textarea{width:100%;min-height:92px;border:1px solid #cfcbd8;border-radius:9px;padding:10px 12px;font:inherit;font-size:16px;resize:vertical;color:#1b1a1f;background:#fff}
+.cx-modc textarea:focus{outline:2px solid #5b3fa6;outline-offset:0;border-color:#5b3fa6}
+.cx-modc .cx-dl{margin:6px 0 12px;width:auto}
+.cx-modc .rd-ckrow{margin:8px 0 4px}
+.cx-modb{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.cx-err{color:#b3261e;font-size:13.5px;margin:8px 0 0;min-height:1em}
+.cx-toast{position:fixed;left:50%;bottom:150px;transform:translate(-50%,12px);background:#1b1a1f;color:#fff;font-size:14px;padding:10px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:250;max-width:calc(100% - 28px);text-align:center}
+.cx-toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media print{.cx-top,.cx-bar,.cx-card,.cx-toast,.cx-priv,.cx-test{display:none!important}body{background:#fff}main{max-width:none;padding:0}}
+</style></head>
+<body>
+<header class="cx-top"><a class="cx-brand" href="../" rel="noopener"><img src="../img/logo-mark-light.png" alt="">RIF STUDIO</a><span class="cx-no" id="cxno"></span><span class="cx-sp"></span><div class="cx-lang" id="cxlang" hidden></div></header>
+<main id="cx"><p class="cx-load" id="cxload">Loading…</p></main>
+<div class="cx-bar" id="cxbar" hidden></div>
+<div class="cx-toast" id="cxtoast" role="status" aria-live="polite"></div>
+<noscript><p style="text-align:center;padding:40px 16px">JavaScript is required to view this document.</p></noscript>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../config.js"></script><script src="doc.js?v=1"></script><script src="sign.js?v=1"></script>
+</body></html>

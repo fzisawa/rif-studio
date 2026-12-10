@@ -27,6 +27,7 @@ function openSheet(){closeSheet();
   const go=t=>()=>{const b=tabs.querySelector('button[data-t="'+t+'"]');if(b)b.click();scrollTo(0,0)};
   const who=($("who")||{}).textContent||"",items=[];
   const qb=tabs.querySelector('button[data-t="q"]');if(qb&&!qb.hidden)items.push(row("","문의 게시판",go("q")));
+  const gb=tabs.querySelector('button[data-t="g"]');if(gb&&!gb.hidden)items.push(row("","고객 계약 (견적 · 전자서명)",go("g")));
   items.push(row("","작업 배정서 · 단가표",go("k")),row("","ERP",go("m")),row("","사원 정보",go("e")),row("","내 프로필",go("s")));
   const adm=$("admlink");if(adm&&!adm.hidden)items.push(row("","관리자 페이지",()=>{location.href=adm.href}));
   if(!sa)items.push(row("","앱으로 설치하기",()=>{const d=document.querySelector("details.inst");if(!d)return;const pm=$("pm"),pb=$("pmb");if(pm&&pb){pb.replaceChildren(mk("h2",{textContent:"앱으로 설치하기"}),d.querySelector(".instb").cloneNode(true));pm.hidden=false}}));
