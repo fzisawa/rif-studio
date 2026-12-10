@@ -95,7 +95,7 @@ const bizBox=async()=>{if(BOX!==undefined)return BOX;try{const {data}=await db.f
 const EM=/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
 const SUBJ={ko:(r,q)=>"[RIF STUDIO] "+(q?"견적서":"견적서 · 계약서")+" 안내 ("+r.no+")",en:(r,q)=>"[RIF STUDIO] Your "+(q?"quote":"quote and agreement")+" ("+r.no+")",ja:(r,q)=>"[RIF STUDIO] "+(q?"お見積書":"お見積書・契約書")+"のご案内（"+r.no+"）"};
 const b64=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(String(f.result).split(",")[1]||"");f.onerror=rej;f.readAsDataURL(blob)});
-function mailForm(r,QD){const m=((QD?MSGQ:MSG)[r.lang]||(QD?MSGQ:MSG).ko)(r),found=(String(r.cust_contact||"").match(/[^@\s,;<>()]+@[^@\s,;<>()]+\.[A-Za-z]{2,}/)||[""])[0];
+function mailForm(r,QD){const m=((QD?MSGQ:MSG)[r.lang]||(QD?MSGQ:MSG).ko)(r),found=splitC(r).e;
   const to=E("input",{type:"email",inputMode:"email",autocomplete:"off",placeholder:"고객 이메일 주소",value:r.mailed_to||found}),sub=E("input",{maxLength:200,value:(SUBJ[r.lang]||SUBJ.ko)(r,QD)}),body=E("textarea",{value:m[0]}),att=E("input",{type:"checkbox",checked:true});
   const el=E("div",{className:"gq-mail"},[lab("받는 사람",to,"gq-lab"),lab("제목",sub,"gq-lab"),lab("내용 ("+LN[r.lang]+") — 고쳐 써도 돼요",body,"gq-lab"),
     E("label",{className:"gq-ck"},[att,E("span",{textContent:(QD?"견적서":"견적서 · 계약서")+" PDF도 메일에 붙이기"})]),
@@ -131,10 +131,15 @@ async function count(){try{const {count:n}=await db.from("cust_contracts").selec
 function live(){if(chan)return;try{chan=db.channel("cust-feed").on("postgres_changes",{event:"INSERT",schema:"public",table:"erp_feed"},p=>{const r=p.new||{};if(r.kind!=="cc")return;const tb=document.querySelector('#tabs button[data-t="g"]');if(tb&&tb.getAttribute("aria-pressed")==="true"&&mode!=="edit")load(true);else count()}).subscribe()}catch(_){}}
 
 /* ── 작성 화면 ── */
-const blank=()=>({id:null,auto:true,lang:"ko",cust_name:"",cust_contact:"",title:"",quote_date:today(),valid_until:plus(today(),14),memo:"",test:false,
+/* 담당자 · 연락처 · 이메일은 따로 적고, 문서에는 한 칸("담당자 · 연락처")으로 이어 붙여요. 나눈 값은 src.c 에 둬요 */
+const EMF=/[^@\s,;<>()·]+@[^@\s,;<>()·]+\.[A-Za-z]{2,}/;
+const splitC=r=>{const c=r.src&&typeof r.src==="object"&&r.src.c;if(c&&typeof c==="object")return {p:c.p||"",t:c.t||"",e:c.e||""};
+  const all=String(r.cust_contact||""),e=(all.match(EMF)||[""])[0];return {p:all.replace(e,"").replace(/\s*[·,\/|]\s*$|^\s*[·,\/|]\s*/g,"").replace(/\s*·\s*·\s*/g," · ").trim(),t:"",e}};
+const joinC=F=>[F.c_p,F.c_t,F.c_e].map(x=>String(x||"").trim()).filter(Boolean).join(" · ").slice(0,200);
+const blank=()=>({id:null,auto:true,lang:"ko",cust_name:"",cust_contact:"",c_p:"",c_t:"",c_e:"",title:"",quote_date:today(),valid_until:plus(today(),14),memo:"",test:false,
   quote:{region:"kr",cur:"KRW",items:[{cat:"mix",desc:"",creator:"",rev:"2",amt:""}],opts:{},prepay:false,due:"",files:"",excl:"y",credit:"",pub:"open",pub_when:"",rev_price:"",rush_rate:"",fix_days:14,sub:"",special:""}});
 /* 원화로 적은 기준 금액(src)이 저장돼 있으면 되살려요. 없으면: 원화 문서는 자동 환산을 켜 두고, 외화로 직접 적은 문서는 꺼 둬요 */
-const fromRow=r=>{const f=fromRow0(r),s=r.src&&typeof r.src==="object"?r.src:null,q=f.quote;f.auto=s?!!s.auto:(q.cur||"KRW")==="KRW";
+const fromRow=r=>{const f=fromRow0(r),s=r.src&&typeof r.src==="object"?r.src:null,q=f.quote,c=splitC(r);f.c_p=c.p;f.c_t=c.t;f.c_e=c.e;f.auto=s?!!s.auto:(q.cur||"KRW")==="KRW";
   if(s&&s.auto){(s.items||[]).forEach((v,i)=>{if(q.items[i])q.items[i].krw=v});Object.keys(s.opts||{}).forEach(k=>{if(q.opts[k])q.opts[k].krw=s.opts[k]});q.rev_price_krw=s.rev}return f};
 const fromRow0=r=>({id:r.id,no:r.no,lang:r.lang,cust_name:r.cust_name,cust_contact:r.cust_contact,title:r.title,quote_date:r.quote_date,valid_until:r.valid_until,memo:r.memo||"",test:!!r.test,
   quote:(q=>{if(!Array.isArray(q.items)||!q.items.length)q.items=[{cat:"mix",desc:"",creator:"",rev:"2",amt:""}];if(!q.opts||typeof q.opts!=="object")q.opts={};return q})(JSON.parse(JSON.stringify(r.quote||{})))});
@@ -189,7 +194,7 @@ function editor(){const q=F.quote,w=E("div",{className:"gq-card"});
   const pub=sel([["open","공개 예정"],["private","비공개 요청"]],q.pub||"open"),pw=bind(q,"pub_when",E("input",{type:"month",value:q.pub_when||""}));pub.onchange=()=>{q.pub=pub.value;pw.disabled=q.pub==="private"};pw.disabled=q.pub==="private";
   const excl=sel([["y","독점 (고객만 이용)"],["n","비독점"]],q.excl||"y");excl.onchange=()=>{q.excl=excl.value};
   const pv=E("div");
-  const save=async()=>{if(busy)return null;busy=true;try{const {data,error}=await db.rpc("cc_save",{p:{id:F.id,lang:F.lang,cust_name:F.cust_name,cust_contact:F.cust_contact,title:F.title,quote_date:F.quote_date,valid_until:F.valid_until,memo:F.memo,test:F.test,quote:q,src:{auto:!!F.auto,m:(FX||{}).m||0,usd:(FX||{}).usd||0,jpy:(FX||{}).jpy||0,items:q.items.map(i=>i.krw==null?"":i.krw),opts:OPTS.reduce((a,[k])=>{const o=q.opts[k];if(o&&o.krw!=null&&o.krw!=="")a[k]=o.krw;return a},{}),rev:q.rev_price_krw==null?"":q.rev_price_krw}}});if(error)throw error;F.id=data.id;F.no=data.no;return data}catch(e){err(e);return null}finally{busy=false}};
+  const save=async()=>{if(busy)return null;F.c_e=String(F.c_e||"").trim();if(F.c_e&&!EM.test(F.c_e)){alert("이메일 주소를 확인해 주세요.");return null}F.cust_contact=joinC(F);busy=true;try{const {data,error}=await db.rpc("cc_save",{p:{id:F.id,lang:F.lang,cust_name:F.cust_name,cust_contact:F.cust_contact,title:F.title,quote_date:F.quote_date,valid_until:F.valid_until,memo:F.memo,test:F.test,quote:q,src:{c:{p:String(F.c_p||"").trim(),t:String(F.c_t||"").trim(),e:F.c_e},auto:!!F.auto,m:(FX||{}).m||0,usd:(FX||{}).usd||0,jpy:(FX||{}).jpy||0,items:q.items.map(i=>i.krw==null?"":i.krw),opts:OPTS.reduce((a,[k])=>{const o=q.opts[k];if(o&&o.krw!=null&&o.krw!=="")a[k]=o.krw;return a},{}),rev:q.rev_price_krw==null?"":q.rev_price_krw}}});if(error)throw error;F.id=data.id;F.no=data.no;return data}catch(e){err(e);return null}finally{busy=false}};
   const bSave=btn("저장","btn",async()=>{if(await save()){toast("저장했어요");const f=await full(F.id);if(f){cur=f;F=fromRow(f)}await load();mode="edit";draw()}});
   const bPrev=btn("저장하고 미리 보기","btn ghost",async()=>{if(!(await save()))return;const f=await full(F.id);if(!f)return;cur=f;try{const d=await docData(f);pv.replaceChildren(E("p",{className:"gq-note",textContent:"고객에게 보이는 모습이에요 ("+LN[f.lang]+"). 먼저 견적서만 보내고, 고객이 진행하겠다고 알려 오면 계약서를 서명해서 보내요."}),paper(RIFDOC.render(d,{lang:f.lang,mode:"view"}).el));pv.scrollIntoView({block:"start",behavior:"smooth"})}catch(e){err(e)}});
   /* 보내기 전에 고객이 받을 견적서 PDF를 그대로 보여 주고, 사람이 확인한 뒤에만 보내요. 경영지원은 PDF 미리 보기까지만 할 수 있어요 */
@@ -197,7 +202,7 @@ function editor(){const q=F.quote,w=E("div",{className:"gq-card"});
   const bDel=F.id?btn("지우기","btn danger",async()=>{if(!confirm((F.no||"이 문서")+"를 지울까요? 되돌릴 수 없어요."))return;const {error}=await db.rpc("cc_delete",{p_id:F.id});if(error)return err(error);toast("지웠어요");cur=null;F=null;mode="list";load()}):null;
   const bClose=btn("닫기","btn ghost",()=>{cur=null;F=null;mode="list";load()});
   w.append(E("h3",{textContent:F.no?F.no+" 고치기":"새 견적 · 계약"}),E("p",{className:"gq-note",textContent:"작업 내용 · 크레딧 · 납품 파일 · 특별 조건처럼 직접 적는 칸은 적은 그대로 고객에게 보여요. 고객 언어로 적어 주세요. 조문과 항목 이름은 고른 언어로 자동으로 나와요."}),
-    E("h4",{textContent:"기본"}),E("div",{className:"gq-f"},[lab("문서 언어",lang),lab("고객 (상호 · 활동명)",tx(F,"cust_name",{maxLength:120})),lab("담당자 · 연락처",tx(F,"cust_contact",{maxLength:200,placeholder:"이름 · 이메일 또는 디스코드"})),lab("작업명",tx(F,"title",{maxLength:200})),lab("주문 지역",region),lab("통화 (지역을 바꾸면 따라 바뀌어요)",curS),lab("견적일",tx(F,"quote_date",{type:"date"})),lab("서명 기한 (유효기간)",tx(F,"valid_until",{type:"date"}))]),
+    E("h4",{textContent:"기본"}),E("div",{className:"gq-f"},[lab("문서 언어",lang),lab("고객 (상호 · 활동명)",tx(F,"cust_name",{maxLength:120})),lab("담당자",tx(F,"c_p",{maxLength:60,placeholder:"이름"})),lab("연락처",tx(F,"c_t",{maxLength:60,placeholder:"전화 또는 디스코드"})),lab("이메일 (견적서를 보낼 주소)",tx(F,"c_e",{type:"email",inputMode:"email",maxLength:70,autocomplete:"off",placeholder:"name@example.com"})),lab("작업명",tx(F,"title",{maxLength:200})),lab("주문 지역",region),lab("통화 (지역을 바꾸면 따라 바뀌어요)",curS),lab("견적일",tx(F,"quote_date",{type:"date"})),lab("서명 기한 (유효기간)",tx(F,"valid_until",{type:"date"}))]),
     E("h4",{textContent:"작업 내용과 금액"}),autoRow,fxBox,itBox,add,E("h4",{textContent:"옵션"}),opBox,E("label",{className:"gq-ck"},[pre,E("span",{textContent:"전액 선결제 (착수금 · 잔금으로 나누지 않아요)"})]),sumBox,
     E("h4",{textContent:"조건"}),E("div",{className:"gq-f"},[lab("마감일 (납품 예정일)",tx(q,"due",{type:"date"})),lab("납품 파일",tx(q,"files",{maxLength:200,placeholder:"예: WAV 48kHz/24bit · MP3"})),lab("독점 여부",excl),lab("크레딧 표기 (꼭 적어요)",tx(q,"credit",{maxLength:200,placeholder:"예: Mix: 활동명 (RIF STUDIO)"})),lab("공개",pub),lab("공개 시기",pw),
       lab("추가 수정 단가 (1회당)",revBox),lab("급행 가산",tx(q,"rush_rate",{maxLength:80,placeholder:"예: +30%"})),lab("오류 수정 기간 (승인 후 며칠, 14일 이상)",bind(q,"fix_days",E("input",{type:"number",min:14,max:730,step:1,value:q.fix_days||14}))),lab("정기 주문 (해당할 때만)",tx(q,"sub",{maxLength:300,placeholder:"월 분량 · 결제일 · 남은 분량 · 해지 방법"})),
@@ -211,7 +216,7 @@ function editor(){const q=F.quote,w=E("div",{className:"gq-card"});
    고객이 받을 견적서를 PDF로 만들어 쪽 그림 그대로 보여 줘요. 요약 표와 PDF를 사람이 확인하고 체크해야 보내기 단추가 켜져요 */
 function quoteSender(){const r=cur,q=r.quote||{},boss=!!(ROLE.boss||ROLE.owner),w=E("div",{className:"gq-card"}),pv=E("div",{className:"gq-pdf"}),st=E("p",{className:"gq-note",textContent:"PDF를 만드는 중이에요…"});
   const kv=[],add=(k,v)=>{kv.push(E("span",{textContent:k}),E("div",{},v==null||v===""?"(비어 있어요)":v))};
-  add("고객",r.cust_name);add("담당자 · 연락처",r.cust_contact);add("작업명",r.title);add("문서 언어",LN[r.lang]||r.lang);
+  add("고객",r.cust_name);const C=splitC(r);add("담당자",C.p);add("연락처",C.t);add("이메일",C.e);add("작업명",r.title);add("문서 언어",LN[r.lang]||r.lang);
   add("합계",money(q.total,q.cur)+(q.prepay?" (전액 선결제)":" · 착수금 "+money(q.deposit,q.cur)+" · 잔금 "+money(q.balance,q.cur)));
   add("견적일 · 유효기간",dd(r.quote_date)+" · "+dd(r.valid_until)+"까지");add("마감일 (납품 예정일)",q.due?dd(q.due):"");add("크레딧 표기",q.credit);
   const ok=E("input",{type:"checkbox",disabled:true}),okRow=E("label",{className:"gq-ck"},[ok,E("span",{textContent:"위 요약과 PDF를 끝까지 읽었고, 고객 이름 · 금액 · 마감일 · 조건이 맞는 것을 확인했어요."})]);
