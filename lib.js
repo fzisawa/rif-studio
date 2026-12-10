@@ -1,6 +1,14 @@
 /* 직원(인트라넷 · 어드민 · 메일) 로그인용. 공개 페이지에서는 주소에 붙어 온 로그인 토큰을 읽지 않아요 (팬 회원 로그인은 스토어가 따로 처리) */
 const RIF_STAFF_AREA=/^\/(intranet|admin|mail|joinadmin)(\/|$)/.test(location.pathname);
 const db=supabase.createClient(RIF.URL,RIF.KEY,{auth:{detectSessionInUrl:RIF_STAFF_AREA}}),B="portfolio";
+/* 인트라넷은 화면 여러 곳(탭마다)이 같은 권한 확인 · 직원 명부를 동시에 물어요. 겹치는 요청은 하나로 합치고, 권한 답은 15초 동안 기억해요.
+   로그인 · 로그아웃 · 계정 변경 때는 바로 잊어요. 실패한 답은 기억하지 않아요. 받은 값은 부르는 곳마다 따로 복사해 줘요. */
+if(RIF_STAFF_AREA){const raw=db.rpc.bind(db),ROLE_FN=new Set(["my_roles","is_boss","is_mgmt","is_exec","is_staff"]),SHARE=new Set([...ROLE_FN,"staff_directory"]),mem={};
+  const cp=v=>{try{return v&&typeof v==="object"?structuredClone(v):v}catch(_){return v}},give=p=>p.then(r=>({...r,data:cp(r.data)}));
+  db.rpc=function(fn,args,opt){if(!SHARE.has(fn)||(args&&Object.keys(args).length)||opt)return raw(fn,args,opt);
+    const m=mem[fn];if(m&&(m.live||(m.ok&&ROLE_FN.has(fn)&&Date.now()-m.at<15000)))return give(m.p);
+    const e={live:true,at:0,ok:false};e.p=Promise.resolve(raw(fn)).then(r=>{e.live=false;e.at=Date.now();e.ok=!r.error;return r},x=>{e.live=false;if(mem[fn]===e)delete mem[fn];throw x});mem[fn]=e;return give(e.p)};
+  db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN"||ev==="SIGNED_OUT"||ev==="USER_UPDATED")for(const k in mem)delete mem[k]})}
 const el=(t,p={},k=[])=>{const e=Object.assign(document.createElement(t),p);k.forEach(c=>e.append(c));return e};
 const ytid=u=>(u.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/)||[])[1];
 /* 사진을 1600px JPG 로 줄여요. 브라우저가 못 여는 형식(아이폰 HEIC · PSD 등)이면 멈추지 않고 바로 알려 줘요 */

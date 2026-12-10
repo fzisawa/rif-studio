@@ -18,6 +18,8 @@ const label=(b,t)=>{const n=[...b.childNodes].find(x=>x.nodeType===3);if(n)n.nod
 all().forEach(b=>{const t=b.dataset.t,i=me.bar.indexOf(t);if(!me.tabs.includes(t))b.setAttribute("data-zx","1");else if(i>=0)b.setAttribute("data-bar",String(i+1))});
 if(Z==="sales"){const b=btn("t");if(b){label(b,"스토어 주문");b.setAttribute("data-zx","w")}}
 if(Z==="erp"){const b=btn("v");if(b){label(b,"문서 결재");b.setAttribute("data-zx","w")}}
+/* 여기까지 오기 전에는 index.html 머리의 규칙이 다른 구역 탭을 가려 둬요 (이 파일이 늦게 실행돼도 탭이 번쩍 보였다 사라지지 않게) */
+H.setAttribute("data-zinit","1");
 /* 스토어 주문(주문 · 작업)과 문서 결재(경영 · 정산)는 대표 · 경영지원 화면이 준비된 뒤에만 탭을 보여요 */
 const subO=()=>document.querySelector('#msub button[data-k="o"]');
 /* 로그인 확인이 다시 돌 때 그 화면이 잠깐 없어졌다 다시 만들어져요. 그때마다 탭을 숨기면 깜빡이니, 1.5초 넘게 없을 때만 숨겨요 */
