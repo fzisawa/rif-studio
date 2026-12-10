@@ -62,7 +62,7 @@ function signPad(o){o=o||{};css();const u=o.ui||UI.ko;return new Promise(done=>{
 /* 문서 그리기 */
 function render(d,o){o=o||{};
   const L=o.lang||d.lang||"ko",T=d.terms&&(d.terms[L]||d.terms[d.lang]||d.terms.ko);if(!T)throw new Error("terms missing");
-  const u=UI[o.uiLang]||UI[L]||UI.ko,q=d.quote||{},cur=q.cur==="USD"||q.cur==="JPY"?q.cur:"KRW",W=T.w,Q=T.q,C=T.c,DOC=T.doc,signed=d.status==="signed",fill=o.mode==="fill"&&d.status==="sent"&&!d.expired;
+  const u=UI[o.uiLang]||UI[L]||UI.ko,q=d.quote||{},cur=q.cur==="USD"||q.cur==="JPY"?q.cur:"KRW",W=T.w,Q=T.q,C=T.c,DOC=T.doc,signed=d.status==="signed",fill=o.mode==="fill"&&d.status==="sent"&&!d.expired,qOnly=o.part==="q"||(d.status==="quoted"&&o.part!=="all");   /* 견적만 보낸 단계에서는 견적서만 그려요 */
   const st=o.state||{},req=[],changed=()=>{if(o.onChange)try{o.onChange()}catch(_){}};
   fontFor(L);
   const root=E("div",{className:"rd rd-"+L+(fill?" rd-fillmode":""),lang:L});
@@ -107,7 +107,7 @@ function render(d,o){o=o||{};
     [Q.fix,Q.fix_v.replace("{n}",q.fix_days||14),Q.sub,dash(q.sub)],
     [Q.special,E("span",{className:"rd-pre",textContent:q.special||W.none})]]));
   qs.append(E("div",{className:"rd-box"},[E("b",{className:"rd-t",textContent:Q.must_t}),E("ol",{},Q.must.map(m=>E("li",{},[E("b",{textContent:m[0]})," — "+m[1]]))),E("p",{textContent:Q.must_tail})]));
-  qs.append(E("div",{className:"rd-qok"},[ck("quote_ok",null,esc(Q.confirm),signed&&!!(d.checks&&d.checks.quote))]));
+  if(!qOnly)qs.append(E("div",{className:"rd-qok"},[ck("quote_ok",null,esc(Q.confirm),signed&&!!(d.checks&&d.checks.quote))]));
 
   /* ── 제작 의뢰 계약서 ── */
   const cs=E("section",{className:"rd-sheet rd-c"+(d.test?" rd-istest":"")},[test(),...head(C.tag,C.title,C.lead)]);
@@ -147,7 +147,7 @@ function render(d,o){o=o||{};
   cs.append(grid,E("p",{className:"rd-note",textContent:C.note}));
   if(d.sent_at){const rec=[[W.rec.no,d.no],[W.rec.ver,d.terms_ver],[W.rec.sent,kst(d.sent_at)],[W.rec.sha,d.doc_sha]];if(signed){rec.push([W.rec.signed,kst(d.decided_at)],[W.rec.fsha,d.final_sha]);if(d.checks&&d.checks.esign)rec.push([W.rec.esign,W.esigned])}
     cs.append(E("div",{className:"rd-rec"},[E("b",{textContent:W.rec_t}),E("dl",{},rec.filter(r=>r[1]).flatMap(r=>[E("dt",{textContent:r[0]}),E("dd",{textContent:r[1]})]))]))}
-  root.append(qs,cs);
+  if(qOnly)root.append(qs);else root.append(qs,cs);
   const active=()=>req.filter(r=>!r.on||r.on()).sort((a,b)=>a.el.compareDocumentPosition(b.el)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
   /* 좁은 화면에서는 표를 세로로 풀어요 (PDF로 만들 때는 늘 종이 너비) */
   if(o.auto!==false&&window.ResizeObserver){const ro=new ResizeObserver(()=>{const w=root.clientWidth;if(w)root.classList.toggle("rd-narrow",w<700)});ro.observe(root)}
@@ -162,7 +162,7 @@ async function pdf(d,o){o=o||{};await css();
   const W=794,PH=1123,MT=46,MB=52;
   /* 한 번 배치해 보기: cs는 계약서 글자 크기 비율(1 = 기본). 쪽 수와 마지막 쪽에 담긴 높이를 돌려줘요 */
   const layout=async cs=>{
-    const doc=render(d,{lang:o.lang,mode:"view",mark:o.mark,auto:false}),host=E("div",{className:"rd-pdfhost"},[doc.el]);host.style.paddingTop=MT+"px";document.body.append(host);
+    const doc=render(d,{lang:o.lang,mode:"view",mark:o.mark,auto:false,part:o.part}),host=E("div",{className:"rd-pdfhost"},[doc.el]);host.style.paddingTop=MT+"px";document.body.append(host);
     await Promise.all([...host.querySelectorAll("img")].map(i=>i.complete&&i.naturalWidth?0:new Promise(r=>{i.onload=i.onerror=r})));
     try{await document.fonts.ready}catch(_){}
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));try{await document.fonts.ready}catch(_){}
@@ -203,7 +203,7 @@ async function pdf(d,o){o=o||{};await css();
       const c=await window.html2canvas(host,{scale,backgroundColor:"#ffffff",useCORS:true,logging:false,x:0,y:i*PH,width:W,height:PH,windowWidth:Math.max(W,document.documentElement.clientWidth),ignoreElements:ign});
       if(i)out.addPage();out.addImage(c.toDataURL("image/jpeg",0.9),"JPEG",0,0,pw,ph,undefined,"FAST");out.setFontSize(7);out.setTextColor(140);out.text((d.no||"")+"   "+(i+1)+" / "+pages,pw/2,ph-16,{align:"center"})}
     out.setProperties({title:(d.no||"")+" RIF STUDIO",subject:"Quotation and Production Commission Agreement",creator:"RIF STUDIO"});
-    return {blob:out.output("blob"),pages,name:(d.no||"RIF-STUDIO")+"_"+(doc.lang||"ko")+".pdf"};
+    return {blob:out.output("blob"),pages,name:(d.no||"RIF-STUDIO")+(d.status==="quoted"&&o.part!=="all"||o.part==="q"?"_quote":"")+"_"+(doc.lang||"ko")+".pdf"};
   }finally{host.remove()}
 }
 /* 만든 PDF를 내려받게 해요. 휴대폰에서는 공유 창(파일에 저장 · 메일 등)을 먼저 쓰고, 안 되면 내려받기로 넘어가요 */

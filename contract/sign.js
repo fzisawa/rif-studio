@@ -10,6 +10,7 @@ const S={
 ko:{loading:"문서를 불러오는 중입니다",noneT:"문서를 찾을 수 없습니다",noneB:"링크가 올바른지 확인해 주십시오. 문제가 계속되면 biz@rif-studio.com으로 문의해 주십시오.",voidT:"이 문서는 취소되었습니다",voidB:"새 문서가 필요하시면 담당자에게 문의해 주십시오.",
   decT:"미동의로 제출되었습니다",decB:"{d}에 미동의로 제출하셨습니다. 다시 진행을 원하시면 담당자에게 문의해 주십시오.",closedT:"서명이 완료된 계약입니다",closedB:"{d}에 서명하신 계약입니다. 보안을 위해 이 링크의 열람 기간이 끝났습니다. 사본이 필요하시면 담당자에게 문의해 주십시오.",
   expT:"견적의 유효기간이 지났습니다",expB:"유효기간({d})이 지나 서명하실 수 없습니다. 담당자에게 새 견적을 요청해 주십시오.",errT:"문서를 불러오지 못했습니다",errB:"통신 상태를 확인하신 뒤 페이지를 새로 고쳐 주십시오.",
+  qT:"견적서를 확인해 주십시오",qB:"내용을 확인하신 뒤 이 견적대로 진행을 원하시면 담당자에게 알려 주십시오. 알려 주시면 이 링크로 계약서를 보내 드립니다.",qNote:"이 화면에서는 입력하거나 서명하실 것이 없습니다.",qValid:"견적 유효기간",pdfQ:"견적서를 PDF로 저장",qExpB:"유효기간({d})이 지났습니다. 담당자에게 새 견적을 요청해 주십시오.",
   introT:"견적서와 계약서를 확인하고 서명해 주십시오",steps:["내용 확인","<y>노란 칸</y>에 표시 · 작성","서명하고 제출"],valid:"서명 기한",
   prog:"필수 항목 {a} / {b}",next:"다음 작성 칸",allDone:"모두 작성했습니다",agree:"동의하고 제출",decline:"동의하지 않음",missing:"아직 작성하지 않은 칸이 있습니다. 노란 칸을 확인해 주십시오.",
   cfT:"계약을 체결합니다",cfB:"제출하면 계약이 체결되며, 제출한 뒤에는 내용을 바꿀 수 없습니다.",esign:"이 전자서명이 자필 서명과 같은 효력을 가지는 데 동의합니다.",cfOk:"계약 체결",back:"돌아가기",
@@ -21,6 +22,7 @@ ko:{loading:"문서를 불러오는 중입니다",noneT:"문서를 찾을 수 �
 ja:{loading:"文書を読み込んでいます",noneT:"文書が見つかりません",noneB:"リンクが正しいかご確認ください。解決しない場合は biz@rif-studio.com までお問い合わせください。",voidT:"この文書は取り消されました",voidB:"新しい文書が必要な場合は、担当者までお問い合わせください。",
   decT:"「同意しない」で送信されました",decB:"{d}に「同意しない」で送信されました。改めてお手続きをご希望の場合は、担当者までお問い合わせください。",closedT:"署名済みの契約です",closedB:"{d}にご署名いただいた契約です。セキュリティのため、このリンクの閲覧期間は終了しました。控えが必要な場合は、担当者までお問い合わせください。",
   expT:"お見積りの有効期限が過ぎています",expB:"有効期限（{d}）を過ぎたため、ご署名いただけません。担当者に新しいお見積りをご依頼ください。",errT:"文書を読み込めませんでした",errB:"通信状況をご確認のうえ、ページを再読み込みしてください。",
+  qT:"お見積書をご確認ください",qB:"内容をご確認のうえ、このお見積りで進める場合は担当者までお知らせください。ご連絡をいただきましたら、このリンクに契約書をお送りいたします。",qNote:"この画面でご記入・ご署名いただくものはありません。",qValid:"お見積りの有効期限（韓国時間）",pdfQ:"お見積書をPDFで保存",qExpB:"有効期限（{d}）を過ぎています。担当者に新しいお見積りをご依頼ください。",
   introT:"お見積書と契約書をご確認のうえ、ご署名ください",steps:["内容のご確認","<y>黄色の欄</y>にチェック・ご記入","署名して送信"],valid:"署名期限（韓国時間）",
   prog:"必須項目 {a} / {b}",next:"次の記入欄へ",allDone:"すべて記入済みです",agree:"同意して送信",decline:"同意しない",missing:"未記入の欄があります。黄色の欄をご確認ください。",
   cfT:"契約を締結します",cfB:"送信すると契約が成立し、送信後は内容を変更できません。",esign:"この電子署名が手書きの署名と同じ効力を持つことに同意します。",cfOk:"契約を締結する",back:"戻る",
@@ -32,6 +34,7 @@ ja:{loading:"文書を読み込んでいます",noneT:"文書が見つかりま�
 en:{loading:"Loading your document…",noneT:"Document not found",noneB:"Please check that the link is correct. If the problem continues, contact us at biz@rif-studio.com.",voidT:"This document has been withdrawn",voidB:"If you need a new document, please contact your RIF STUDIO representative.",
   decT:"You declined this agreement",decB:"You declined on {d}. If you would like to proceed after all, please contact your RIF STUDIO representative.",closedT:"This agreement has been signed",closedB:"You signed this agreement on {d}. For security, the viewing period for this link has ended. Please contact us if you need a copy.",
   expT:"This quote has expired",expB:"The quote was valid until {d} and can no longer be signed. Please ask us for a new quote.",errT:"We couldn't load the document",errB:"Please check your connection and reload the page.",
+  qT:"Please review your quote",qB:"If you would like to go ahead on these terms, just let your RIF STUDIO contact know. We will then send the agreement to this same link for you to sign.",qNote:"There is nothing to fill in or sign on this page.",qValid:"Quote valid until (Korea time)",pdfQ:"Save the quote as PDF",qExpB:"This quote was valid until {d}. Please ask us for a new quote.",
   introT:"Please review and sign your quote and agreement",steps:["Review the details","Fill in the <y>yellow fields</y>","Sign and submit"],valid:"Sign by (Korea time)",
   prog:"Required {a} / {b}",next:"Next field",allDone:"Everything is filled in",agree:"Agree and submit",decline:"I do not agree",missing:"Some fields are still empty. Please check the yellow fields.",
   cfT:"Confirm and sign",cfB:"Submitting concludes the agreement. It cannot be changed after you submit.",esign:"I agree that this electronic signature has the same effect as a handwritten signature.",cfOk:"Sign the agreement",back:"Go back",
@@ -111,6 +114,11 @@ function draw(){const m=main(),t=s();setLang();$("cxno").textContent=(D&&D.no)||
     const card=st==="none"?stateCard("n","info",t.noneT,t.noneB):st==="err"?stateCard("w","info",t.errT,t.errB):st==="void"?stateCard("n","no",t.voidT,t.voidB):st==="declined"?stateCard("n","no",t.decT,t.decB.replace("{d}",dayOf(D.decided_at))):stateCard("","ok",t.closedT,t.closedB.replace("{d}",dayOf(D.decided_at)));
     m.replaceChildren(card);return}
   langBar(true);
+  /* 견적만 받은 단계: 견적서만 보여 주고, 입력 · 서명은 받지 않아요 */
+  if(st==="quoted"){showBar(false);doc=RIFDOC.render(D,{lang:VL,mode:"view"});
+    if(D.expired){m.replaceChildren(...[testBar(),stateCard("w","clock",t.expT,t.qExpB.replace("{d}",RIFDOC.date(D.valid_until,L))),doc.el].filter(Boolean));return}
+    const card=E("div",{className:"cx-card"},[E("h1",{textContent:t.qT}),E("p",{className:"sub",textContent:t.qB}),E("p",{className:"sub",textContent:t.qNote}),E("div",{className:"cx-meta"},[E("span",{},[t.qValid+": ",E("b",{textContent:RIFDOC.date(D.valid_until,L)})]),pdfBtn(t.pdfQ,"cx-link")])]);
+    m.replaceChildren(...[testBar(),card,doc.el].filter(Boolean));return}
   if(st==="signed"){showBar(false);doc=RIFDOC.render(D,{lang:VL,mode:"view"});
     const pr=E("button",{type:"button",className:"rd-b",textContent:t.print});pr.onclick=()=>window.print();
     m.replaceChildren(...[testBar(),stateCard("","ok",t.doneT,t.doneB,[E("dl",{className:"cx-dl"},[E("dt",{textContent:(D.terms[D.lang]||D.terms.ko).q.no}),E("dd",{textContent:D.no}),E("dt",{textContent:t.signedAt}),E("dd",{textContent:RIFDOC.kst(D.decided_at)})]),
