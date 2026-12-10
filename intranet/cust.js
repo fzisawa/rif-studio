@@ -171,7 +171,7 @@ function viewer(){const r=cur,w=E("div",{className:"gq-card"}),q=r.quote||{},ex=
   add("내부 메모",r.memo);
   w.append(E("h3",{textContent:r.no+" · "+r.cust_name+" — "+r.title}),E("div",{className:"gq-kv"},kv));
   if(r.status==="sent"){const li=E("input",{readOnly:true,value:link(r)});li.onfocus=()=>li.select();const m=(MSG[r.lang]||MSG.ko)(r),ta=E("div",{className:"gq-msg",textContent:m[0]});
-    w.append(E("h4",{textContent:"고객에게 보낼 링크"}),E("div",{className:"gq-link"},[li,btn("링크 복사","btn small p",()=>copy(link(r),"링크를 복사했어요"))]),E("p",{className:"gq-note",textContent:"이 링크를 가진 사람은 누구나 문서를 열고 서명할 수 있어요. 고객 본인에게만 보내 주세요 (메일 · 디스코드 DM 등)."}),
+    w.append(E("h4",{textContent:"고객에게 보낼 링크"}),E("div",{className:"gq-link"},[li,btn("링크 복사","btn small p",()=>copy(link(r),"링크를 복사했어요"))]),E("p",{className:"gq-note",textContent:"이 링크를 가진 사람은 누구나 문서를 열고 서명할 수 있어요. 고객 본인에게만 보내 주세요 (메일 · 디스코드 DM 등). 직접 열어 봐도 열람 횟수에 들어가요."}),
       E("h4",{textContent:"함께 보낼 안내 문구 ("+LN[r.lang]+")"}),ta,E("div",{className:"gq-bar",style:"margin:8px 0 0"},[btn("문구 복사","btn small p",()=>copy(m[0],"안내 문구를 복사했어요"))]),m[1]?E("div",{className:"gq-ko"},["한국어 뜻\n"+m[1]]):null)}
   const docBox=E("div"),langs=r.lang==="ko"?["ko"]:[r.lang,"ko"];docLang=langs.includes(docLang)?docLang:r.lang;
   const paint=async()=>{if(!showDoc)return docBox.replaceChildren();try{const d=await docData(r);docBox.replaceChildren(paper(RIFDOC.render(d,{lang:docLang,mode:"view"}).el))}catch(e){docBox.replaceChildren(E("p",{className:"note err",textContent:e.message}))}};
