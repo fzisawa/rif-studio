@@ -1,5 +1,6 @@
 (()=>{
 const $=i=>document.getElementById(i),DAYS=14,SOON=30,CEO="takanashi@rif-studio.com",KINDS=["정규직","프리랜서","계약직","인턴","연습생"],KC={"정규직":"reg","프리랜서":"fre","계약직":"con","인턴":"int","연습생":"tra"};
+const CS=["서명 대기","계약 완료"],CSC={"서명 대기":"wt","계약 완료":"ok"};
 let PIN=null,rows=[],view=[],owners={},edit=null,tm=null,filt="all";const OPEN=new Set();
 const dt=s=>s?new Date(s).toLocaleDateString("ko-KR"):"";
 /* 날짜만 있는 값(2026-11-16)은 시간대에 흔들리지 않게 글자 그대로 읽어요 */
@@ -9,7 +10,7 @@ const dday=d=>d<0?"만료 "+(-d)+"일 지남":d===0?"오늘 만료":"D-"+d;
 const expired=r=>!r.used_at&&Date.now()-new Date(r.issued_at).getTime()>DAYS*86400000;
 const live=r=>r.status!=="left",soon=r=>live(r)&&!!ymd(r.contract_end)&&dleft(r.contract_end)<=SOON;
 const lock=()=>{PIN=null;rows=[];view=[];owners={};edit=null;filt="all";OPEN.clear();clearTimeout(tm);$("hr-body").hidden=true;$("hmod").hidden=true;$("hrq").value="";$("hrcnt").textContent="";$("hsum").replaceChildren();$("hrtb").replaceChildren();$("hrlock").textContent="대표 잠금 해제"};
-const err=e=>{const m=String((e&&e.message)||e||"");return /bad pin/.test(m)?"비밀번호가 맞지 않아요":/only unused/.test(m)?"이미 가입한 사번은 삭제할 수 없어요 (퇴사 처리를 쓰세요)":/8 digits|emp_no invalid/.test(m)?"사번은 공백 없이 1~20자여야 해요":/already used/.test(m)?"이미 있는 사번이에요":/bad division|bad team/.test(m)?"본부/부 값이 올바르지 않아요":/bad email/.test(m)?"이메일 형식이 올바르지 않아요":/bad kind/.test(m)?"계약 형태 값이 올바르지 않아요":/bad contract dates/.test(m)?"계약 만료일이 입사일보다 빨라요":/ceo account/.test(m)?"대표님 계정은 퇴사 처리할 수 없어요":/admin only/.test(m)?"대표 계정으로 로그인해 주세요":m};
+const err=e=>{const m=String((e&&e.message)||e||"");return /bad pin/.test(m)?"비밀번호가 맞지 않아요":/only unused/.test(m)?"이미 가입한 사번은 삭제할 수 없어요 (퇴사 처리를 쓰세요)":/8 digits|emp_no invalid/.test(m)?"사번은 공백 없이 1~20자여야 해요":/already used/.test(m)?"이미 있는 사번이에요":/bad division|bad team/.test(m)?"본부/부 값이 올바르지 않아요":/bad email/.test(m)?"이메일 형식이 올바르지 않아요":/bad kind/.test(m)?"계약 형태 값이 올바르지 않아요":/bad contract state/.test(m)?"계약 상태 값이 올바르지 않아요":/bad contract dates/.test(m)?"계약 만료일이 입사일보다 빨라요":/ceo account/.test(m)?"대표님 계정은 퇴사 처리할 수 없어요":/admin only/.test(m)?"대표 계정으로 로그인해 주세요":m};
 const fnErr=async(data,error)=>{if(error){try{return (await error.context.json()).error}catch(_){return error.message}}return data&&data.ok?"":(data&&data.error)||"알 수 없는 오류"};
 async function load(){
   const [a,o]=await Promise.all([db.rpc("hr_list",{p_pin:PIN}),db.from("page_owners").select("page,email")]);
@@ -24,7 +25,7 @@ const rights=r=>{const em=(r.user_email||"").toLowerCase();if(!em||!r.used_at)re
   if(em===CEO||r.position==="대표이사")return"대표 (전체)";const a=[];if((r.team==="경영지원부"||r.team==="경영지원팀"))a.push("업무 탭 (지원서 · 문의 메일)");
   const ch=chOf(r);if(ch.length)a.push("포트폴리오 수정: "+ch.join(", "));return a.join(" · ")||"기본 (게시판 · 메일 · 채팅)"};
 /* 현황 칩 = 골라 보기 */
-const FILTERS=[["all","전체",()=>true,1],["정규직","정규직",r=>live(r)&&r.kind==="정규직",1],["프리랜서","프리랜서",r=>live(r)&&r.kind==="프리랜서",1],["계약직","계약직",r=>live(r)&&r.kind==="계약직",1],["인턴","인턴",r=>live(r)&&r.kind==="인턴",1],["연습생","연습생",r=>live(r)&&r.kind==="연습생",1],["none","미지정",r=>live(r)&&!KINDS.includes(r.kind),1],["pend","가입 대기",r=>live(r)&&!r.used_at,0],["soon","계약 만료 임박",soon,0,1],["left","퇴사",r=>!live(r),0]];
+const FILTERS=[["all","전체",()=>true,1],["정규직","정규직",r=>live(r)&&r.kind==="정규직",1],["프리랜서","프리랜서",r=>live(r)&&r.kind==="프리랜서",1],["계약직","계약직",r=>live(r)&&r.kind==="계약직",1],["인턴","인턴",r=>live(r)&&r.kind==="인턴",1],["연습생","연습생",r=>live(r)&&r.kind==="연습생",1],["none","미지정",r=>live(r)&&!KINDS.includes(r.kind),1],["pend","가입 대기",r=>live(r)&&!r.used_at,0],["soon","계약 만료 임박",soon,0,1],["cnone","계약 미체결",r=>live(r)&&!r.contract_state&&r.status==="active",0],["cwait","서명 대기",r=>live(r)&&r.contract_state==="서명 대기",0],["cdone","계약 완료",r=>live(r)&&r.contract_state==="계약 완료",0],["left","퇴사",r=>!live(r),0]];
 function chips(){const box=$("hsum");box.replaceChildren();
   FILTERS.forEach(([k,t,f,always,warn],i)=>{const n=rows.filter(f).length;if(!always&&!n&&filt!==k)return;
     if(i===5||(i>5&&!box.querySelector(".sep")))box.append(el("span",{className:"sep"}));
@@ -50,6 +51,12 @@ function draw(){
     ks.onchange=async()=>{const v=ks.value;ks.disabled=true;const {error}=await db.rpc("hr_set_kind",{p_pin:PIN,p_id:r.id,p_kind:v});ks.disabled=false;
       if(error){ks.value=r.kind||"";alert("바꾸지 못했어요: "+err(error));return}r.kind=v;draw()};
     const dl=live(r)&&ymd(r.contract_end)?dleft(r.contract_end):null,kc=el("td",{className:"kc"},[ks]);
+    /* 계약 상태: 미체결 · 서명 대기 · 계약 완료. 인트라넷 '계약' 탭으로 보내면 서명 대기, 파트너가 서명하면 계약 완료로 저절로 바뀌어요 */
+    const cs=el("select",{className:"kd cs "+(CSC[r.contract_state]||"none"),title:"계약 상태 (여기서 바로 바꿀 수 있어요)"+(r.contract_state_at?" · "+day(r.contract_state_at)+" 바뀜":"")},[el("option",{value:"",textContent:"미체결"}),...CS.map(k=>el("option",{value:k,textContent:k}))]);
+    cs.value=r.contract_state||"";cs.setAttribute("aria-label",(r.name||r.emp_no)+" 계약 상태");cs.onclick=e=>e.stopPropagation();
+    cs.onchange=async()=>{const v=cs.value;cs.disabled=true;const {error}=await db.rpc("hr_set_contract",{p_pin:PIN,p_id:r.id,p_state:v});cs.disabled=false;
+      if(error){cs.value=r.contract_state||"";alert("바꾸지 못했어요: "+err(error));return}r.contract_state=v;r.contract_state_at=v?new Date().toISOString().slice(0,10):null;draw()};
+    const cc=el("td",{className:"kc"},[cs]);
     if(dl!==null)kc.append(el("span",{className:"dd"+(dl<0?" over":dl<=SOON?" soon":""),textContent:dday(dl),title:"계약 만료일 "+day(r.contract_end)}));
     /* 아래 버튼들은 줄을 눌렀을 때 펼쳐지는 곳에 들어가요 */
     const acts=[];
@@ -75,22 +82,22 @@ function draw(){
       const m=await fnErr(data,error);
       b3.disabled=false;if(m)return alert("지우지 못했어요: "+m);load()};acts.push(b3);
     const idTxt=pend?"초대: "+r.invite_email:(r.email||"").replace(/@rif-studio\.com$/i,"");
-    const tr=el("tr",{className:"r"+(r.status==="left"?" lft":"")},[td(r.emp_no,"en hm"),td((r.name||"")+(r.nickname?" ("+r.nickname+")":"")||"(이름 미입력)","pn"+(r.name||r.nickname?"":" sm")),kc,td(idTxt,pend?"sm hm":"hm"),td(fmtPhone(r.phone),"hm"),td([r.position,r.rank].filter(Boolean).join(" / "),"hm"),td([r.division,r.team].filter(Boolean).join(" · "),"hm"),
+    const tr=el("tr",{className:"r"+(r.status==="left"?" lft":"")},[td(r.emp_no,"en hm"),td((r.name||"")+(r.nickname?" ("+r.nickname+")":"")||"(이름 미입력)","pn"+(r.name||r.nickname?"":" sm")),kc,cc,td(idTxt,pend?"sm hm":"hm"),td(fmtPhone(r.phone),"hm"),td([r.position,r.rank].filter(Boolean).join(" / "),"hm"),td([r.division,r.team].filter(Boolean).join(" · "),"hm"),
       el("td",{},[el("span",{className:"hs "+st[1],textContent:st[0]})]),td(r.used_at?day(r.joined):"발급 "+dt(r.issued_at),"dt hm sm"),el("td",{className:"ac hm"},[b1])]);
     const rt=rights(r);
     const info=el("div",{className:"dg"},[kv("사번",r.emp_no,"mo"),kv("아이디",idTxt,"mo"),kv("전화",fmtPhone(r.phone),"mo"),kv("직책 · 직위",[r.position,r.rank].filter(Boolean).join(" / "),"mo"),kv("본부 · 부",[r.division,r.team].filter(Boolean).join(" · "),"mo"),kv(r.used_at?"입사일":"사번 발급일",r.used_at?day(r.joined):dt(r.issued_at),"mo"),
-      ...(ymd(r.contract_end)?[kv("계약 만료일",day(r.contract_end)+(dl!==null?" ("+dday(dl)+")":""))]:[]),...(live(r)?[]:[kv("퇴사일",day(r.left_at))]),
+      kv("계약 상태",(r.contract_state||"미체결")+(r.contract_state_at?" ("+day(r.contract_state_at)+")":"")),...(ymd(r.contract_end)?[kv("계약 만료일",day(r.contract_end)+(dl!==null?" ("+dday(dl)+")":""))]:[]),...(live(r)?[]:[kv("퇴사일",day(r.left_at))]),
       kv("Discord",r.discord),kv("X",r.twitter),kv("메모",r.memo),...(rt?[kv("권한",rt)]:[]),...(pend?[kv("초대 이메일",r.invite_email)]:[]),...(r.onboard_sent_at&&!r.used_at?[kv("사번 안내 메일 발송",dt(r.onboard_sent_at))]:[])]);
-    const dtl=el("tr",{className:"d",hidden:!OPEN.has(r.id)},[el("td",{colSpan:10},[info,el("div",{className:"dact"},acts)])]);
+    const dtl=el("tr",{className:"d",hidden:!OPEN.has(r.id)},[el("td",{colSpan:11},[info,el("div",{className:"dact"},acts)])]);
     tr.onclick=()=>{dtl.hidden=!dtl.hidden;if(dtl.hidden)OPEN.delete(r.id);else OPEN.add(r.id)};
     tb.append(tr,dtl)});
-  if(!view.length)tb.append(el("tr",{},[el("td",{colSpan:10,textContent:rows.length?"조건에 맞는 직원이 없어요.":"아직 등록된 직원이 없어요."})]))}
+  if(!view.length)tb.append(el("tr",{},[el("td",{colSpan:11,textContent:rows.length?"조건에 맞는 직원이 없어요.":"아직 등록된 직원이 없어요."})]))}
 $("hrq").oninput=draw;
 /* 명단 내보내기: 지금 보이는 목록을 엑셀에서 열리는 CSV로 (대표 잠금이 풀려 있을 때만) */
 $("hrcsv").onclick=()=>{if(!PIN)return;if(!view.length)return alert("내보낼 직원이 없어요.");
-  const H=["사번","이름","닉네임","아이디","전화","계약 형태","입사일","계약 만료일","직책","직위","본부","부","상태","퇴사일","Discord","X","포트폴리오 담당","메모"];
+  const H=["사번","이름","닉네임","아이디","전화","계약 형태","계약 상태","입사일","계약 만료일","직책","직위","본부","부","상태","퇴사일","Discord","X","포트폴리오 담당","메모"];
   const stt=r=>!live(r)?"퇴사":r.used_at?"재직":expired(r)?"가입 기간 만료":"가입 대기";
-  const L=view.map(r=>[r.emp_no,r.name,r.nickname,r.used_at?r.email:(r.invite_email?"초대: "+r.invite_email:""),fmtPhone(r.phone),r.kind||"미지정",ymd(r.joined),ymd(r.contract_end),r.position,r.rank,r.division,r.team,stt(r),ymd(r.left_at),r.discord,r.twitter,chOf(r).join(" / "),r.memo]);
+  const L=view.map(r=>[r.emp_no,r.name,r.nickname,r.used_at?r.email:(r.invite_email?"초대: "+r.invite_email:""),fmtPhone(r.phone),r.kind||"미지정",r.contract_state||"미체결",ymd(r.joined),ymd(r.contract_end),r.position,r.rank,r.division,r.team,stt(r),ymd(r.left_at),r.discord,r.twitter,chOf(r).join(" / "),r.memo]);
   /* 수식으로 읽힐 수 있는 값(=,+,-,@ 로 시작)은 앞에 ' 를 붙여 글자로만 열리게 해요 */
   const cell=v=>{let s=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const n=new Date(),fn="RIF_직원명단_"+n.getFullYear()+String(n.getMonth()+1).padStart(2,"0")+String(n.getDate()).padStart(2,"0")+".csv";
