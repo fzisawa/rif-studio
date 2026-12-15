@@ -87,7 +87,11 @@ def scope_check():
         if f.get("kind") in ("js_syntax", "inline_handler"):
             continue                      # 문법은 위(1)에서 이미 봤고, on…= 문자열은 참고 정보라 알리지 않음
         F.append(f)
-scope_check()
+try:
+    scope_check()
+except Exception as e:                    # npm · node 가 없거나 실행 중 예외 → 점검 전체가 멈추지 않게
+    INFO["scope_error"] = str(e)[:300]
+    add("scope_skipped", "error", "mid", "범위 점검을 돌리지 못함 (실행 환경 문제)", str(e)[:300])
 
 # ── 2) HTML 이 가리키는 내부 파일 · 외부 주소
 class Refs(HTMLParser):
