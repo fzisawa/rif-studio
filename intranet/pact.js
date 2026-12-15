@@ -59,6 +59,8 @@ function mailForm(init){const to=el("input",{type:"email",inputMode:"email",auto
   const fill=v=>{if(v.to!=null)to.value=v.to;if(!dirty){sub.value=v.sub;body.value=v.body}};
   return {box,to,check,send,fill}}
 /* 문서 종류: 공통(약속서) · 공방 특약 · 미성년(법정대리인 동의서) · 그 밖의 규정. 고객용 양식(2) · 그 밖(9)은 계약 문서가 아니라서 빼요 */
+/* 공방 이름이 바뀌어도 같은 공방으로 봐요: 문서 보관함에는 옛 이름(이야기공방)으로, 직원 명부에는 새 이름(펜끝공방)으로 적혀 있어요 */
+const LABEQ={"이야기공방":"펜끝공방"},lk=v=>LABEQ[v]||v||"";
 const grp=d=>d.kind==="pact"?(d.cls===1?(d.scope?"lab":"common"):d.cls===4?"minor":""):(d.kind==="policy"||d.kind==="standard")?"etc":"";
 const GN={common:"공통",lab:"공방 특약",minor:"미성년 파트너",etc:"그 밖의 규정"};
 const gOf=d=>d.g||grp(d)||(/법정대리인/.test(d.title||"")?"minor":/특약/.test(d.title||"")?"lab":/약속서/.test(d.title||"")?"common":"etc");
@@ -108,16 +110,29 @@ function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.
     sgBox.replaceChildren(el("img",{src:saved,alt:"저장해 둔 대표 서명",style:"display:block;height:72px;max-width:260px;object-fit:contain;background:#fff;border:1px solid var(--ln2);padding:4px"}),el("p",{className:"note",style:"margin:6px 0;font-size:12.5px;color:var(--mut);line-height:1.55",textContent:"문서 탭에 저장해 둔 서명이 자동으로 들어가요. 따로 서명하지 않아도 돼요."}),b)};
   mySig().then(v=>{if(v&&sgBox.isConnected){saved=v;sgSaved()}});
   const minor=el("input",{type:"checkbox"}),pvBox=el("div"),sum=el("div",{className:"sumx"});let labTouched=false;
+  /* 개인 특약: 제목이 "○○공방 특약 · 이름 …" 인 특약은 그 한 사람의 조건이에요. 같은 공방의 다른 파트너에게 딸려 나가면 안 돼서,
+     받는 사람과 이름이 맞을 때만 미리 골라 두고, 아니면 대표가 직접 고르게 해요 (개인 특약이 있는 공방은 공통 특약도 미리 고르지 않아요) */
+  const perOf=d=>{const m=/특약\s*·\s*(.+?)(?=\s+\d{4}-\d{2}|\s*\(|$)/.exec(d.title||"");return m?m[1].trim():""},nrm=v=>String(v||"").toLowerCase().replace(/\s+/g,"");
+  /* 한글 이름(사야)과 영문 닉네임(saya)을 견주려고 한글을 소리 나는 대로 로마자로 풀어요. 표기가 갈리는 글자(l/r · p/b · k/g · t/d)는 같은 것으로 봐요 */
+  const RI=["g","kk","n","d","tt","r","m","b","pp","s","ss","","j","jj","ch","k","t","p","h"],RM=["a","ae","ya","yae","eo","e","yeo","ye","o","wa","wae","oe","yo","u","wo","we","wi","yu","eu","ui","i"],RF=["","k","k","k","n","n","n","t","l","k","m","l","l","l","p","l","m","p","p","t","t","ng","t","t","k","t","p","t"];
+  const snd=v=>[...nrm(v)].map(ch=>{const c=ch.charCodeAt(0)-0xAC00;return c<0||c>11171?ch:RI[Math.floor(c/588)]+RM[Math.floor(c%588/28)]+RF[c%28]}).join("").replace(/[^a-z0-9]/g,"").replace(/l/g,"r").replace(/p/g,"b").replace(/k/g,"g").replace(/t/g,"d");
+  const isMine=(x,p)=>!!x.per&&!!p&&[p.nickname,p.name,p.name_en,String(p.email||"").split("@")[0]].some(v=>v&&(nrm(v)===nrm(x.per)||(snd(v).length>1&&snd(v)===snd(x.per))));
   /* 문서 한 줄: 체크 · 번호 · 이름 · 미리 보기 */
-  const cks=VD.map(d=>{const g=grp(d),c=el("input",{type:"checkbox",checked:g==="common"}),pb=el("button",{type:"button",className:"btn small ghost",textContent:"미리 보기"}),li=el("li",{},[el("label",{},[c,el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title})]),pb]);
-    pb.onclick=()=>preview(d,pvBox);c.onchange=()=>{if(g==="lab")labTouched=true;upd()};return {c,d,g,li}});
+  const cks=VD.map(d=>{const g=grp(d),per=g==="lab"?perOf(d):"",c=el("input",{type:"checkbox",checked:g==="common"}),pb=el("button",{type:"button",className:"btn small ghost",textContent:"미리 보기"}),li=el("li",{},[el("label",{},[c,el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title}),...(per?[el("span",{className:"chip wt",style:"margin-left:6px",textContent:"개인 특약 · "+per})]:[])]),pb]);
+    pb.onclick=()=>preview(d,pvBox);c.onchange=()=>{if(g==="lab")labTouched=true;upd()};return {c,d,g,li,per}});
   const of=g=>cks.filter(x=>x.g===g),list=g=>el("ul",{className:"dl"},of(g).map(x=>x.li)),gdoc=of("minor")[0];
   if(gdoc)gdoc.c.disabled=true;
   const picked=()=>cks.filter(x=>x.c.checked);
   const upd=()=>{if(gdoc)gdoc.c.checked=minor.checked;cks.forEach(x=>x.li.classList.toggle("on",x.c.checked));const p=picked();
     const line=g=>{const a=p.filter(x=>x.g===g);return a.length?el("li",{},[el("b",{textContent:GN[g]+" "}),a.map(x=>x.d.title+" ("+x.d.doc_no+")").join(", ")]):null};
     sum.replaceChildren(el("b",{textContent:p.length?"이 계약으로 보내는 문서 "+p.length+"개":"아직 고른 문서가 없어요"}),...(p.length?[el("ul",{},["common","lab","minor","etc"].map(line).filter(Boolean))]:[]),
-      ...(minor.checked?[el("div",{textContent:"미성년 파트너 — 서명할 때 법정대리인의 성명 · 관계 · 서명도 함께 받아요."})]:[]),...(p.length&&!p.some(x=>x.g==="common")?[el("div",{style:"color:var(--bad)",textContent:"공통 약속서가 빠져 있어요. 특약만 보내는 것이 맞는지 확인해 주세요."})]:[]))};
+      ...(minor.checked?[el("div",{textContent:"미성년 파트너 — 서명할 때 법정대리인의 성명 · 관계 · 서명도 함께 받아요."})]:[]),...(p.length&&!p.some(x=>x.g==="common")?[el("div",{style:"color:var(--bad)",textContent:"공통 약속서가 빠져 있어요. 특약만 보내는 것이 맞는지 확인해 주세요."})]:[]),...perNote(p))};
+  /* 개인 특약을 골랐을 때: 누구의 특약을 누구에게 보내는지 한 줄로 보여 주고, 어긋나 보이면 빨갛게 알려요 */
+  const perNote=p=>{const pl=p.filter(x=>x.g==="lab"),pp=pl.filter(x=>x.per),t=pOf(),tn=t?(t.nickname||t.name)+(t.nickname&&t.name?" ("+t.name+")":""):"(파트너를 아직 고르지 않았어요)",out=[];
+    if(pp.length>1)out.push(el("div",{style:"color:var(--bad)",textContent:"개인 특약이 "+pp.length+"개 골라져 있어요 ("+pp.map(x=>x.per).join(", ")+"). 한 사람의 특약만 보낼 수 있어요."}));
+    else if(pp.length===1){const ok=isMine(pp[0],t);out.push(el("div",{style:ok?"":"color:var(--bad)",textContent:"개인 특약 '"+pp[0].per+"' → 받는 사람 "+tn+(ok?"":" · 이 사람의 특약이 맞는지 꼭 확인해 주세요.")}))}
+    if(pp.length&&pl.length>pp.length)out.push(el("div",{style:"color:var(--bad)",textContent:"공방 공통 특약과 개인 특약을 함께 골랐어요. 내용이 겹칠 수 있으니 하나만 보내는 것이 맞는지 확인해 주세요."}));
+    return out};
   minor.onchange=()=>{if(minor.checked&&!gdoc){minor.checked=false;return alert("문서 보관함에 '미성년 파트너 법정대리인 동의서'가 없어요. 먼저 문서 탭에 올려 주세요.")}upd()};
   const ok=el("button",{type:"button",className:"btn",textContent:"서명하고 보내기"}),no=el("button",{type:"button",className:"btn ghost",textContent:"닫기"});no.onclick=()=>{$("aform").replaceChildren()};
   const L=(t,x,c)=>el("label",{className:c||""},[el("span",{textContent:t}),x]);
@@ -125,17 +140,19 @@ function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.
   const pOf=()=>DIR.find(r=>r.email.toLowerCase()===who.value),nameOf=()=>{const p=pOf();return p?(p.nickname||p.name):""};
   const mv=()=>({sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});
   /* 파트너를 고르면 그 사람의 공방 특약을 미리 골라 둬요 (직접 고친 뒤에는 건드리지 않아요) */
-  const labNote=el("small",{}),labShow=()=>{const p=pOf(),t=p&&p.team||"";let n=0;of("lab").forEach(x=>{const m=!!t&&x.d.scope===t;x.li.hidden=!m;if(!m)x.c.checked=false;else{n++;if(!labTouched)x.c.checked=true}});
-    labNote.textContent=!p?"파트너를 고르면 그 사람이 속한 공방의 특약만 여기에 나와요.":!t?"이 파트너는 소속 공방이 적혀 있지 않아 특약이 없어요. 직원 명부에서 소속을 먼저 적어 주세요.":n?t+"의 특약이에요.":t+"의 특약이 문서 보관함에 없어요."};
+  const labNote=el("small",{}),labShow=()=>{const p=pOf(),t=p&&p.team||"",LB=of("lab"),hasPer=LB.some(x=>!!t&&lk(x.d.scope)===lk(t)&&x.per);let n=0;
+    LB.forEach(x=>{const m=!!t&&lk(x.d.scope)===lk(t);x.li.hidden=!m;if(!m)x.c.checked=false;else{n++;if(!labTouched)x.c.checked=x.per?isMine(x,p):!hasPer}});
+    labNote.textContent=!p?"파트너를 고르면 그 사람이 속한 공방의 특약만 여기에 나와요.":!t?"이 파트너는 소속 공방이 적혀 있지 않아 특약이 없어요. 직원 명부에서 소속을 먼저 적어 주세요.":!n?t+"의 특약이 문서 보관함에 없어요.":hasPer?(LB.some(x=>lk(x.d.scope)===lk(t)&&isMine(x,p))?t+"에는 개인 특약이 있어요. 이 파트너 이름의 특약만 미리 골라 두었어요. 다른 사람의 개인 특약은 고르지 마세요.":t+"에는 개인 특약이 있어요. 이 파트너에게 보낼 특약을 직접 골라 주세요. 다른 사람의 개인 특약은 고르지 마세요."):t+"의 특약이에요."};
   who.onchange=()=>{labTouched=false;labShow();upd();if(MF)MF.fill(Object.assign({to:who.value},mv()))};
   ti.oninput=()=>{if(MF)MF.fill(mv())};
   bizBox().then(b=>{if(!b||!mailBox.isConnected)return;MF=mailForm(Object.assign({to:who.value},mv()));
     mailBox.replaceChildren(el("span",{style:"font-size:13px;font-weight:700",textContent:"메일로 바로 알리기"}),el("p",{className:"note",style:"margin:4px 0 10px;font-size:12.5px;color:var(--mut);line-height:1.55",textContent:"'서명하고 보내기'를 누르면 계약을 보내면서 "+BIZ+"에서 파트너에게 서명 요청 메일이 바로 나가요. 받는 사람을 비우면 메일 없이 계약만 보내요."}),MF.box);mailBox.hidden=false});
   ok.onclick=async()=>{const ds=picked().map(x=>x.d),p=pOf();
-    if(!p)return alert("파트너를 골라 주세요.");if(!ti.value.trim())return alert("계약 이름을 적어 주세요.");if(!ds.length)return alert("문서를 하나 이상 골라 주세요.");if(ds.length>8)return alert("문서는 8개까지 함께 보낼 수 있어요.");if(en.value&&st.value&&en.value<st.value)return alert("만료일이 시작일보다 빨라요.");
+    if(!p)return alert("파트너를 골라 주세요.");if(!ti.value.trim())return alert("계약 이름을 적어 주세요.");if(!ds.length)return alert("문서를 하나 이상 골라 주세요.");if(ds.length>8)return alert("문서는 8개까지 함께 보낼 수 있어요.");
+    const pers=picked().filter(x=>x.per);if(pers.length>1)return alert("개인 특약은 한 사람 것만 보낼 수 있어요.\n지금 "+pers.map(x=>x.per).join(", ")+"의 특약이 함께 골라져 있어요.");if(en.value&&st.value&&en.value<st.value)return alert("만료일이 시작일보다 빨라요.");
     const s=useSaved&&saved?saved:sg.get();if(!s)return alert("서명 칸에 서명해 주세요.");
     const viaMail=!!(MF&&MF.to.value.trim());if(viaMail){const c=MF.check();if(c)return alert(c)}
-    if(!confirm((p.nickname||p.name)+"에게 '"+ti.value.trim()+"'을 보낼까요?\n\n"+["common","lab","minor","etc"].map(g=>{const a=picked().filter(x=>x.g===g);return a.length?GN[g]+": "+a.map(x=>x.d.title).join(", "):""}).filter(Boolean).join("\n")+(minor.checked?"\n(미성년 파트너 — 법정대리인 서명도 받아요)":"")+"\n"+(viaMail?"서명 요청 메일: "+MF.to.value.trim()+" ("+BIZ+"에서 바로 나가요)":MF?"받는 사람 이메일이 비어 있어 메일은 보내지 않아요.":"")+"\n\n보낸 뒤에는 내용을 바꿀 수 없어요. 고치려면 취소하고 다시 보내야 해요."))return;
+    if(!confirm((p.nickname||p.name)+"에게 '"+ti.value.trim()+"'을 보낼까요?\n\n"+["common","lab","minor","etc"].map(g=>{const a=picked().filter(x=>x.g===g);return a.length?GN[g]+": "+a.map(x=>x.d.title).join(", "):""}).filter(Boolean).join("\n")+(minor.checked?"\n(미성년 파트너 — 법정대리인 서명도 받아요)":"")+(pers.length?"\n※ 개인 특약 '"+pers[0].per+"'을(를) "+(p.nickname||p.name)+"에게 보내요. 이 사람의 특약이 맞는지 확인해 주세요.":"")+"\n"+(viaMail?"서명 요청 메일: "+MF.to.value.trim()+" ("+BIZ+"에서 바로 나가요)":MF?"받는 사람 이메일이 비어 있어 메일은 보내지 않아요.":"")+"\n\n보낸 뒤에는 내용을 바꿀 수 없어요. 고치려면 취소하고 다시 보내야 해요."))return;
     ok.disabled=true;ok.textContent="문서 지문을 계산하는 중…";
     try{const docs=[];for(const d of ds)docs.push({id:d.id,sha256:await shaOf(d.path)});
       const {data,error}=await db.rpc("pa_issue",{p:{partner_email:who.value,partner_name:p.nickname||p.name,title:ti.value.trim(),docs,start_on:st.value,end_on:en.value,auto_renew:ar.checked,memo:mm.value.trim(),minor:minor.checked,boss_sig:s,boss_name:(window.RIFAPP&&RIFAPP.myName)||""}});

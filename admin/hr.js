@@ -146,7 +146,7 @@ $("hform").onsubmit=async e=>{e.preventDefault();if(!edit)return;
     p_kind:$("hkd").value,p_joined:$("hjd").value||null,p_contract_end:$("hce").value||null,p_left_at:$("hlf").value||null});
   if(error)return alert("저장하지 못했어요: "+err(error));
   edit=null;$("hmod").hidden=true;load()};
-let TD={"경영지원부":"경영본부","울림공방":"프로덕션본부","소리공방":"프로덕션본부","붓끝공방":"프로덕션본부","장면공방":"프로덕션본부","꿈틀공방":"프로덕션본부","이야기공방":"프로덕션본부"},DV=["경영본부","프로덕션본부"];
+let TD={"경영지원부":"경영본부","울림공방":"프로덕션본부","소리공방":"프로덕션본부","붓끝공방":"프로덕션본부","장면공방":"프로덕션본부","펜끝공방":"프로덕션본부"},DV=["경영본부","프로덕션본부"];
 /* 본부 · 부 (org_units) — 관리자 페이지에서 편집. 영어 이름은 메일 서명 직함에 자동으로 쓰여요 */
 function fillDivs(){const sel=$("hdv"),cur=sel.value;sel.replaceChildren(el("option",{value:"",textContent:"미배정"}),...DV.map(d=>el("option",{value:d,textContent:d})));if(cur&&!DV.includes(cur))sel.append(el("option",{value:cur,textContent:cur}));sel.value=cur}
 async function loadOrgU(){const {data,error}=await db.from("org_units").select("division,team,sort,name_en").order("sort");if(error||!data||!data.length)return null;

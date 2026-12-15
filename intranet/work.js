@@ -239,7 +239,7 @@ function modal(){const mod=el("div",{className:"mod",role:"dialog"}),box=el("div
 /* ---------- 작업 배정서 v2: 대표 결재(전자서명·직인) → 파트너 동의(체크·전자서명) → PDF 자동 보관 ---------- */
 const E=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const okImg=s=>typeof s==="string"&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s);
-const LABS=["소리공방","붓끝공방","장면공방","연결공방","울림공방","꿈틀공방","이야기공방","기타"];
+const LABS=["소리공방","붓끝공방","장면공방","연결공방","울림공방","펜끝공방","기타"];
 const KILL={"소리공방":["데모(가이드) 전달 후","1차 결과물 전달 후"],"붓끝공방":["러프 전달 후","선화 전달 후"],"장면공방":["구성안(콘티) 전달 후","1차 편집본 전달 후"]};
 const killOf=lab=>KILL[lab]?[{stage:"착수 전",pct:0},{stage:KILL[lab][0],pct:30},{stage:KILL[lab][1],pct:60},{stage:"최종 전달 후",pct:100}]:[{stage:"착수 전",pct:0},{stage:"중간 결과물 전달 후",pct:50},{stage:"최종 전달 후",pct:100}];
 const CHECKS=["위 작업 내용 · 보수 · 일정과 공통 조건을 확인했으며, 파트너 약속서에 따라 작업합니다.","패키지 배분 비율(있는 경우)에 동의하며, 개별 단가와의 차액을 회사에 청구하지 않습니다.","공개 전에는 작업물을 SNS 등에 올리지 않고, 회사를 통해 만난 고객과 직접 연락하거나 직접 거래하지 않습니다.","결과물과 작업 중에 받은 자료를 인공지능(AI) 학습에 쓰지 않습니다."];
@@ -413,7 +413,8 @@ async function offerForm(pre){
   box.append(el("h2",{textContent:"＋ 작업 배정서 작성 · 결재"}),el("p",{className:"note",textContent:"내용을 채우고 아래에 서명해 결재를 올리면 파트너에게 배정서가 가요. 결재를 올린 뒤에는 대표님도 내용을 바꿀 수 없어요. 파트너가 동의 · 서명하면 양쪽 서명이 담긴 PDF가 자동으로 보관돼요."}),f);
   const plans=(pk.plans||[]).filter(p=>p.active);
   const inp=(p={})=>el("input",p),num=(p={})=>el("input",Object.assign({type:"number",min:0,inputMode:"numeric"},p));
-  const lab=el("select",{},LABS.map(t=>el("option",{value:t,textContent:t})));
+  const labs=[...new Set([...LABS.slice(0,-1),...dir.map(r=>r.team).filter(t=>t&&!/경영지원/.test(t)),"기타"])];
+  const lab=el("select",{},labs.map(t=>el("option",{value:t,textContent:t})));
   const ln=el("select",{},[el("option",{value:"",textContent:"직접 입력 (패키지 아님)"}),...plans.flatMap(p=>p.lines.map((l,i)=>el("option",{value:p.code+"|"+i,textContent:p.name+" · "+l.field+" · "+l.who+" · "+won(l.amount)})))]);
   const who=el("select",{},[el("option",{value:"",textContent:"파트너 선택"}),...dir.map(r=>el("option",{value:r.email.toLowerCase(),textContent:(r.nickname||r.name)+" · "+(r.team||"")+" ("+r.email+")"}))]);
   const ti=inp({maxLength:120,placeholder:"예: ○○님 커버곡 믹싱 (STANDARD 패키지)"}),sc=el("textarea",{rows:3,maxLength:2000,placeholder:"작업 내용 · 범위"});

@@ -321,7 +321,7 @@ function safeHtml(h){try{const d=new DOMParser().parseFromString(String(h||""),"
 function openCompose(init){
   compose={id:init.draft?init.draft.id:null,as:init.as||"me",to:"",cc:"",bcc:"",subject:"",html:"",inbox:init.inbox||null,quote:init.quote||null,text:init.text||"",fwdNote:init.fwdNote||"",files:[],dirty:false,...(init.draft?{as:init.draft.from_as||"me",to:init.draft.to_text,cc:init.draft.cc_text,bcc:init.draft.bcc_text,subject:init.draft.subject,html:init.draft.body_html,inbox:init.draft.inbox_id||null}:{}),
     ...(init.draft?{}:{to:init.to||"",cc:init.cc||"",bcc:"",subject:init.subject||""})};
-  mode="compose";fold=fold;render()}
+  mode="compose";render()}
 function drawCompose(om){
   const c=compose,p=el("div",{className:"orp"});om.append(p);
   const bk=back();bk.onclick=async()=>{await saveDraft(true);compose=null;mode="list";await load();render()};p.append(bk);

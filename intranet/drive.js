@@ -75,13 +75,13 @@ async function load(keep){const box=$("pdr");if(!box)return;
   if(boss()&&!load.swept){load.swept=true;try{const r=await rpc("drive_sweep",{});if(r&&r.keys&&r.keys.length){await rmObjs(r.keys);load(true)}}catch(_){}}}
 
 /* ── 올리기: 저장소에 먼저 올리고(진행 막대), 대장에 적어요 ── */
-function putObj(key,file,onp){return new Promise(async(res,rej)=>{let tok="";try{tok=(await db.auth.getSession()).data.session.access_token}catch(_){}
+function putObj(key,file,onp){return new Promise((res,rej)=>{(async()=>{let tok="";try{tok=(await db.auth.getSession()).data.session.access_token}catch(_){}
   if(!tok)return rej(new Error("로그인이 풀렸어요. 다시 로그인해 주세요."));
   const x=new XMLHttpRequest();x.open("POST",RIF.URL+"/storage/v1/object/drive/"+key);x.setRequestHeader("Authorization","Bearer "+tok);x.setRequestHeader("apikey",RIF.KEY);x.setRequestHeader("x-upsert","false");
   x.setRequestHeader("Content-Type",file.type||"application/octet-stream");x.setRequestHeader("cache-control","max-age=3600");
   x.upload.onprogress=e=>{if(e.lengthComputable)onp(e.loaded/e.total)};
   x.onload=()=>{if(x.status>=200&&x.status<300)return res();let m="";try{m=JSON.parse(x.responseText).message||""}catch(_){}rej(new Error(x.status===413||/exceeded|too large/i.test(m)?"파일이 너무 커요 (하나에 "+sz(MAXF)+"까지)":"올리지 못했어요"+(m?": "+m:" ("+x.status+")")))};
-  x.onerror=()=>rej(new Error("통신이 끊겼어요. 다시 올려 주세요."));x.send(file)})}
+  x.onerror=()=>rej(new Error("통신이 끊겼어요. 다시 올려 주세요."));x.send(file)})().catch(rej)})}
 async function upload(files,parent){const p=by[parent];if(!p||!canW(p))return;const list=[...files];if(!list.length)return;
   let uid="";try{uid=(await db.auth.getUser()).data.user.id}catch(_){}if(!uid)return alert("로그인이 풀렸어요. 다시 로그인해 주세요.");
   const jobs=list.map(f=>({f,name:f.name,p:0,st:!DOCX.includes(ext(f.name))||f.size>MAXF?"err":"wait",msg:!DOCX.includes(ext(f.name))?"문서 파일만 올릴 수 있어요 (PDF · 한글 · 워드 · 엑셀 · 파워포인트 · 글 · 스캔 그림).":f.size>MAXF?"파일이 너무 커요 ("+sz(f.size)+"). 하나에 "+sz(MAXF)+"까지 올릴 수 있어요.":""}));ups.push(...jobs);drawUps();
