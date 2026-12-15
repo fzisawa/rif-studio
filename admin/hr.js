@@ -207,7 +207,6 @@ $("hpi").onkeydown=e=>{if(e.key==="Enter")$("hpo").click()};
 $("out").addEventListener("click",lock);
 /* 로그아웃되면(다른 탭에서 로그아웃 포함) 바로 잠가요 */
 try{const ap=$("app");new MutationObserver(()=>{if(ap.hidden&&PIN)lock()}).observe(ap,{attributes:true,attributeFilter:["hidden"]})}catch(_){}
-})();
 
 bindPhone($("hph"));
 
@@ -222,3 +221,4 @@ $("hiform").onsubmit=async e=>{e.preventDefault();if(!PIN)return;const em=$("hie
   b.disabled=false;$("hiem").value="";$("himail").checked=true;out.hidden=false;out.textContent="발급한 사번: "+row.emp_no+note;load();
   if(send&&row.id)mailResult(m?"사번은 발급했지만 메일을 보내지 못했어요":"사번 발급 · 안내 메일 발송 완료",[["발급한 사번",row.emp_no],["받는 사람",em]],row.id,m);
   else dlg("사번을 발급했어요",[["발급한 사번",row.emp_no],["안내 메일","보내지 않았어요 · 명단에서 나중에 보낼 수 있어요"]],"닫기")};
+})();
