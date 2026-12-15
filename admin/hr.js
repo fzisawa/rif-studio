@@ -213,10 +213,10 @@ bindPhone($("hph"));
 
 /* 사번 직접 발급 (지원서 · 채용 메일 없이). 메일 체크 시 한/일/영 사번 안내 메일도 보내요 */
 $("hiform").onsubmit=async e=>{e.preventDefault();if(!PIN)return;const em=$("hiem").value.trim(),send=$("himail").checked,b=$("hibtn"),out=$("hiout");
-  if(send&&!em)return alert("안내 메일을 보내려면 이메일을 입력해 주세요.");
+  if(send&&!em)return dlg("이메일이 필요해요",[["안내","안내 메일을 보내려면 받을 사람 이메일을 입력해 주세요."]],"확인");
   if(!await dlg("사번을 발급할까요?",[["받는 사람",em||"(이메일 없음)"],["사번 안내 메일",send?"함께 보내요 (한국어 · 일본어 · 영어)":"보내지 않아요",send?"ok":""],["사번 유효 기간","발급일부터 "+DAYS+"일"]],"발급하기","취소"))return;
   b.disabled=true;const {data,error}=await db.rpc("hr_issue",{p_pin:PIN,p_invite:em});
-  if(error){b.disabled=false;return alert("발급하지 못했어요: "+err(error))}
+  if(error){b.disabled=false;return dlg("발급하지 못했어요",[["이유",err(error),"bad"]],"확인")}
   const row=(data||[])[0]||{};let note="";
   let m="";if(send&&row.id){m=await sendMail({id:row.id});note=m?"  · 안내 메일을 보내지 못했어요: "+m:"  · 안내 메일을 보냈어요."}
   b.disabled=false;$("hiem").value="";$("himail").checked=true;out.hidden=false;out.textContent="발급한 사번: "+row.emp_no+note;load();
