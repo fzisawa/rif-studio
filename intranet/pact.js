@@ -140,9 +140,11 @@ function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.
   const pOf=()=>DIR.find(r=>r.email.toLowerCase()===who.value),nameOf=()=>{const p=pOf();return p?(p.nickname||p.name):""};
   const mv=()=>({sub:mSub(ti.value.trim()),body:mBody(nameOf(),ti.value.trim())});
   /* 파트너를 고르면 그 사람의 공방 특약을 미리 골라 둬요 (직접 고친 뒤에는 건드리지 않아요) */
-  const labNote=el("small",{}),labShow=()=>{const p=pOf(),t=p&&p.team||"",LB=of("lab"),hasPer=LB.some(x=>!!t&&lk(x.d.scope)===lk(t)&&x.per);let n=0;
-    LB.forEach(x=>{const m=!!t&&lk(x.d.scope)===lk(t);x.li.hidden=!m;if(!m)x.c.checked=false;else{n++;if(!labTouched)x.c.checked=x.per?isMine(x,p):!hasPer}});
-    labNote.textContent=!p?"파트너를 고르면 그 사람이 속한 공방의 특약만 여기에 나와요.":!t?"이 파트너는 소속 공방이 적혀 있지 않아 특약이 없어요. 직원 명부에서 소속을 먼저 적어 주세요.":!n?t+"의 특약이 문서 보관함에 없어요.":hasPer?(LB.some(x=>lk(x.d.scope)===lk(t)&&isMine(x,p))?t+"에는 개인 특약이 있어요. 이 파트너 이름의 특약만 미리 골라 두었어요. 다른 사람의 개인 특약은 고르지 마세요.":t+"에는 개인 특약이 있어요. 이 파트너에게 보낼 특약을 직접 골라 주세요. 다른 사람의 개인 특약은 고르지 마세요."):t+"의 특약이에요."};
+  /* 공방 특약을 미리 골라 두는 규칙: 그 공방의 특약이 하나뿐이면 그것을, 개인 특약은 받는 사람 이름과 맞을 때만.
+     특약이 여러 개인 공방(개인 특약이 있거나, 이름을 달리 붙인 특약이 함께 있는 경우)은 나머지를 미리 고르지 않아요 — 엉뚱한 특약이 딸려 나가지 않게 */
+  const labNote=el("small",{}),labShow=()=>{const p=pOf(),t=p&&p.team||"",LB=of("lab"),IN=LB.filter(x=>!!t&&lk(x.d.scope)===lk(t)),hasPer=IN.some(x=>x.per),n=IN.length;
+    LB.forEach(x=>{const m=IN.includes(x);x.li.hidden=!m;if(!m)x.c.checked=false;else if(!labTouched)x.c.checked=x.per?isMine(x,p):n===1});
+    labNote.textContent=!p?"파트너를 고르면 그 사람이 속한 공방의 특약만 여기에 나와요.":!t?"이 파트너는 소속 공방이 적혀 있지 않아 특약이 없어요. 직원 명부에서 소속을 먼저 적어 주세요.":!n?t+"의 특약이 문서 보관함에 없어요.":hasPer?(IN.some(x=>isMine(x,p))?t+"에는 개인 특약이 있어요. 이 파트너 이름의 특약만 미리 골라 두었어요. 다른 사람의 개인 특약은 고르지 마세요.":t+"에는 개인 특약이 있어요. 이 파트너에게 보낼 특약을 직접 골라 주세요. 다른 사람의 개인 특약은 고르지 마세요."):n>1?t+"에는 특약이 "+n+"개 있어요. 이 파트너에게 보낼 특약을 직접 골라 주세요.":t+"의 특약이에요."};
   who.onchange=()=>{labTouched=false;labShow();upd();if(MF)MF.fill(Object.assign({to:who.value},mv()))};
   ti.oninput=()=>{if(MF)MF.fill(mv())};
   bizBox().then(b=>{if(!b||!mailBox.isConnected)return;MF=mailForm(Object.assign({to:who.value},mv()));
