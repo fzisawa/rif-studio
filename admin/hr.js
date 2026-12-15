@@ -17,6 +17,28 @@ async function load(){
   if(a.error){alert("불러오지 못했어요: "+err(a.error));lock();return}
   rows=a.data||[];owners={};((o&&o.data)||[]).forEach(x=>{(owners[x.page]=owners[x.page]||[]).push(String(x.email||"").toLowerCase())});draw()}
 async function sendMail(r){const {data,error}=await db.functions.invoke("send-onboarding",{body:{id:r.id}});return fnErr(data,error)}
+/* 사번 안내 메일: 보내기 전 확인 창, 보낸 뒤 결과 창 (Resend에 전달 상태를 물어봐요) */
+const MST={sent:["보냄 · 받는 쪽 메일 서버로 가는 중","wt"],delivered:["받은편지함에 도착했어요","ok"],opened:["받는 사람이 메일을 열어 봤어요","ok"],clicked:["받는 사람이 가입 링크를 눌렀어요","ok"],
+  delivery_delayed:["전달이 늦어지고 있어요 (잠시 뒤 다시 확인)","wt"],bounced:["반송됐어요 · 이메일 주소를 확인해 주세요","bad"],complained:["받는 사람이 스팸으로 신고했어요","bad"],
+  unknown:["상태를 확인하지 못했어요 (예전에 보낸 메일이면 기록이 없어요)","wt"],none:["아직 보내지 않았어요","wt"]};
+async function mailStatus(id){const {data,error}=await db.functions.invoke("send-onboarding",{body:{id,check:true}});const m=await fnErr(data,error);return m?{error:m}:data}
+function dlg(title,lines,okText,cancelText){return new Promise(res=>{
+  const ok=el("button",{type:"button",className:"btn",textContent:okText||"확인"}),no=cancelText?el("button",{type:"button",className:"btn ghost",textContent:cancelText}):null;
+  const body=el("div",{className:"obd"}),box=el("div",{className:"mbox"},[el("h2",{textContent:title}),body,el("div",{className:"oba"},[no,ok].filter(Boolean))]),m=el("div",{className:"mod",role:"dialog"},[box]);
+  m.setAttribute("aria-modal","true");
+  lines.forEach(x=>body.append(Array.isArray(x)?el("div",{className:"obr"+(x[2]?" "+x[2]:"")},[el("b",{textContent:x[0]}),el("span",{textContent:x[1]})]):x));
+  const close=v=>{m.remove();document.removeEventListener("keydown",esc);res(v)},esc=e=>{if(e.key==="Escape")close(false)};
+  ok.onclick=()=>close(true);if(no)no.onclick=()=>close(false);m.onclick=e=>{if(e.target===m)close(false)};document.addEventListener("keydown",esc);
+  document.body.append(m);m.hidden=false;ok.focus();dlg.body=body})}
+/* 결과 창: 보낸 결과 + 전달 상태 (몇 초 뒤 한 번 자동 확인, 다시 확인 버튼) */
+function mailResult(title,head,id,sendErr){
+  const st=el("span",{textContent:sendErr?"보내지 못했어요: "+sendErr:"확인하는 중…"}),row=el("div",{className:"obr"+(sendErr?" bad":"")},[el("b",{textContent:"메일 전달 상태"}),st]);
+  const again=el("button",{type:"button",className:"btn ghost small",textContent:"전달 상태 다시 확인"});
+  const chk=async()=>{again.disabled=true;st.textContent="확인하는 중…";const r=await mailStatus(id);again.disabled=false;
+    if(r.error){st.textContent="확인하지 못했어요: "+r.error;row.className="obr wt";return}
+    const [t,c]=MST[r.status]||[r.status,"wt"];st.textContent=t+(r.sent_at?" (보낸 시각 "+new Date(r.sent_at).toLocaleString("ko-KR")+")":"");row.className="obr "+c};
+  again.onclick=chk;dlg(title,[...head,row,...(sendErr?[]:[el("div",{style:"margin-top:8px"},[again])])],"닫기");
+  if(!sendErr)setTimeout(chk,4000)}
 const kv=(k,v,c)=>el("div",{className:c||""},[el("b",{textContent:k}),el("span",{textContent:v||"-"})]);
 const td=(t,c)=>el("td",{className:c||"",textContent:t||"",title:t||""});
 /* 이 사람이 쓸 수 있는 권한 (직책·팀·채널 담당에서 정해져요) */
@@ -62,7 +84,9 @@ function draw(){
     const acts=[];
     {const be=el("button",{className:"btn small mo",textContent:"정보 수정"});be.onclick=()=>openEdit(r);acts.push(be)}
     if(!r.used_at&&r.status==="active"&&r.invite_email){const b=el("button",{className:"btn small",textContent:r.onboard_sent_at?"사번 안내 메일 다시 보내기":"사번 안내 메일 보내기"});
-      b.onclick=async()=>{if(!confirm(r.invite_email+" 에게 사번 안내 메일(한/일/영, 사번 "+r.emp_no+" 포함)을 보낼까요?"))return;b.disabled=true;const m=await sendMail(r);b.disabled=false;if(m)alert("메일을 보내지 못했어요: "+m);else{alert("보냈어요.");load()}};acts.push(b)}
+      b.onclick=async()=>{if(!await dlg(r.onboard_sent_at?"사번 안내 메일 다시 보내기":"사번 안내 메일 보내기",[["받는 사람",r.invite_email],["사번",r.emp_no],["내용","입사 축하 · 사번 · 가입 링크 (한국어 · 일본어 · 영어)"],...(r.onboard_sent_at?[["지난번 보낸 시각",new Date(r.onboard_sent_at).toLocaleString("ko-KR"),"wt"]]:[])],"보내기","취소"))return;
+        b.disabled=true;const m=await sendMail(r);b.disabled=false;mailResult(m?"메일을 보내지 못했어요":"사번 안내 메일을 보냈어요",[["받는 사람",r.invite_email],["사번",r.emp_no]],r.id,m);if(!m)load()};acts.push(b)}
+    if(r.onboard_sent_at){const bc=el("button",{type:"button",className:"btn small",textContent:"안내 메일 전달 확인"});bc.onclick=()=>mailResult("사번 안내 메일 전달 확인",[["받는 사람",r.onboard_mail_to||r.invite_email||"-"],["사번",r.emp_no]],r.id,"");acts.push(bc)}
     if(expired(r)){const b=el("button",{className:"btn small",textContent:"기간 연장"});b.onclick=async()=>{const {error}=await db.rpc("hr_renew",{p_pin:PIN,p_id:r.id});if(error)return alert(err(error));load()};acts.push(b)}
     const isCeo=(r.user_email||"").toLowerCase()===CEO;
     if(r.used_at&&r.user_email&&r.status==="active"&&!isCeo){const bp=el("button",{className:"btn small",textContent:"비밀번호 재설정"});
@@ -190,9 +214,11 @@ bindPhone($("hph"));
 /* 사번 직접 발급 (지원서 · 채용 메일 없이). 메일 체크 시 한/일/영 사번 안내 메일도 보내요 */
 $("hiform").onsubmit=async e=>{e.preventDefault();if(!PIN)return;const em=$("hiem").value.trim(),send=$("himail").checked,b=$("hibtn"),out=$("hiout");
   if(send&&!em)return alert("안내 메일을 보내려면 이메일을 입력해 주세요.");
-  if(!confirm((em?em+" 에게 ":"")+"사번을 발급할까요?"+(send?"\n사번 안내 메일(한/일/영)도 함께 보내요.":"")))return;
+  if(!await dlg("사번을 발급할까요?",[["받는 사람",em||"(이메일 없음)"],["사번 안내 메일",send?"함께 보내요 (한국어 · 일본어 · 영어)":"보내지 않아요",send?"ok":""],["사번 유효 기간","발급일부터 "+DAYS+"일"]],"발급하기","취소"))return;
   b.disabled=true;const {data,error}=await db.rpc("hr_issue",{p_pin:PIN,p_invite:em});
   if(error){b.disabled=false;return alert("발급하지 못했어요: "+err(error))}
   const row=(data||[])[0]||{};let note="";
-  if(send&&row.id){const m=await sendMail({id:row.id});note=m?"  · 안내 메일을 보내지 못했어요: "+m:"  · 안내 메일을 보냈어요."}
-  b.disabled=false;$("hiem").value="";$("himail").checked=false;out.hidden=false;out.textContent="발급한 사번: "+row.emp_no+note;load()};
+  let m="";if(send&&row.id){m=await sendMail({id:row.id});note=m?"  · 안내 메일을 보내지 못했어요: "+m:"  · 안내 메일을 보냈어요."}
+  b.disabled=false;$("hiem").value="";$("himail").checked=true;out.hidden=false;out.textContent="발급한 사번: "+row.emp_no+note;load();
+  if(send&&row.id)mailResult(m?"사번은 발급했지만 메일을 보내지 못했어요":"사번 발급 · 안내 메일 발송 완료",[["발급한 사번",row.emp_no],["받는 사람",em]],row.id,m);
+  else dlg("사번을 발급했어요",[["발급한 사번",row.emp_no],["안내 메일","보내지 않았어요 · 명단에서 나중에 보낼 수 있어요"]],"닫기")};

@@ -184,3 +184,8 @@ html[data-theme=dark] .chi{color:#f0b458;border-color:#f0b45866}
 .orow2 button:hover:not(:disabled){border-color:var(--ac);color:var(--ac)}.orow2 button:disabled{opacity:.3;cursor:default}
 .ohd label{max-width:none}
 @media(max-width:600px){.orow2{grid-template-columns:34px 1fr 34px}.orow2 input:nth-of-type(2){grid-column:2/3}}
+
+/* 확인 · 결과 창 (사번 발급 · 안내 메일) */
+.obd{margin:6px 0 4px}.obr{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:8px 10px;border-radius:8px;margin:4px 0;background:#f6f5f8;font-size:14px;line-height:1.5}.obr b{font-weight:600;color:#55515e}.obr span{overflow-wrap:anywhere}
+.obr.ok{background:#2fa36b18}.obr.ok span{color:#1f7a4f;font-weight:600}.obr.wt{background:#e8a33a1c}.obr.bad{background:#d0484818}.obr.bad span{color:#b03030;font-weight:600}
+.oba{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
