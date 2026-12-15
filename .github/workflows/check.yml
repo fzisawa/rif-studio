@@ -1,0 +1,36 @@
+name: check
+# main 에 올릴 때마다 스크립트를 점검합니다 (읽기만 함).
+#   - 정의 안 된 이름 · 한 페이지에서 겹친 선언 · 코드가 찾는 화면 요소가 없음  → 버튼을 눌러도 아무 반응이 없는 오류
+#   - 인트라넷 구역 페이지(orders · erp)가 intranet/index.html 과 어긋남
+# 실패해도 사이트 배포는 멈추지 않습니다. 실패하면 저장소 주인에게 GitHub 알림 메일이 가고, 매일 점검에도 잡힙니다.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 점검 패키지 설치
+        run: npm ci --prefix .github/scripts --ignore-scripts --no-audit --no-fund
+      - name: 스크립트 범위 점검
+        run: node .github/scripts/check_scope.mjs . --gate
+      - name: 문법 점검
+        run: |
+          fail=0
+          for f in $(git ls-files '*.js'); do node --check "$f" || fail=1; done
+          exit $fail
+      - name: 인트라넷 구역 페이지 점검
+        run: python3 .github/scripts/zones.py --check

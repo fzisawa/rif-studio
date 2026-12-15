@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # RIF STUDIO 저장소 정적 점검 — 매일 도는 자동 점검(예약 작업)이 실행합니다.
-# 읽기만 합니다: 파일을 바꾸지 않고, 네트워크는 GitHub 빌드 상태 조회(gh)만 씁니다.
+# 읽기만 합니다: 저장소 파일을 바꾸지 않고, 네트워크는 GitHub 빌드 상태 조회(gh)와
+# 범위 점검용 패키지 설치(npm · 저장소 밖 ~/.cache/rifchk 에 한 번)만 씁니다.
 #
 #   python3 .github/scripts/daily_check.py [--since 2026-12-08T06:47:00+09:00]
 #
 # 출력은 JSON 한 덩어리입니다.
 #   findings : [{kind, key, sev(high|mid|low), src:"repo", title, detail}]
 #   info     : 지난 점검 이후 커밋 · 바뀐 파일 · 비교 기준 커밋 등 (사람이 변경분을 훑어볼 때 씀)
-import base64, json, os, re, subprocess, sys
+import base64, json, os, re, shutil, subprocess, sys
 from html.parser import HTMLParser
 
 def sh(*a, check=False):
@@ -53,6 +54,40 @@ for f in JS + TS:
     if r.returncode:
         line = next((l for l in r.stderr.split("\n") if "Error" in l), r.stderr.strip()[:200])
         add("js_syntax", f, "high", f"스크립트 문법 오류: {f}", line)
+
+# ── 1b) 범위 점검: 문법은 멀쩡한데 눌러도 아무 일도 안 일어나는 오류
+#      (정의 안 된 이름 · 한 페이지에서 겹친 선언 · 코드가 찾는 화면 요소가 없음). 2026-12-15 '사번 발급' 버튼 사고의 재발 방지.
+def scope_check():
+    script, here = ".github/scripts/check_scope.mjs", ".github/scripts"
+    if not os.path.exists(script):
+        return
+    mods = os.environ.get("RIFCHK_MODULES") or (here if os.path.isdir(here + "/node_modules/eslint") else None)
+    if not mods:
+        cache = os.path.expanduser("~/.cache/rifchk")
+        if not os.path.isdir(cache + "/node_modules/eslint"):
+            os.makedirs(cache, exist_ok=True)
+            for f in ("package.json", "package-lock.json"):
+                shutil.copy(os.path.join(here, f), cache)
+            r = sh("npm", "ci", "--prefix", cache, "--ignore-scripts", "--no-audit", "--no-fund")
+            if r.returncode:
+                INFO["scope_error"] = (r.stderr or r.stdout).strip()[-300:]
+                add("scope_skipped", "npm", "mid", "범위 점검을 돌리지 못함 (패키지 설치 실패)",
+                    "npm ci --prefix .github/scripts --ignore-scripts 뒤에 node .github/scripts/check_scope.mjs . --gate 를 직접 돌려 확인")
+                return
+        mods = cache
+    r = subprocess.run(["node", script, "."], capture_output=True, text=True, env={**os.environ, "RIFCHK_MODULES": os.path.abspath(mods)})
+    try:
+        out = json.loads(r.stdout)
+    except Exception:
+        INFO["scope_error"] = (r.stderr or r.stdout).strip()[-300:]
+        add("scope_skipped", "run", "mid", "범위 점검을 돌리지 못함 (실행 오류)", INFO["scope_error"])
+        return
+    INFO["scope"] = {"counts": out.get("info", {}).get("counts", {}), "pages": out.get("info", {}).get("pages"), "scripts": out.get("info", {}).get("scripts")}
+    for f in out.get("findings", []):
+        if f.get("kind") in ("js_syntax", "inline_handler"):
+            continue                      # 문법은 위(1)에서 이미 봤고, on…= 문자열은 참고 정보라 알리지 않음
+        F.append(f)
+scope_check()
 
 # ── 2) HTML 이 가리키는 내부 파일 · 외부 주소
 class Refs(HTMLParser):
@@ -229,6 +264,12 @@ if r.returncode == 0:
             INFO["pages"] = {"status": pages["status"], "conclusion": pages["conclusion"], "at": pages["created_at"], "sha": pages["head_sha"][:10]}
             if pages["status"] == "completed" and pages["conclusion"] != "success":
                 add("pages_build", "latest", "high", "사이트 빌드(배포)가 실패함", f"{pages['created_at']} · 결과 {pages['conclusion']} · 최신 변경이 사이트에 반영되지 않았을 수 있음")
+        ck = next((x for x in runs if x.get("name") == "check"), None)
+        if ck:
+            INFO["check_run"] = {"status": ck["status"], "conclusion": ck["conclusion"], "at": ck["created_at"], "sha": ck["head_sha"][:10]}
+            if ck["status"] == "completed" and ck["conclusion"] == "failure":
+                add("check_run", "latest", "high", "올릴 때 도는 스크립트 점검(check)이 실패함",
+                    f"{ck['created_at']} · {ck['head_sha'][:10]} · 눌러도 반응이 없는 버튼이 사이트에 올라갔을 수 있음 → node .github/scripts/check_scope.mjs . --gate 로 확인")
         ka = next((x for x in runs if x.get("name") == "keepalive"), None)
         if ka and ka["status"] == "completed" and ka["conclusion"] != "success":
             add("keepalive", "latest", "low", "DB 깨우기 작업(keepalive)이 실패함", f"{ka['created_at']} · 무료 요금제 DB 가 멈추지 않게 하는 작업")

@@ -1,0 +1,12 @@
+{
+  "name": "rif-studio-checks",
+  "private": true,
+  "description": "저장소 점검 스크립트(check_scope.mjs)가 쓰는 패키지. 사이트에는 쓰이지 않습니다.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "eslint": "9.39.5",
+    "eslint-scope": "8.4.0",
+    "espree": "10.4.0",
+    "globals": "17.15.0"
+  }
+}
