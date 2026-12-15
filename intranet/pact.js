@@ -118,7 +118,7 @@ function issueForm(){const who=sel([["","파트너 고르기"],...DIR.map(r=>[r.
   const snd=v=>[...nrm(v)].map(ch=>{const c=ch.charCodeAt(0)-0xAC00;return c<0||c>11171?ch:RI[Math.floor(c/588)]+RM[Math.floor(c%588/28)]+RF[c%28]}).join("").replace(/[^a-z0-9]/g,"").replace(/l/g,"r").replace(/p/g,"b").replace(/k/g,"g").replace(/t/g,"d");
   const isMine=(x,p)=>!!x.per&&!!p&&[p.nickname,p.name,p.name_en,String(p.email||"").split("@")[0]].some(v=>v&&(nrm(v)===nrm(x.per)||(snd(v).length>1&&snd(v)===snd(x.per))));
   /* 문서 한 줄: 체크 · 번호 · 이름 · 미리 보기 */
-  const cks=VD.map(d=>{const g=grp(d),per=g==="lab"?perOf(d):"",c=el("input",{type:"checkbox",checked:g==="common"}),pb=el("button",{type:"button",className:"btn small ghost",textContent:"미리 보기"}),li=el("li",{},[el("label",{},[c,el("span",{className:"no",textContent:d.doc_no}),el("span",{textContent:d.title}),...(per?[el("span",{className:"chip wt",style:"margin-left:6px",textContent:"개인 특약 · "+per})]:[])]),pb]);
+  const cks=VD.map(d=>{const g=grp(d),per=g==="lab"?perOf(d):"",c=el("input",{type:"checkbox",checked:g==="common"}),pb=el("button",{type:"button",className:"btn small ghost",textContent:"미리 보기"}),li=el("li",{},[el("label",{},[c,el("span",{className:"no",textContent:d.doc_no}),el("span",{},per?[d.title+" ",el("span",{className:"chip wt",textContent:"개인 특약 · "+per})]:[d.title])]),pb]);
     pb.onclick=()=>preview(d,pvBox);c.onchange=()=>{if(g==="lab")labTouched=true;upd()};return {c,d,g,li,per}});
   const of=g=>cks.filter(x=>x.g===g),list=g=>el("ul",{className:"dl"},of(g).map(x=>x.li)),gdoc=of("minor")[0];
   if(gdoc)gdoc.c.disabled=true;
