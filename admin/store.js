@@ -74,7 +74,7 @@ function optCard(o){o=o||{name:"",values:[""]};const ni=el("input",{maxLength:30
   const up=el("button",{type:"button",className:"px",textContent:"↑",ariaLabel:"위로"}),dn=el("button",{type:"button",className:"px",textContent:"↓",ariaLabel:"아래로"}),rm=el("button",{type:"button",className:"px",textContent:"×",ariaLabel:"이 옵션 빼기"});
   const av=el("button",{type:"button",className:"btn small ghost",textContent:"＋ 값 추가"});
   const c=el("div",{className:"pcard"},[el("div",{className:"pchd"},[ni,up,dn,rm]),el("div",{className:"pvhd"},[el("span",{textContent:"고를 값"}),el("span",{textContent:"추가 금액"})]),vals,av]);
-  c._tr={ja:o.ja,en:o.en,ko:{name:o.name,values:[...o.values]}};
+  c._tr={ja:o.ja,en:o.en,ko:{name:o.name,values:[...o.values]}};/* only(다른 옵션 값에 따른 조건)는 이 화면에서 고치지 않고 그대로 보존해요 */c._only=o.only||null;
   av.onclick=()=>{const r=valRow();vals.append(r);r.querySelector("input").focus()};
   up.onclick=()=>{const p=c.previousElementSibling;if(p)c.parentNode.insertBefore(c,p)};dn.onclick=()=>{const n=c.nextElementSibling;if(n)c.parentNode.insertBefore(n,c)};
   rm.onclick=()=>{c.remove();drawPre()};ni.oninput=drawPre;return c}
@@ -86,7 +86,7 @@ function readOpts(strict){const out=[],seen=new Set();
     if(strict){if(!name)throw new Error("옵션 이름이 비어 있어요 (고를 값: "+rows.map(r=>r[0]).join(", ")+")");if(!rows.length)throw new Error("'"+name+"' 옵션에 고를 값을 하나 이상 적어 주세요");
       if(seen.has(name))throw new Error("'"+name+"' 옵션이 두 번 있어요");if(new Set(rows.map(r=>r[0])).size<rows.length)throw new Error("'"+name+"' 옵션에 같은 값이 두 번 있어요")}
     seen.add(name);const add={};rows.forEach(([v,a])=>{if(a)add[v]=a});
-    out.push({name,values:rows.map(r=>r[0]),...(Object.keys(add).length?{add}:{}),_c:c})}
+    out.push({name,values:rows.map(r=>r[0]),...(Object.keys(add).length?{add}:{}),...(c._only?{only:c._only}:{}),_c:c})}
   return out}
 /* 일본어 · 영어 표기: 자주 쓰는 말은 사전에서, 전에 저장한 번역은 그대로, 나머지만 번역기로 */
 async function optI18n(list){const need=new Set();
@@ -95,7 +95,7 @@ async function optI18n(list){const need=new Set();
   let M={};if(need.size){const ks=[...need];try{const {data,error}=await db.functions.invoke("news-translate",{body:{title:"",body:ks.join("\n")}});if(error||!data||data.error)throw 0;
       const ja=data.ja.body.split("\n"),en=data.en.body.split("\n");if(ja.length===ks.length&&en.length===ks.length)ks.forEach((k,i)=>M[k]=[ja[i].trim()||k,en[i].trim()||k])}catch(_){}}
   const tr=(o,k,i,l)=>(D[k]&&D[k][l==="ja"?0:1])||old(o._c,k,i,l)||(M[k]&&M[k][l==="ja"?0:1])||k;
-  return list.map(o=>{const r={name:o.name,values:o.values,...(o.add?{add:o.add}:{})};
+  return list.map(o=>{const r={name:o.name,values:o.values,...(o.add?{add:o.add}:{}),...(o.only?{only:o.only}:{})};
     ["ja","en"].forEach(l=>{r[l]={name:tr(o,o.name,-1,l),values:o.values.map((v,i)=>tr(o,v,i,l))}});return r})}
 /* 자주 쓰는 옵션 버튼 */
 let preTab="믹싱 · 마스터링";try{preTab=localStorage.getItem("rif-opt-pre")||preTab}catch(_){}if(!PRE[preTab])preTab="믹싱 · 마스터링";
