@@ -211,8 +211,8 @@ function buyUI(p){
   let q=1;const qv=el("output",{textContent:"1"}),minus=el("button",{type:"button",textContent:"−",ariaLabel:"-"}),plus=el("button",{type:"button",textContent:"+",ariaLabel:"+"});
   const lim=Math.max(1,Math.min(p.max_qty||10,p.stock==null?999:p.stock));
   const sum=el("b",{className:"stot"});const upd=()=>{qv.textContent=String(q);sum.textContent=cur((unit(p)+oAdd(p,picked()))*q)+(varySel(p,picked())?"~":"");minus.disabled=q<=1;plus.disabled=q>=lim};
-  /* 옵션의 only = {다른 옵션 이름:[값]}: 그 값이 골라졌을 때만 고를 수 있어요. 아니면 추가 금액이 없는 값으로 두고 잠가요 (서버 store_order 도 같은 조건을 확인해요) */
-  const lock=()=>(p.options||[]).forEach((o,i)=>{if(!o.only)return;const ok=Object.entries(o.only).every(([k,vs])=>{const s=sels.find(x=>x.dataset.n===k);return !!s&&(vs||[]).includes(s.value)}),s=sels[i],zero=o.values.find(v=>!(Number((o.add||{})[v])||0))||o.values[0];s.disabled=!ok;if(!ok&&s.value!==zero)s.value=zero});
+  /* 옵션의 only = {다른 옵션 이름:[값]}: 그 값이 골라졌을 때만 보이고 고를 수 있어요. 아니면 추가 금액이 없는 값으로 두고 숨겨요 (서버 store_order 도 같은 조건을 확인해요) */
+  const lock=()=>(p.options||[]).forEach((o,i)=>{if(!o.only)return;const ok=Object.entries(o.only).every(([k,vs])=>{const s=sels.find(x=>x.dataset.n===k);return !!s&&(vs||[]).includes(s.value)}),s=sels[i],zero=o.values.find(v=>!(Number((o.add||{})[v])||0))||o.values[0];s.disabled=!ok;s.hidden=!ok;if(!ok&&s.value!==zero)s.value=zero});
   sels.forEach(s=>s.addEventListener("change",lock));lock();
   minus.onclick=()=>{q=Math.max(1,q-1);upd()};plus.onclick=()=>{q=Math.min(lim,q+1);upd()};sels.forEach(s=>s.addEventListener("change",upd));upd();
   const opts=()=>{const o={};for(const s of sels){if(!s.value){s.focus();say(t.opt);return null}o[s.dataset.n]=s.value}return o};
