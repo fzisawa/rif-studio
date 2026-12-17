@@ -241,6 +241,13 @@ const E=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt
 const okImg=s=>typeof s==="string"&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s);
 const LABS=["소리공방","붓끝공방","장면공방","연결공방","울림공방","펜끝공방","기타"];
 const KILL={"소리공방":["데모(가이드) 전달 후","1차 결과물 전달 후"],"붓끝공방":["러프 전달 후","선화 전달 후"],"장면공방":["구성안(콘티) 전달 후","1차 편집본 전달 후"]};
+/* 소리공방은 상품마다 단계가 달라요 (소리공방 특약 제2조 · 스토어 규정 제4조). '환불 불가'는 100% */
+const SK={"곡 판매 올인원":[["첫 작곡 데모 전달",20],["전곡 제작 (1차 데모 이후)",40],["보컬 녹음 완료",60],["믹싱 데모 수령",85],["믹싱 컨펌",95],["마스터링 작업 돌입 (환불 불가)",100]],
+  "믹싱":[["튠 작업",50],["믹싱 데모 수령",80],["믹싱 컨펌",95],["마스터링 작업 돌입 (환불 불가)",100]],
+  "작곡":[["1절 데모 전달",50],["전곡 제작 (1차 데모 이후 · 환불 불가)",100]],
+  "그 외 (편곡 · 녹음 등)":[["데모(가이드) 전달 후",30],["1차 결과물 전달 후",60],["최종 전달 후",100]]};
+const SKFIX=["착수 전","최종 전달 후"];
+const skOf=n=>[{stage:"착수 전",pct:0},...(SK[n]||SK["믹싱"]).map(x=>({stage:x[0],pct:x[1]}))];
 const killOf=lab=>KILL[lab]?[{stage:"착수 전",pct:0},{stage:KILL[lab][0],pct:30},{stage:KILL[lab][1],pct:60},{stage:"최종 전달 후",pct:100}]:[{stage:"착수 전",pct:0},{stage:"중간 결과물 전달 후",pct:50},{stage:"최종 전달 후",pct:100}];
 const CHECKS=["위 작업 내용 · 보수 · 일정과 공통 조건을 확인했으며, 파트너 약속서에 따라 작업합니다.","패키지 배분 비율(있는 경우)에 동의하며, 개별 단가와의 차액을 회사에 청구하지 않습니다.","공개 전에는 작업물을 SNS 등에 올리지 않고, 회사를 통해 만난 고객과 직접 연락하거나 직접 거래하지 않습니다.","결과물과 작업 중에 받은 자료를 인공지능(AI) 학습에 쓰지 않습니다."];
 const PAYM=["3.3% 원천징수","세금계산서","현금영수증 (지출증빙)","계산서"];
@@ -446,9 +453,11 @@ async function offerForm(pre){
   const addS=el("button",{type:"button",className:"mbtn",textContent:"＋ 배분 줄"});addS.onclick=()=>{split.push({role:"",who:"",pct:0,mine:false});drawSplit()};
   const splBox=el("div",{hidden:true,style:"display:grid;gap:6px"},[el("p",{className:"note",style:"margin:0",textContent:"'본인'으로 고른 줄만 파트너에게 보여요. 다른 파트너의 이름 · 비율 · 금액은 배정서와 PDF 어디에도 나오지 않아요."}),spl,el("div",{className:"sigtools"},[addS,splSum])]);useSplit.onchange=()=>{splBox.hidden=!useSplit.checked;drawSplit()};
   /* 킬피 */
-  let kill=killOf(lab.value);const kl=el("div",{className:"kl"});
-  const drawKill=()=>kl.replaceChildren(...kill.map(k=>{const i=num({value:k.pct,max:100});i.disabled=k.stage==="착수 전"||k.stage==="최종 전달 후";i.oninput=()=>{k.pct=Math.min(100,Math.max(0,Number(i.value)||0))};return el("label",{},[k.stage+" ",i,"%"])}));drawKill();
-  lab.onchange=()=>{kill=killOf(lab.value);drawKill();fillUse()};
+  const skSel=el("select",{ariaLabel:"소리공방 상품"},Object.keys(SK).map(n=>el("option",{value:n,textContent:n}))),skRow=el("label",{hidden:true,style:"display:flex;gap:8px;align-items:center;margin:0 0 8px"},["상품 ",skSel,el("span",{className:"note",textContent:"상품을 고르면 소리공방 특약의 단계와 비율이 들어가요"})]);
+  const pickKill=()=>{const s=lab.value==="소리공방";skRow.hidden=!s;return s?skOf(skSel.value):killOf(lab.value)};
+  let kill=pickKill();const kl=el("div",{className:"kl"});
+  const drawKill=()=>kl.replaceChildren(...kill.map(k=>{const i=num({value:k.pct,max:100});i.disabled=SKFIX.includes(k.stage)||k.pct===100;i.oninput=()=>{k.pct=Math.min(100,Math.max(0,Number(i.value)||0))};return el("label",{},[k.stage+" ",i,"%"])}));drawKill();
+  lab.onchange=()=>{kill=pickKill();drawKill();fillUse()};skSel.onchange=()=>{kill=pickKill();drawKill()};
   const upc=()=>{const P0=Math.round(Number(pr.value)||0),P=base(),A=Math.round(Number(am.value)||0),F=Number(fee.value)||0;const t=[];
     if(P0&&P!==P0)t.push("수수료 기준 금액 "+won(P)+" (판매가 − 디렉팅 대가 − 결제 비용)");
     if(F>13)t.push("주의: 회사 수수료는 13%를 넘을 수 없어요");if(P0&&A>P)t.push("주의: 보수가 수수료 기준 금액보다 커요");
@@ -486,7 +495,7 @@ async function offerForm(pre){
       el("label",{className:"sigkeep"},[useSplit," 패키지 배분 쓰기 (여러 파트너가 함께 하는 패키지)"]),splBox]),
     el("fieldset",{},[el("legend",{textContent:"3. 일정 · 납품"}),el("div",{className:"row2"},[L("마감일",du),L("기본 수정 횟수",rv)]),L("납품 파일",dv),el("div",{className:"row2"},[srcT,srcX])]),
     el("fieldset",{},[el("legend",{textContent:"4. 권리 · 크레딧"}),el("div",{className:"row2"},[useT,useX]),exRow,L("크레딧 표기 (필수)",cr),L("공개 · 포트폴리오",pubT),el("label",{className:"sigkeep"},[nom," 고객이 이 파트너를 지명한 주문"])]),
-    el("fieldset",{},[el("legend",{textContent:"5. 취소 정산 (킬피)"}),kl]),
+    el("fieldset",{},[el("legend",{textContent:"5. 취소 정산 (킬피)"}),skRow,kl]),
     el("fieldset",{},[el("legend",{textContent:"고객 특별 조건"}),cond]),
     el("fieldset",{},[el("legend",{textContent:"특약 · 메모"}),mm]),
     el("fieldset",{},[el("legend",{textContent:"대표 결재 서명"}),pad.box,el("div",{className:"sigtools"},[el("label",{className:"sigkeep"},[stOn," 회사 직인 함께 찍기"]),stBtn,stUp,...(st?[el("img",{src:st,alt:"",style:"height:40px"})]:[el("span",{className:"note",textContent:"직인을 한 번 등록하면 다음부터 자동으로 찍혀요"})])])]),go);
