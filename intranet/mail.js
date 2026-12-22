@@ -33,7 +33,7 @@ const errTxt=e=>{const m=String((e&&e.message)||e||"");
 async function load(){
   const me=X.me,D=db;
   const [a,b,c,s,dr,bx,bm,tp]=await Promise.all([
-    D.from("inbox_messages").select("id,from_addr,from_name,to_addrs,cc_addrs,subject,preview,received_at,assignee_email,done,attachments,deleted_at").order("received_at",{ascending:false}).limit(400),
+    D.from("inbox_messages").select("id,from_addr,from_name,to_addrs,cc_addrs,subject,preview,received_at,assignee_email,done,attachments,deleted_at,spoof").order("received_at",{ascending:false}).limit(400),
     D.from("inbox_reads").select("msg_id").eq("email",me),
     D.from("mail_outbox").select("id,sender,sender_name,author_name,author_email,to_email,cc_email,subject,body,created_at,opened_at,deleted_at,attachments,box_id,inbox_id").order("created_at",{ascending:false}).limit(300),
     D.from("mail_stars").select("msg_id"),
@@ -152,6 +152,8 @@ function row(m){
   if(m._d){from="임시저장 · "+(m.to_text||"(받는 사람 없음)");subj=m.subject||"(제목 없음)";pv=txtOf(m.body_html).slice(0,120);extra=[el("span",{className:"cp",textContent:"임시"})]}
   else if(m._o){from="→ "+m.to_email;subj=m.subject||"(제목 없음)";pv=(m.body||"").replace(/\s+/g," ").slice(0,120);extra=[el("span",{className:"cp "+(m.opened_at?"ok":""),textContent:m.opened_at?"읽음":"안 읽음"})]}
   else{from=m.from_name||m.from_addr;subj=m.subject||"(제목 없음)";pv=m.preview||"";
+    /* 밖에서 들어왔는데 보낸 사람이 우리 주소인 메일 (서버가 들어올 때 표시해요) */
+    if(m.spoof)extra.push(el("span",{className:"cp spf",textContent:"⚠ 사칭 의심",title:"밖에서 들어온 메일인데 보낸 사람이 우리 주소(@rif-studio.com)로 되어 있어요"}));
     const bs=boxesOf(m);if(fold==="all"||fold==="in"||fold==="star"||fold==="trash"||fold==="mine"){bs.forEach(b=>extra.push(el("span",{className:"cp bx",textContent:b.name,title:b.addr})));if(m.done&&bs.length)extra.push(el("span",{className:"cp",textContent:"✓ 완료"}))}
     if(fold==="all"&&!mineMsg(m)&&!bs.length){const sa=X.staff.find(x=>m._t.has(lc(x.email)));extra.push(el("span",{className:"cp",textContent:sa?"→ "+nm(sa.email):"미분류"}))}
     if(m.assignee_email)extra.push(el("span",{className:"cp as",textContent:"담당 "+nm(m.assignee_email)}))}
@@ -233,7 +235,8 @@ function readIn(p,m){
   p.append(el("h2",{className:"eh",textContent:m.subject||"(제목 없음)"}),
     el("div",{className:"who"},[el("div",{className:"ci",textContent:ini(m.from_name||m.from_addr)}),el("div",{className:"wi"},[el("b",{textContent:(m.from_name?m.from_name+" ":"")+"<"+m.from_addr+">"}),
       el("span",{textContent:"받는 사람: "+(m.to_addrs||"-")+(m.cc_addrs?" · 참조: "+m.cc_addrs:"")+" · "+ftl(m.received_at),title:"받는 사람: "+(m.to_addrs||"-")+(m.cc_addrs?"\n참조: "+m.cc_addrs:"")})])]),
-    ...(bs.length?[el("div",{className:"note",textContent:"공용 메일함: "+bs.map(b=>b.name).join(", ")+" · 멤버는 모두 이 메일을 볼 수 있어요"})]:[]),acts);
+    ...(bs.length?[el("div",{className:"note",textContent:"공용 메일함: "+bs.map(b=>b.name).join(", ")+" · 멤버는 모두 이 메일을 볼 수 있어요"})]:[]),
+    ...(m.spoof?[el("div",{className:"spfw",role:"alert"},[el("b",{textContent:"⚠ 사칭이 의심되는 메일이에요"}),el("span",{textContent:"밖에서 들어온 메일인데 보낸 사람이 우리 주소(@rif-studio.com)로 되어 있어요. 보낸 사람 주소는 누구나 꾸며 적을 수 있어요. 답장하거나 요청(LINE · 메신저 그룹 만들기, 송금, 상품권 구매, 링크 · 첨부 열기)에 응하지 말고, 그 사람에게 직접 확인해 주세요."})])]:[]),acts);
   const bodyBox=el("div",{className:"obody"});
   const show=data=>{bodyBox.replaceChildren();
     bodyBox.append(mailFrame(data.body_html,data.body_text));
