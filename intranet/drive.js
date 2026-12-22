@@ -151,7 +151,7 @@ function draw(){const box=$("pdr");if(!box)return;const mg=!!(ROLE.boss||ROLE.ow
     nm.focus()};
   const trashN=nodes.filter(n=>n.deleted_at).length;
   const bar=el("div",{className:"dv-bar"},view==="trash"?[btn("드라이브로 돌아가기","btn ghost",()=>{view="files";draw()})]:
-    [...(w?[btn(cur?"＋ 새 폴더":"＋ 새 맨 위 폴더","btn",mk)]:[]),...(here&&w?[btn("파일 올리기","btn",()=>fi.click()),fi]:[]),sr,...(mg?[btn("휴지통"+(trashN?" ("+trashN+")":""),"btn ghost",()=>{view="trash";draw()})]:[])]);
+    [...(w?[btn(cur?"＋ 새 폴더":"＋ 새 맨 위 폴더","btn",mk)]:[]),...(here&&w?[btn("파일 올리기","btn",()=>fi.click()),fi]:[]),sr,...(boss()&&window.RIFARCH?[(()=>{const b=btn("계약서 정리","btn ghost",async()=>{b.disabled=true;b.textContent="계약서 정리하는 중…";try{await RIFARCH.run({manual:true})}finally{await load(true)}});b.title="서명이 끝난 계약(파트너 계약 · 고객 계약 · 작업 배정서) 가운데 아직 드라이브에 없는 것을 PDF로 만들어 '계약서 (전자 서명)' 폴더에 넣어요. 대표가 인트라넷을 열 때 자동으로도 돌아요.";return b})()]:[]),...(mg?[btn("휴지통"+(trashN?" ("+trashN+")":""),"btn ghost",()=>{view="trash";draw()})]:[])]);
   /* 사용량 */
   let use=null;if(mg&&USE&&USE.total!=null){const pct=Math.min(100,USE.total/CAP*100);use=el("div",{className:"dv-use"},["드라이브 "+sz(USE.drive||0)+(USE.trash?" (휴지통 "+sz(USE.trash)+" 포함)":"")+" · 저장소 전체 "+sz(USE.total)+" / "+sz(CAP)+" · 파일 하나에 "+sz(MAXF)+"까지",el("div",{className:"dv-meter"+(pct>85?" hot":"")},[el("i",{style:"width:"+pct.toFixed(1)+"%"})])])}
   const list=el("div",{className:"dv-list"}),upBox=el("div",{className:"dv-up",id:"dvup",hidden:true}),pv=el("div",{id:"dvpv"});

@@ -331,5 +331,5 @@ function start(){const tb=document.querySelector('#tabs button[data-t="g"]');if(
   /* 페이지를 연 직후 5초는 자주(0.06초마다) 살펴서 다른 탭과 같은 때에 나타나게 하고, 그 뒤로는 0.4초마다 살펴요 */
   check();const fast=setInterval(check,60);setTimeout(()=>clearInterval(fast),5000);setInterval(check,400)}
 start();
-return {load,count};
+return {load,count,full,docData};
 })();

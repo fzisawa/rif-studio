@@ -588,5 +588,5 @@ function start(){if(started)return;started=true;
   /* 로그인되면 받은 배정서 숫자(배지)를 먼저 채워요 */
   const t=setInterval(async()=>{if(!me())return;clearInterval(t);const {data}=await db.rpc("wo_list");if(data){orders=data;badge()}goLive()},1500)}
 start();
-return {load,offer:async pre=>{if(!pk)await load();return offerForm(pre)}};
+return {load,makePdf,offer:async pre=>{if(!pk)await load();return offerForm(pre)}};
 })();
