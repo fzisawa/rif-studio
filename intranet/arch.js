@@ -41,13 +41,14 @@ function paHTML(r,chk){const g=r.guardian||null,ck=r.partner_checks||{};
 <tr><th>계약 기간</th><td>${H(r.start_on||"서명일")} ~ ${H(r.end_on||"기한 없음")}${r.auto_renew?" · 1년씩 자동 갱신":""}</td></tr>${r.memo?`<tr><th>남긴 말</th><td>${H(r.memo).replace(/\n/g,"<br>")}</td></tr>`:""}</table>
 <h2>함께 서명한 문서</h2><table class="ar-docs"><tr class="ar-blk"><th style="width:34px">순서</th><th style="width:132px">문서 번호</th><th>문서</th><th style="width:74px">원본 확인</th></tr>
 ${r.docs.map((d,i)=>`<tr class="ar-blk"><td>${i+1}</td><td>${H(d.doc_no||"")}</td><td>${H(d.title||"")}<small>지문 ${H(d.sha256||"")}</small></td><td>${chk[i]===true?'<span class="ar-ok">일치</span>':chk[i]===false?'<span class="ar-bad">다름</span>':'<span class="ar-bad">확인 못 함</span>'}</td></tr>`).join("")}</table>
-<h2>동의</h2><ul class="ar-ck ar-blk">${ck.read?"<li>위 문서를 모두 열어 끝까지 읽었습니다.</li>":""}${ck.agree?"<li>문서의 내용에 동의하며, 이 전자서명이 종이 계약서의 서명과 같은 효력을 갖는 데 동의합니다.</li>":""}${ck.self?"<li>본인이 직접 서명합니다.</li>":""}${g&&g.agree?"<li>법정대리인 본인이 위 문서(법정대리인 동의서 포함)를 읽었고, 이 계약에 동의하며 직접 서명합니다.</li>":""}</ul>
+<h2>동의</h2><ul class="ar-ck ar-blk">${ck.read?"<li>위 문서를 모두 열어 끝까지 읽었습니다.</li>":""}${ck.agree?"<li>문서의 내용에 동의하며, 이 전자서명이 종이 계약서의 서명과 같은 효력을 갖는 데 동의합니다.</li>":""}${ck.self?"<li>본인이 직접 서명합니다.</li>":""}${r.minor&&g&&g.sig?"<li>법정대리인 본인이 위 문서(법정대리인 동의서 포함)를 읽었고, 이 계약에 동의하며 직접 서명합니다.</li>":""}</ul>
 <h2>서명</h2><div class="ar-sg">${sig("회사 (대표)",r.boss_sig,r.boss_name,r.boss_signed_at)}${sig("파트너",r.partner_sig,r.partner_sign_name,r.partner_signed_at)}${r.minor&&g?sig("법정대리인",g.sig,(g.name||"")+(g.rel?" ("+g.rel+")":""),g.signed_at||r.partner_signed_at,g.contact||""):""}</div>
 <div class="ar-rec ar-blk">계약 지문 <code>${H(r.sha||"")}</code><br>파트너가 서명한 환경: ${H(r.partner_ua||"기록 없음")}<br>보낸 뒤에는 내용을 바꿀 수 없고, 서명이 끝난 계약은 지울 수 없습니다 (서버가 막습니다). 이 PDF는 인트라넷의 서명 기록으로 ${H(kst(new Date()))}에 만들었습니다.</div></div>`}
 async function hostPdf(html,no){
   const W=794,P=Math.round(W*297/210),M=44,host=el("div",{style:"position:fixed;left:-10000px;top:0;width:"+W+"px;background:#fff"});host.innerHTML=html;document.body.append(host);
   try{await Promise.all([...host.querySelectorAll("img")].map(i=>i.complete&&i.naturalWidth?0:new Promise(r=>{i.onload=i.onerror=r})));try{await document.fonts.ready}catch(_){}
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    /* 창이 뒤에 있으면 화면 갱신 신호가 오지 않으므로 잠깐만 기다리고 넘어가요 */
+    await Promise.race([new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),new Promise(r=>setTimeout(r,600))]);
     /* 덩어리(.ar-blk)가 쪽 경계에 걸리면 다음 쪽으로 밀어요 */
     const top0=()=>host.getBoundingClientRect().top;
     for(const n of host.querySelectorAll(".ar-blk,h2")){const r=n.getBoundingClientRect(),t=r.top-top0(),b=r.bottom-top0(),k=Math.floor(t/P);
