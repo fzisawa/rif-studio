@@ -108,7 +108,7 @@ async function todo(N){const done=new Set(N.filter(n=>n.kind==="file"&&/;ref=/.t
   try{const wo=await db.rpc("wo_list");(wo.data||[]).filter(o=>["accepted","done","stopped"].includes(o.status)).forEach(o=>{if(!done.has("wo:"+o.id))out.push({kind:"wo",id:o.id,no:o.no,row:o})})}catch(_){}
   return out}
 const LOCK="rif.arch.lock";
-const lock=()=>{try{const t=+localStorage.getItem(LOCK)||0;if(Date.now()-t<4*60*1000)return false;localStorage.setItem(LOCK,String(Date.now()));return true}catch(_){return true}};
+const lock=()=>{try{const t=+localStorage.getItem(LOCK)||0,d=Date.now()-t;if(d>=0&&d<4*60*1000)return false;localStorage.setItem(LOCK,String(Date.now()));return true}catch(_){return true}};
 const unlock=()=>{try{localStorage.removeItem(LOCK)}catch(_){}};
 /* manual: 단추로 돌린 경우(결과를 꼭 알려요). 아니면 넣은 것이 있을 때만 알려요 */
 async function run(o){o=o||{};if(busy)return {skip:"busy"};
